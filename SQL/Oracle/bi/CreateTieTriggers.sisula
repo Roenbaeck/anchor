@@ -1,0 +1,753 @@
+$/ if schema.TRIGGERS
+-- TIE TRIGGERS -------------------------------------------------------------------------------------------------------
+--
+-- The following triggers on the assembled and latest views make them behave like tables.
+-- The assembled view has an 'instead of' trigger for insert, which keeps the posit and annex tables. The latest view has
+-- three: insert, update, and delete. They propagate such operations to the assembled view in a consistent way. Default
+-- values are used for some columns if not provided by the corresponding SQL statements: the changing and positing times
+-- are now, the reliability is 1.
+--
+-- The rules are the ones of the attributes (see the attribute triggers). A tie that has identifiers and other roles, which
+-- are its values, is decisive about the values of the identifiers (at a changing time): an assertion of other values retracts,
+-- at its own positing time, the posit that is in effect, which is a correction.
+--
+-- For idempotent ties, only changes that represent values different from the previous or following value are stored.
+-- Others are silently ignored in order to avoid unnecessary temporal duplicates.
+--
+-- The rules are in procedures, ip_<tie>, and not in triggers on the posit and annex tables, since Oracle does not let a
+-- row trigger read the table it is on (ORA-04091), which these rules do. The triggers on the views call them, and so can
+-- a load, with the roles and what else is to be stated (what is left out gets its default: the changing and positing times
+-- are now, the reliability is 1):
+--
+--     BEGIN
+--         ip_<tie>(
+--             p_<role> => ...,                  one for each role, the identity of the entity or knot
+--             p_changing => ...,                a historized tie
+--             p_positing => ..., p_reliability => ...,
+--             p_metadata => ...                 when the model has metadata
+--         );
+--     END;
+--
+-- A row put straight into a posit or annex table by an INSERT is not looked at.
+--
+-- Oracle runs a trigger of this kind for each row, so the rows of an insert are taken in the order they have. Whether a
+-- column is set in an UPDATE is told from whether it has another value than the row had.
+--
+-- Two values are different when one is not null and the other is, or when they are not equal; PL/SQL has no IS DISTINCT FROM.
+--
+$/ foreach tie in schema.ties
+-- In effect ------------------------------------------------------------------------------------------------------------
+-- ie_$tie.name$ tells (1 or 0) whether a posit is asserted at a positing time: its latest annex row up to then asserts it
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION $tie.qualifier$ie_$tie.name$ (
+    p_id IN $tie.qualifier$$tie.annexName$.$tie.identityColumnName$%TYPE,
+    p_positing IN $tie.qualifier$$tie.annexName$.$tie.positingColumnName$%TYPE
+) RETURN NUMBER
+IS
+BEGIN
+    FOR r IN (
+        SELECT
+            a.$tie.reliabilityColumnName$
+        FROM
+            $tie.qualifier$$tie.annexName$ a
+        WHERE
+            a.$tie.identityColumnName$ = p_id
+        AND
+            a.$tie.positingColumnName$ <= p_positing
+        ORDER BY
+            a.$tie.positingColumnName$ DESC
+        FETCH FIRST 1 ROW ONLY
+    ) LOOP
+        IF r.$tie.reliabilityColumnName$ = 1 THEN
+            RETURN 1;
+        END IF;
+    END LOOP;
+    RETURN 0;
+END ie_$tie.name$;
+/
+-- Insert procedure ---------------------------------------------------------------------------------------------------
+-- ip_$tie.name$ states a posit of $tie.name$, and its assertion or retraction
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE $tie.qualifier$ip_$tie.name$ (
+$/ foreach role in tie.roles
+    p_$role.name$ IN $tie.qualifier$$tie.positName$.$role.columnName$%TYPE,
+$/ endfor
+$/ if tie.isHistorized
+    p_changing IN $tie.qualifier$$tie.positName$.$tie.changingColumnName$%TYPE DEFAULT NULL,
+$/ endif
+    p_positing IN $tie.qualifier$$tie.annexName$.$tie.positingColumnName$%TYPE DEFAULT NULL,
+$/ if schema.METADATA
+    p_reliability IN $tie.qualifier$$tie.annexName$.$tie.reliabilityColumnName$%TYPE DEFAULT NULL,
+    p_metadata IN $tie.qualifier$$tie.annexName$.$tie.metadataColumnName$%TYPE DEFAULT NULL
+$/ else
+    p_reliability IN $tie.qualifier$$tie.annexName$.$tie.reliabilityColumnName$%TYPE DEFAULT NULL
+$/ endif
+)
+IS
+    v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
+    v_positing $tie.qualifier$$tie.annexName$.$tie.positingColumnName$%TYPE;
+    v_reliability $tie.qualifier$$tie.annexName$.$tie.reliabilityColumnName$%TYPE;
+$/ if tie.isHistorized
+    v_changing $tie.qualifier$$tie.positName$.$tie.changingColumnName$%TYPE;
+$/ endif
+    v_posit $tie.qualifier$$tie.positName$.$tie.identityColumnName$%TYPE;
+    v_exists NUMBER;
+    -- retracts a posit at the positing time, unless that is stated there already
+    PROCEDURE retract (
+        p_id IN $tie.qualifier$$tie.annexName$.$tie.identityColumnName$%TYPE
+    )
+    IS
+    BEGIN
+        INSERT INTO $tie.qualifier$$tie.annexName$ (
+$/ if schema.METADATA
+            $tie.metadataColumnName$,
+$/ endif
+            $tie.identityColumnName$,
+            $tie.positingColumnName$,
+            $tie.reliabilityColumnName$
+        )
+        SELECT
+$/ if schema.METADATA
+            COALESCE(p_metadata, 0),
+$/ endif
+            p_id,
+            v_positing,
+            0
+        FROM
+            dual
+        WHERE
+            NOT EXISTS (
+                SELECT
+                    1
+                FROM
+                    $tie.qualifier$$tie.annexName$ a
+                WHERE
+                    a.$tie.identityColumnName$ = p_id
+                AND
+                    a.$tie.positingColumnName$ = v_positing
+            );
+    END retract;
+BEGIN
+    v_positing := COALESCE(p_positing, v_now);
+    v_reliability := COALESCE(p_reliability, 1);
+$/ if tie.isHistorized
+    v_changing := COALESCE(p_changing, v_now);
+$/ endif
+    -- the posit, if there is one
+    FOR r IN (
+        SELECT
+            p.$tie.identityColumnName$
+        FROM
+            $tie.qualifier$$tie.positName$ p
+        WHERE
+$/ foreach role in tie.roles
+            p.$role.columnName$ = p_$role.name$
+$/ if not role.last() or tie.isHistorized
+        AND
+$/ endif
+$/ endfor
+$/ if tie.isHistorized
+            p.$tie.changingColumnName$ = v_changing
+$/ endif
+        FETCH FIRST 1 ROW ONLY
+    ) LOOP
+        v_posit := r.$tie.identityColumnName$;
+    END LOOP;
+    -- another reliability at a positing time that already has an assertion of the posit is a contradiction
+    IF v_posit IS NOT NULL THEN
+        SELECT
+            CASE WHEN EXISTS (
+                SELECT
+                    1
+                FROM
+                    $tie.qualifier$$tie.annexName$ a
+                WHERE
+                    a.$tie.identityColumnName$ = v_posit
+                AND
+                    a.$tie.positingColumnName$ = v_positing
+                AND
+                    a.$tie.reliabilityColumnName$ <> v_reliability
+            ) THEN 1 ELSE 0 END
+        INTO
+            v_exists
+        FROM
+            dual;
+        IF v_exists = 1 THEN
+            RAISE_APPLICATION_ERROR(-20001, 'Contradiction in $tie.name$ for: ' ||
+$/ foreach role in tie.roles
+                p_$role.name$ || ', ' ||
+$/ endfor
+$/ if tie.isHistorized
+                v_changing || ', ' ||
+$/ endif
+                v_positing);
+        END IF;
+    END IF;
+$/ if tie.identifiers and tie.values
+    -- other values for identifiers that already have values at that time, asserted at the positing time, are a contradiction
+    IF v_reliability = 1 THEN
+        SELECT
+            CASE WHEN EXISTS (
+                SELECT
+                    1
+                FROM
+                    $tie.qualifier$$tie.positName$ p
+                JOIN
+                    $tie.qualifier$$tie.annexName$ a
+                ON
+                    a.$tie.identityColumnName$ = p.$tie.identityColumnName$
+                WHERE
+$/ foreach role in tie.identifiers
+                    p.$role.columnName$ = p_$role.name$
+                AND
+$/ endfor
+$/ if tie.isHistorized
+                    p.$tie.changingColumnName$ = v_changing
+                AND
+$/ endif
+                    NOT (
+$/ foreach role in tie.values
+                        p.$role.columnName$ = p_$role.name$
+$/ if not role.last()
+                        AND
+$/ endif
+$/ endfor
+                    )
+                AND
+                    a.$tie.positingColumnName$ = v_positing
+                AND
+                    a.$tie.reliabilityColumnName$ = 1
+            ) THEN 1 ELSE 0 END
+        INTO
+            v_exists
+        FROM
+            dual;
+        IF v_exists = 1 THEN
+            RAISE_APPLICATION_ERROR(-20001, 'Contradiction in $tie.name$ for: ' ||
+$/ foreach role in tie.roles
+                p_$role.name$ || ', ' ||
+$/ endfor
+$/ if tie.isHistorized
+                v_changing || ', ' ||
+$/ endif
+                v_positing);
+        END IF;
+    END IF;
+$/ endif
+    -- the identical (the posit and the assertion are there already) states nothing
+    IF v_posit IS NOT NULL THEN
+        SELECT
+            CASE WHEN EXISTS (
+                SELECT
+                    1
+                FROM
+                    $tie.qualifier$$tie.annexName$ a
+                WHERE
+                    a.$tie.identityColumnName$ = v_posit
+                AND
+                    a.$tie.positingColumnName$ = v_positing
+            ) THEN 1 ELSE 0 END
+        INTO
+            v_exists
+        FROM
+            dual;
+        IF v_exists = 1 THEN
+            RETURN;
+        END IF;
+    END IF;
+    IF v_reliability = 0 THEN
+        -- a retraction of what is not asserted states nothing
+        IF v_posit IS NULL THEN
+            RETURN;
+        END IF;
+        IF $tie.qualifier$ie_$tie.name$(v_posit, v_positing) = 0 THEN
+            RETURN;
+        END IF;
+        INSERT INTO $tie.qualifier$$tie.annexName$ (
+$/ if schema.METADATA
+            $tie.metadataColumnName$,
+$/ endif
+            $tie.identityColumnName$,
+            $tie.positingColumnName$,
+            $tie.reliabilityColumnName$
+        )
+        VALUES (
+$/ if schema.METADATA
+            COALESCE(p_metadata, 0),
+$/ endif
+            v_posit,
+            v_positing,
+            v_reliability
+        );
+        RETURN;
+    END IF;
+$/ if not tie.isAssertive
+    -- an assertion that is asserted already is skipped unless the tie is assertive
+    IF v_posit IS NOT NULL THEN
+        IF $tie.qualifier$ie_$tie.name$(v_posit, v_positing) = 1 THEN
+            RETURN;
+        END IF;
+    END IF;
+$/ endif
+$/ if tie.identifiers and tie.values
+    -- an assertion corrects what is asserted at the positing time for the same identifiers (and changing time), when that has
+    -- other values: it is retracted at the positing time of the assertion, so that one posit at a time is asserted
+    FOR r IN (
+        SELECT
+            p.$tie.identityColumnName$
+        FROM
+            $tie.qualifier$$tie.positName$ p
+        WHERE
+$/ foreach role in tie.identifiers
+            p.$role.columnName$ = p_$role.name$
+        AND
+$/ endfor
+$/ if tie.isHistorized
+            p.$tie.changingColumnName$ = v_changing
+        AND
+$/ endif
+            NOT (
+$/ foreach role in tie.values
+                p.$role.columnName$ = p_$role.name$
+$/ if not role.last()
+                AND
+$/ endif
+$/ endfor
+            )
+        AND
+            $tie.qualifier$ie_$tie.name$(p.$tie.identityColumnName$, v_positing) = 1
+    ) LOOP
+        retract(r.$tie.identityColumnName$);
+    END LOOP;
+$/ endif
+$/ if tie.isHistorized
+$/ if tie.isIdempotent or not tie.isRestatable
+    -- the same values as the version before it, which is asserted at the positing time, is a restatement
+$/ if tie.isIdempotent
+    -- (an idempotent tie does not store it, and retracts the version after it that the new values make a restatement of)
+$/ else
+    -- (a tie that may not be restated refuses it, and the version after it)
+$/ endif
+    FOR r IN (
+        SELECT
+$/ foreach role in tie.roles
+            p.$role.columnName$$/ if not role.last() ,$/ endif
+$/ endfor
+        FROM
+            $tie.qualifier$$tie.positName$ p
+        WHERE
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+            p.$role.columnName$ = p_$role.name$
+        AND
+$/ endfor
+$/ else
+$/ foreach role in tie.values
+            p.$role.columnName$ = p_$role.name$
+        AND
+$/ endfor
+$/ endif
+            p.$tie.changingColumnName$ < v_changing
+        AND
+            $tie.qualifier$ie_$tie.name$(p.$tie.identityColumnName$, v_positing) = 1
+        ORDER BY
+            p.$tie.changingColumnName$ DESC
+        FETCH FIRST 1 ROW ONLY
+    ) LOOP
+        IF
+$/ foreach role in tie.roles
+            r.$role.columnName$ = p_$role.name$
+$/ if not role.last()
+        AND
+$/ endif
+$/ endfor
+        THEN
+$/ if tie.isIdempotent
+            RETURN;
+$/ else
+            RAISE_APPLICATION_ERROR(-20002, 'Restatement in $tie.name$ for: ' ||
+$/ foreach role in tie.roles
+                p_$role.name$ || ', ' ||
+$/ endfor
+                v_changing || ', ' || v_positing);
+$/ endif
+        END IF;
+    END LOOP;
+    -- the same values as the version after it make that version a restatement
+    FOR r IN (
+        SELECT
+            f.$tie.identityColumnName$,
+$/ foreach role in tie.roles
+            f.$role.columnName$$/ if not role.last() ,$/ endif
+$/ endfor
+        FROM
+            $tie.qualifier$$tie.positName$ f
+        WHERE
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+            f.$role.columnName$ = p_$role.name$
+        AND
+$/ endfor
+$/ else
+$/ foreach role in tie.values
+            f.$role.columnName$ = p_$role.name$
+        AND
+$/ endfor
+$/ endif
+            f.$tie.changingColumnName$ > v_changing
+        AND
+            $tie.qualifier$ie_$tie.name$(f.$tie.identityColumnName$, v_positing) = 1
+        ORDER BY
+            f.$tie.changingColumnName$ ASC
+        FETCH FIRST 1 ROW ONLY
+    ) LOOP
+        IF
+$/ foreach role in tie.roles
+            r.$role.columnName$ = p_$role.name$
+$/ if not role.last()
+        AND
+$/ endif
+$/ endfor
+        THEN
+$/ if tie.isIdempotent
+            -- (an idempotent tie retracts it)
+            retract(r.$tie.identityColumnName$);
+$/ else
+            RAISE_APPLICATION_ERROR(-20002, 'Restatement in $tie.name$ for: ' ||
+$/ foreach role in tie.roles
+                p_$role.name$ || ', ' ||
+$/ endfor
+                v_changing || ', ' || v_positing);
+$/ endif
+        END IF;
+    END LOOP;
+$/ endif
+$/ endif
+    -- the posit, which is new when it was not found
+    IF v_posit IS NULL THEN
+        INSERT INTO $tie.qualifier$$tie.positName$ (
+$/ foreach role in tie.roles
+            $role.columnName$$/ if not role.last() or tie.isHistorized ,$/ endif
+$/ endfor
+$/ if tie.isHistorized
+            $tie.changingColumnName$
+$/ endif
+        )
+        VALUES (
+$/ foreach role in tie.roles
+            p_$role.name$$/ if not role.last() or tie.isHistorized ,$/ endif
+$/ endfor
+$/ if tie.isHistorized
+            v_changing
+$/ endif
+        )
+        RETURNING $tie.identityColumnName$ INTO v_posit;
+    END IF;
+    INSERT INTO $tie.qualifier$$tie.annexName$ (
+$/ if schema.METADATA
+        $tie.metadataColumnName$,
+$/ endif
+        $tie.identityColumnName$,
+        $tie.positingColumnName$,
+        $tie.reliabilityColumnName$
+    )
+    VALUES (
+$/ if schema.METADATA
+        COALESCE(p_metadata, 0),
+$/ endif
+        v_posit,
+        v_positing,
+        v_reliability
+    );
+END ip_$tie.name$;
+/
+-- Insert trigger -----------------------------------------------------------------------------------------------------
+-- it_$tie.name$ instead of INSERT trigger on $tie.name$
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE TRIGGER $tie.qualifier$it_$tie.name$
+INSTEAD OF INSERT ON $tie.qualifier$$tie.name$
+FOR EACH ROW
+BEGIN
+    $tie.qualifier$ip_$tie.name$(
+$/ foreach role in tie.roles
+        p_$role.name$ => :NEW.$role.columnName$,
+$/ endfor
+$/ if tie.isHistorized
+        p_changing => :NEW.$tie.changingColumnName$,
+$/ endif
+        p_positing => :NEW.$tie.positingColumnName$,
+$/ if schema.METADATA
+        p_reliability => :NEW.$tie.reliabilityColumnName$,
+        p_metadata => :NEW.$tie.metadataColumnName$
+$/ else
+        p_reliability => :NEW.$tie.reliabilityColumnName$
+$/ endif
+    );
+END it_$tie.name$;
+/
+-- Insert trigger -----------------------------------------------------------------------------------------------------
+-- it_l$tie.name$ instead of INSERT trigger on l$tie.name$
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE TRIGGER $tie.qualifier$it_l$tie.name$
+INSTEAD OF INSERT ON $tie.qualifier$l$tie.name$
+FOR EACH ROW
+DECLARE
+    v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
+$/ foreach role in tie.knotRoles
+    v_$role.name$ $role.knot.identity$;
+$/ endfor
+BEGIN
+$/ foreach role in tie.knotRoles
+    -- the identity of the knot value, given as it is or looked up from the value
+    v_$role.name$ := :NEW.$role.columnName$;
+    IF v_$role.name$ IS NULL AND :NEW.$role.knotValueColumnName$ IS NOT NULL THEN
+        FOR kv IN (
+            SELECT
+                k.$role.knot.identityColumnName$
+            FROM
+                $role.knot.qualifier$$role.knot.name$ k
+            WHERE
+$/ if role.knot.compareByChecksum
+                k.$role.knot.checksumColumnName$ = STANDARD_HASH(:NEW.$role.knotValueColumnName$, 'MD5')
+$/ endif
+$/ if role.knot.compareAsLob
+                DBMS_LOB.COMPARE(k.$role.knot.valueColumnName$, :NEW.$role.knotValueColumnName$) = 0
+$/ endif
+$/ if role.knot.compareAsIs
+                k.$role.knot.valueColumnName$ = :NEW.$role.knotValueColumnName$
+$/ endif
+            FETCH FIRST 1 ROW ONLY
+        ) LOOP
+            v_$role.name$ := kv.$role.knot.identityColumnName$;
+        END LOOP;
+    END IF;
+$/ endfor
+    $tie.qualifier$ip_$tie.name$(
+$/ foreach role in tie.roles
+$/ if role.knot
+        p_$role.name$ => v_$role.name$,
+$/ else
+        p_$role.name$ => :NEW.$role.columnName$,
+$/ endif
+$/ endfor
+$/ if tie.isHistorized
+        p_changing => COALESCE(:NEW.$tie.changingColumnName$, v_now),
+$/ endif
+        p_positing => COALESCE(:NEW.$tie.positingColumnName$, v_now),
+$/ if schema.METADATA
+        p_reliability => COALESCE(:NEW.$tie.reliabilityColumnName$, 1),
+        p_metadata => :NEW.$tie.metadataColumnName$
+$/ else
+        p_reliability => COALESCE(:NEW.$tie.reliabilityColumnName$, 1)
+$/ endif
+    );
+END it_l$tie.name$;
+/
+$/ if tie.values
+-- UPDATE trigger -----------------------------------------------------------------------------------------------------
+-- ut_l$tie.name$ instead of UPDATE trigger on l$tie.name$
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE TRIGGER $tie.qualifier$ut_l$tie.name$
+INSTEAD OF UPDATE ON $tie.qualifier$l$tie.name$
+FOR EACH ROW
+DECLARE
+    v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
+    v_positing $schema.metadata.positingRange$;
+$/ foreach role in tie.knotRoles
+    v_$role.name$ $role.knot.identity$;
+$/ endfor
+BEGIN
+$/ foreach role in tie.identifiers
+    IF (:NEW.$role.columnName$ <> :OLD.$role.columnName$
+        OR (:NEW.$role.columnName$ IS NULL AND :OLD.$role.columnName$ IS NOT NULL)
+        OR (:NEW.$role.columnName$ IS NOT NULL AND :OLD.$role.columnName$ IS NULL)) THEN
+        RAISE_APPLICATION_ERROR(-20003, 'The identity column $role.columnName$ is not updatable.');
+    END IF;
+$/ endfor
+$/ foreach role in tie.roles
+$/ if role.knot
+    -- the identity of the knot value, given as it is or looked up from the value
+    v_$role.name$ := :NEW.$role.columnName$;
+$/ if role.knot.compareAsLob
+    IF (DBMS_LOB.COMPARE(:NEW.$role.knotValueColumnName$, :OLD.$role.knotValueColumnName$) <> 0
+        OR (:NEW.$role.knotValueColumnName$ IS NULL AND :OLD.$role.knotValueColumnName$ IS NOT NULL)
+        OR (:NEW.$role.knotValueColumnName$ IS NOT NULL AND :OLD.$role.knotValueColumnName$ IS NULL))
+$/ else
+    IF (:NEW.$role.knotValueColumnName$ <> :OLD.$role.knotValueColumnName$
+        OR (:NEW.$role.knotValueColumnName$ IS NULL AND :OLD.$role.knotValueColumnName$ IS NOT NULL)
+        OR (:NEW.$role.knotValueColumnName$ IS NOT NULL AND :OLD.$role.knotValueColumnName$ IS NULL))
+$/ endif
+    AND (:NEW.$role.columnName$ = :OLD.$role.columnName$
+        OR (:NEW.$role.columnName$ IS NULL AND :OLD.$role.columnName$ IS NULL)) THEN
+        v_$role.name$ := NULL;
+        IF :NEW.$role.knotValueColumnName$ IS NOT NULL THEN
+            FOR kv IN (
+                SELECT
+                    k.$role.knot.identityColumnName$
+                FROM
+                    $role.knot.qualifier$$role.knot.name$ k
+                WHERE
+$/ if role.knot.compareByChecksum
+                    k.$role.knot.checksumColumnName$ = STANDARD_HASH(:NEW.$role.knotValueColumnName$, 'MD5')
+$/ endif
+$/ if role.knot.compareAsLob
+                    DBMS_LOB.COMPARE(k.$role.knot.valueColumnName$, :NEW.$role.knotValueColumnName$) = 0
+$/ endif
+$/ if role.knot.compareAsIs
+                    k.$role.knot.valueColumnName$ = :NEW.$role.knotValueColumnName$
+$/ endif
+                FETCH FIRST 1 ROW ONLY
+            ) LOOP
+                v_$role.name$ := kv.$role.knot.identityColumnName$;
+            END LOOP;
+        END IF;
+    END IF;
+$/ endif
+$/ endfor
+    v_positing := CASE
+        WHEN (:NEW.$tie.positingColumnName$ <> :OLD.$tie.positingColumnName$
+            OR (:NEW.$tie.positingColumnName$ IS NULL AND :OLD.$tie.positingColumnName$ IS NOT NULL)
+            OR (:NEW.$tie.positingColumnName$ IS NOT NULL AND :OLD.$tie.positingColumnName$ IS NULL))
+        THEN :NEW.$tie.positingColumnName$
+        ELSE v_now
+    END;
+    IF
+$/ foreach role in tie.roles
+$/ if role.knot
+        (v_$role.name$ <> :OLD.$role.columnName$
+            OR (v_$role.name$ IS NULL AND :OLD.$role.columnName$ IS NOT NULL)
+            OR (v_$role.name$ IS NOT NULL AND :OLD.$role.columnName$ IS NULL)) OR
+$/ else
+        (:NEW.$role.columnName$ <> :OLD.$role.columnName$
+            OR (:NEW.$role.columnName$ IS NULL AND :OLD.$role.columnName$ IS NOT NULL)
+            OR (:NEW.$role.columnName$ IS NOT NULL AND :OLD.$role.columnName$ IS NULL)) OR
+$/ endif
+$/ endfor
+$/ if tie.isHistorized
+        (:NEW.$tie.changingColumnName$ <> :OLD.$tie.changingColumnName$
+            OR (:NEW.$tie.changingColumnName$ IS NULL AND :OLD.$tie.changingColumnName$ IS NOT NULL)
+            OR (:NEW.$tie.changingColumnName$ IS NOT NULL AND :OLD.$tie.changingColumnName$ IS NULL)) OR
+$/ endif
+        (:NEW.$tie.positingColumnName$ <> :OLD.$tie.positingColumnName$
+            OR (:NEW.$tie.positingColumnName$ IS NULL AND :OLD.$tie.positingColumnName$ IS NOT NULL)
+            OR (:NEW.$tie.positingColumnName$ IS NOT NULL AND :OLD.$tie.positingColumnName$ IS NULL)) OR
+        (:NEW.$tie.reliabilityColumnName$ <> :OLD.$tie.reliabilityColumnName$
+            OR (:NEW.$tie.reliabilityColumnName$ IS NULL AND :OLD.$tie.reliabilityColumnName$ IS NOT NULL)
+            OR (:NEW.$tie.reliabilityColumnName$ IS NOT NULL AND :OLD.$tie.reliabilityColumnName$ IS NULL))
+    THEN
+        IF
+$/ foreach role in tie.roles
+$/ if role.knot
+            v_$role.name$ IS NOT NULL
+$/ else
+            :NEW.$role.columnName$ IS NOT NULL
+$/ endif
+$/ if not role.last()
+        AND
+$/ endif
+$/ endfor
+        THEN
+            $tie.qualifier$ip_$tie.name$(
+$/ foreach role in tie.roles
+$/ if role.knot
+                p_$role.name$ => v_$role.name$,
+$/ else
+                p_$role.name$ => :NEW.$role.columnName$,
+$/ endif
+$/ endfor
+$/ if tie.isHistorized
+                -- the shown version asserted again keeps its changing time, as does one that is given
+                p_changing => CASE
+                    WHEN (:NEW.$tie.changingColumnName$ <> :OLD.$tie.changingColumnName$
+                        OR (:NEW.$tie.changingColumnName$ IS NULL AND :OLD.$tie.changingColumnName$ IS NOT NULL)
+                        OR (:NEW.$tie.changingColumnName$ IS NOT NULL AND :OLD.$tie.changingColumnName$ IS NULL))
+                    THEN :NEW.$tie.changingColumnName$
+                    WHEN
+$/ foreach role in tie.roles
+$/ if role.knot
+                        v_$role.name$ = :OLD.$role.columnName$
+$/ else
+                        :NEW.$role.columnName$ = :OLD.$role.columnName$
+$/ endif
+$/ if not role.last()
+                    AND
+$/ endif
+$/ endfor
+                    THEN :NEW.$tie.changingColumnName$
+                    ELSE v_now
+                END,
+$/ endif
+                p_positing => v_positing,
+$/ if schema.METADATA
+                p_reliability => COALESCE(:NEW.$tie.reliabilityColumnName$, 1),
+                p_metadata => :NEW.$tie.metadataColumnName$
+$/ else
+                p_reliability => COALESCE(:NEW.$tie.reliabilityColumnName$, 1)
+$/ endif
+            );
+        ELSE
+            -- logical delete by setting a value to null: the shown version is retracted
+            $tie.qualifier$ip_$tie.name$(
+$/ foreach role in tie.roles
+                p_$role.name$ => :OLD.$role.columnName$,
+$/ endfor
+$/ if tie.isHistorized
+                p_changing => :OLD.$tie.changingColumnName$,
+$/ endif
+                p_positing => v_positing,
+$/ if schema.METADATA
+                p_reliability => 0,
+                p_metadata => :NEW.$tie.metadataColumnName$
+$/ else
+                p_reliability => 0
+$/ endif
+            );
+        END IF;
+    END IF;
+END ut_l$tie.name$;
+/
+$/ endif
+-- DELETE trigger -----------------------------------------------------------------------------------------------------
+-- dt_l$tie.name$ instead of DELETE trigger on l$tie.name$
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE TRIGGER $tie.qualifier$dt_l$tie.name$
+INSTEAD OF DELETE ON $tie.qualifier$l$tie.name$
+FOR EACH ROW
+DECLARE
+    v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
+BEGIN
+    -- what is shown is retracted
+    INSERT INTO $tie.qualifier$$tie.annexName$ (
+$/ if schema.METADATA
+        $tie.metadataColumnName$,
+$/ endif
+        $tie.identityColumnName$,
+        $tie.positingColumnName$,
+        $tie.reliabilityColumnName$
+    )
+    SELECT
+$/ if schema.METADATA
+        :OLD.$tie.metadataColumnName$,
+$/ endif
+        :OLD.$tie.identityColumnName$,
+        v_now,
+        0
+    FROM
+        dual
+    WHERE
+        :OLD.$tie.identityColumnName$ IS NOT NULL
+    AND
+        NOT EXISTS (
+            SELECT
+                1
+            FROM
+                $tie.qualifier$$tie.annexName$ x
+            WHERE
+                x.$tie.identityColumnName$ = :OLD.$tie.identityColumnName$
+            AND
+                x.$tie.positingColumnName$ = v_now
+        );
+END dt_l$tie.name$;
+/
+$/ endfor
+$/ endif

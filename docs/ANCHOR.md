@@ -504,7 +504,7 @@ SQL taught.
 
 ### Oracle
 
-The Oracle generators (uni and crt; bi says it is not supported) are Sisula templates over the JSON bindings, written for **Oracle
+The Oracle generators (uni, bi and crt) are Sisula templates over the JSON bindings, written for **Oracle
 Database 19.7 or later** from PostgreSQL's (the same tables, views, functions, triggers and keys), in Oracle's own SQL and PL/SQL. They
 have been parsed (`tools/oracle-syntax.ps1` in the sisula repository runs the PL/SQL grammar of ANTLR on every model's script, and
 `tools/oracle-tests/` has the checks to run on a server), but **they have not been run on an Oracle server**: expect to find what Oracle
@@ -528,7 +528,11 @@ rejects by running them, as Snowflake's and PostgreSQL's SQL taught. What was de
 - **Types and values**: a checksum is `raw(16)` and a virtual column over `STANDARD_HASH(value, 'MD5')`, which cannot hash a LOB or an
   `xmltype`, so the checksum of such an attribute is left out. A value of a LOB or an `xmltype` is compared with `DBMS_LOB.COMPARE`.
   A boolean is `number(1)`. Oracle has no empty string (it is null). Parameters of a function have no length or precision.
-- **Not implemented**: bi-temporal; equivalence; encryption groups; the scalar functions `pre` and `fol` of crt (nothing uses them).
+- **Bi-temporal** follows PostgreSQL's bi (a posit and an annex with the positing time and the reliability, no positor), in the same
+  way as crt: the same procedures `ip_<attribute>` and `ip_<tie>` (without a positor), `eq_<attribute>` and `he_<attribute>`
+  (the reliability that the latest annex row up to a positing time holds), and `INSTEAD OF` triggers on the latest views and on the
+  assembled views. A delete is a posit with the delete reliability, so there are no deletion tables.
+- **Not implemented**: equivalence; encryption groups; the scalar functions `pre` and `fol` of bi and crt (nothing uses them).
 
 The SQL of PostgreSQL's generators has been run on PostgreSQL 16 (`tools/postgres-tests.ps1` in the sisula repository: every model is
 deployed, and the latest, time-traveling, point-in-time and difference perspectives are tested over rows, as Snowflake's are). The SQL of
