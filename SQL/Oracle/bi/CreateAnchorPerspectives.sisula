@@ -1,0 +1,450 @@
+-- ANCHOR TEMPORAL PERSPECTIVES ---------------------------------------------------------------------------------------
+--
+-- BI anchor perspectives: time traveling (t), latest (l), point-in-time (p),
+-- now (n), and difference (d).
+--
+-- The time traveling, point-in-time and difference perspectives are SQL table macros (SQL_MACRO, Oracle Database 19.7 or
+-- later): a function that returns the text of a query, in which its parameters stand for the values given. They are called
+-- in the FROM clause of a query, like a table: SELECT * FROM tAC_Actor(TIMESTAMP '9999-12-31 00:00:00', TIMESTAMP '2020-01-01 00:00:00').
+--
+-- The rewinders of the attributes are not called in the macros, what they do is written out in them: the posit and annex
+-- of an attribute joined, the annex with the latest positing time up to the positing timepoint picked for each posit.
+-- A posit is shown when that annex says that it is asserted (a reliability of 1), and for each anchor the latest asserted
+-- posit at the latest changing time is the one that is shown.
+--
+-- The latest and now perspectives are views over the point-in-time macro, which is the time traveling perspective with the
+-- positing time set to End of Time, and as the macros are not nested the point-in-time macro works out the posits itself.
+--
+-- A table alias is written inside double quotes: a mnemonic can be a word that Oracle reserves.
+--
+$/ foreach anchor in schema.anchors
+$/ if anchor.attributes
+-- Time traveling perspective -----------------------------------------------------------------------------------------
+-- The latest asserted posit of each attribute, as known at the positing time, in effect at the changing time.
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION $anchor.qualifier$t$anchor.name$ (
+    changingTimepoint IN $schema.metadata.chrononType$,
+    positingTimepoint IN $schema.metadata.positingRangeType$
+)
+RETURN VARCHAR2 SQL_MACRO
+IS
+BEGIN
+    RETURN q'[
+        SELECT
+            "$anchor.mnemonic$".$anchor.identityColumnName$,
+$/ if schema.METADATA
+            "$anchor.mnemonic$".$anchor.metadataColumnName$,
+$/ endif
+$/ foreach attribute in anchor.attributes
+$/ if schema.IMPROVED
+            "$attribute.mnemonic$".$attribute.entityReferenceName$,
+$/ endif
+$/ if schema.METADATA
+            "$attribute.mnemonic$".$attribute.metadataColumnName$,
+$/ endif
+            "$attribute.mnemonic$".$attribute.identityColumnName$,
+$/ if attribute.timeRange
+            "$attribute.mnemonic$".$attribute.changingColumnName$,
+$/ endif
+            "$attribute.mnemonic$".$attribute.positingColumnName$,
+            "$attribute.mnemonic$".$attribute.reliabilityColumnName$,
+$/ if attribute.isKnotted
+$/ if attribute.knot.hasChecksum
+            "k$attribute.mnemonic$".$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
+$/ endif
+            "k$attribute.mnemonic$".$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
+$/ if schema.METADATA
+            "k$attribute.mnemonic$".$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum
+            "$attribute.mnemonic$".$attribute.checksumColumnName$,
+$/ endif
+            "$attribute.mnemonic$".$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+$/ endfor
+        FROM
+            $anchor.qualifier$$anchor.name$ "$anchor.mnemonic$"
+$/ foreach attribute in anchor.attributes
+        LEFT JOIN (
+            SELECT
+                z.*
+            FROM (
+                SELECT
+                    r.*,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY r.$attribute.entityReferenceName$
+                        ORDER BY
+$/ if attribute.isHistorized
+                            r.$attribute.changingColumnName$ DESC,
+$/ endif
+                            r.$attribute.positingColumnName$ DESC
+                    ) AS pickRank
+                FROM (
+                    SELECT
+$/ if schema.METADATA
+                        an.$attribute.metadataColumnName$,
+$/ endif
+                        po.$attribute.identityColumnName$,
+                        an.$attribute.positingColumnName$,
+                        an.$attribute.reliabilityColumnName$,
+                        po.$attribute.entityReferenceName$,
+$/ if attribute.hasChecksum
+                        po.$attribute.checksumColumnName$,
+$/ endif
+$/ if attribute.isHistorized
+                        po.$attribute.valueColumnName$,
+                        po.$attribute.changingColumnName$,
+$/ else
+                        po.$attribute.valueColumnName$,
+$/ endif
+                        ROW_NUMBER() OVER (
+                            PARTITION BY po.$attribute.identityColumnName$
+                            ORDER BY an.$attribute.positingColumnName$ DESC
+                        ) AS rewindRank
+                    FROM
+                        $attribute.qualifier$$attribute.positName$ po
+                    JOIN
+                        $attribute.qualifier$$attribute.annexName$ an
+                    ON
+                        an.$attribute.identityColumnName$ = po.$attribute.identityColumnName$
+                    WHERE
+$/ if attribute.isHistorized
+                        po.$attribute.changingColumnName$ <= CAST(changingTimepoint AS $attribute.timeRange$)
+                    AND
+$/ endif
+                        an.$attribute.positingColumnName$ <= CAST(positingTimepoint AS $schema.metadata.positingRange$)
+                ) r
+                WHERE
+                    r.rewindRank = 1
+                AND
+                    r.$attribute.reliabilityColumnName$ = 1
+            ) z
+            WHERE
+                z.pickRank = 1
+        ) "$attribute.mnemonic$"
+        ON
+            "$attribute.mnemonic$".$attribute.entityReferenceName$ = "$anchor.mnemonic$".$anchor.identityColumnName$
+$/ if attribute.isKnotted
+        LEFT JOIN
+            $attribute.knot.qualifier$$attribute.knot.name$ "k$attribute.mnemonic$"
+        ON
+            "k$attribute.mnemonic$".$attribute.knot.identityColumnName$ = "$attribute.mnemonic$".$attribute.knotReferenceName$
+$/ endif
+$/ endfor
+    ]';
+END t$anchor.name$;
+/
+-- Point-in-time perspective ------------------------------------------------------------------------------------------
+-- What is known now (positing time End of Time) about the changing time, with a reliability that is null since a
+-- perspective does not combine the reliabilities of the posits.
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION $anchor.qualifier$p$anchor.name$ (
+    changingTimepoint IN $schema.metadata.chrononType$
+)
+RETURN VARCHAR2 SQL_MACRO
+IS
+BEGIN
+    RETURN q'[
+        SELECT
+            CAST(NULL AS $schema.metadata.reliabilityRange$) AS $schema.metadata.reliabilitySuffix$,
+            "$anchor.mnemonic$".$anchor.identityColumnName$,
+$/ if schema.METADATA
+            "$anchor.mnemonic$".$anchor.metadataColumnName$,
+$/ endif
+$/ foreach attribute in anchor.attributes
+$/ if schema.IMPROVED
+            "$attribute.mnemonic$".$attribute.entityReferenceName$,
+$/ endif
+$/ if schema.METADATA
+            "$attribute.mnemonic$".$attribute.metadataColumnName$,
+$/ endif
+            "$attribute.mnemonic$".$attribute.identityColumnName$,
+$/ if attribute.timeRange
+            "$attribute.mnemonic$".$attribute.changingColumnName$,
+$/ endif
+            "$attribute.mnemonic$".$attribute.positingColumnName$,
+            "$attribute.mnemonic$".$attribute.reliabilityColumnName$,
+$/ if attribute.isKnotted
+$/ if attribute.knot.hasChecksum
+            "k$attribute.mnemonic$".$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
+$/ endif
+            "k$attribute.mnemonic$".$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
+$/ if schema.METADATA
+            "k$attribute.mnemonic$".$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum
+            "$attribute.mnemonic$".$attribute.checksumColumnName$,
+$/ endif
+            "$attribute.mnemonic$".$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+$/ endfor
+        FROM
+            $anchor.qualifier$$anchor.name$ "$anchor.mnemonic$"
+$/ foreach attribute in anchor.attributes
+        LEFT JOIN (
+            SELECT
+                z.*
+            FROM (
+                SELECT
+                    r.*,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY r.$attribute.entityReferenceName$
+                        ORDER BY
+$/ if attribute.isHistorized
+                            r.$attribute.changingColumnName$ DESC,
+$/ endif
+                            r.$attribute.positingColumnName$ DESC
+                    ) AS pickRank
+                FROM (
+                    SELECT
+$/ if schema.METADATA
+                        an.$attribute.metadataColumnName$,
+$/ endif
+                        po.$attribute.identityColumnName$,
+                        an.$attribute.positingColumnName$,
+                        an.$attribute.reliabilityColumnName$,
+                        po.$attribute.entityReferenceName$,
+$/ if attribute.hasChecksum
+                        po.$attribute.checksumColumnName$,
+$/ endif
+$/ if attribute.isHistorized
+                        po.$attribute.valueColumnName$,
+                        po.$attribute.changingColumnName$,
+$/ else
+                        po.$attribute.valueColumnName$,
+$/ endif
+                        ROW_NUMBER() OVER (
+                            PARTITION BY po.$attribute.identityColumnName$
+                            ORDER BY an.$attribute.positingColumnName$ DESC
+                        ) AS rewindRank
+                    FROM
+                        $attribute.qualifier$$attribute.positName$ po
+                    JOIN
+                        $attribute.qualifier$$attribute.annexName$ an
+                    ON
+                        an.$attribute.identityColumnName$ = po.$attribute.identityColumnName$
+                    WHERE
+$/ if attribute.isHistorized
+                        po.$attribute.changingColumnName$ <= CAST(changingTimepoint AS $attribute.timeRange$)
+                    AND
+$/ endif
+                        an.$attribute.positingColumnName$ <= CAST(TIMESTAMP '$schema.EOTValue$' AS $schema.metadata.positingRange$)
+                ) r
+                WHERE
+                    r.rewindRank = 1
+                AND
+                    r.$attribute.reliabilityColumnName$ = 1
+            ) z
+            WHERE
+                z.pickRank = 1
+        ) "$attribute.mnemonic$"
+        ON
+            "$attribute.mnemonic$".$attribute.entityReferenceName$ = "$anchor.mnemonic$".$anchor.identityColumnName$
+$/ if attribute.isKnotted
+        LEFT JOIN
+            $attribute.knot.qualifier$$attribute.knot.name$ "k$attribute.mnemonic$"
+        ON
+            "k$attribute.mnemonic$".$attribute.knot.identityColumnName$ = "$attribute.mnemonic$".$attribute.knotReferenceName$
+$/ endif
+$/ endfor
+    ]';
+END p$anchor.name$;
+/
+-- Latest perspective -------------------------------------------------------------------------------------------------
+-- What is known now, at End of Time.
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW $anchor.qualifier$l$anchor.name$
+AS
+SELECT
+    *
+FROM
+    $anchor.qualifier$p$anchor.name$(CAST(TIMESTAMP '$schema.EOTValue$' AS $schema.metadata.chronon$))
+;
+-- Now perspective ----------------------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW $anchor.qualifier$n$anchor.name$
+AS
+SELECT
+    *
+FROM
+    $anchor.qualifier$p$anchor.name$(CAST($schema.metadata.now$ AS $schema.metadata.chronon$))
+;
+$/ if anchor.historizedAttributes
+-- Difference perspective ---------------------------------------------------------------------------------------------
+-- Each change in the interval, with what the time-traveling perspective shows then as it is known now: every latest
+-- asserted posit is joined with the changing time until which it holds, when the next one does. The attributes whose
+-- mnemonics the selection holds are the ones that are looked at (all of them if it is null).
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION $anchor.qualifier$d$anchor.name$ (
+    intervalStart IN $schema.metadata.chrononType$,
+    intervalEnd IN $schema.metadata.chrononType$,
+    selection IN VARCHAR2
+)
+RETURN VARCHAR2 SQL_MACRO
+IS
+BEGIN
+    RETURN q'[
+        SELECT
+            timepoints.inspectedTimepoint,
+            "$anchor.mnemonic$".$anchor.identityColumnName$,
+$/ if schema.METADATA
+            "$anchor.mnemonic$".$anchor.metadataColumnName$,
+$/ endif
+$/ foreach attribute in anchor.attributes
+$/ if schema.IMPROVED
+            "$attribute.mnemonic$".$attribute.entityReferenceName$,
+$/ endif
+$/ if schema.METADATA
+            "$attribute.mnemonic$".$attribute.metadataColumnName$,
+$/ endif
+            "$attribute.mnemonic$".$attribute.identityColumnName$,
+$/ if attribute.timeRange
+            "$attribute.mnemonic$".$attribute.changingColumnName$,
+$/ endif
+            "$attribute.mnemonic$".$attribute.positingColumnName$,
+            "$attribute.mnemonic$".$attribute.reliabilityColumnName$,
+$/ if attribute.isKnotted
+$/ if attribute.knot.hasChecksum
+            "k$attribute.mnemonic$".$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
+$/ endif
+            "k$attribute.mnemonic$".$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
+$/ if schema.METADATA
+            "k$attribute.mnemonic$".$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum
+            "$attribute.mnemonic$".$attribute.checksumColumnName$,
+$/ endif
+            "$attribute.mnemonic$".$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+$/ endfor
+        FROM (
+$/ foreach historized in anchor.historizedAttributes
+            SELECT DISTINCT
+                h.$historized.entityReferenceName$ AS $anchor.identityColumnName$,
+                CAST(h.$historized.changingColumnName$ AS $schema.metadata.chronon$) AS inspectedTimepoint,
+                '$historized.mnemonic$' AS mnemonic
+            FROM
+                $historized.qualifier$$historized.name$ h
+            WHERE
+                (selection IS NULL OR selection LIKE '%$historized.mnemonic$%')
+            AND
+                h.$historized.changingColumnName$ BETWEEN intervalStart AND intervalEnd
+$/ if not historized.last()
+            UNION
+$/ endif
+$/ endfor
+        ) timepoints
+        JOIN
+            $anchor.qualifier$$anchor.name$ "$anchor.mnemonic$"
+        ON
+            "$anchor.mnemonic$".$anchor.identityColumnName$ = timepoints.$anchor.identityColumnName$
+$/ foreach attribute in anchor.attributes
+        LEFT JOIN (
+$/ if attribute.isHistorized
+            SELECT
+                x.*,
+                LEAD(x.$attribute.changingColumnName$) OVER (
+                    PARTITION BY x.$attribute.entityReferenceName$
+                    ORDER BY x.$attribute.changingColumnName$
+                ) AS untilTime
+            FROM (
+                SELECT
+                    z.*
+                FROM (
+                    SELECT
+                        r.*,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY r.$attribute.entityReferenceName$, r.$attribute.changingColumnName$
+                            ORDER BY r.$attribute.positingColumnName$ DESC
+                        ) AS pickRank
+                    FROM (
+$/ else
+            SELECT
+                z.*
+            FROM (
+                SELECT
+                    r.*,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY r.$attribute.entityReferenceName$
+                        ORDER BY r.$attribute.positingColumnName$ DESC
+                    ) AS pickRank
+                FROM (
+$/ endif
+                        SELECT
+$/ if schema.METADATA
+                            an.$attribute.metadataColumnName$,
+$/ endif
+                            po.$attribute.identityColumnName$,
+                            an.$attribute.positingColumnName$,
+                            an.$attribute.reliabilityColumnName$,
+                            po.$attribute.entityReferenceName$,
+$/ if attribute.hasChecksum
+                            po.$attribute.checksumColumnName$,
+$/ endif
+$/ if attribute.isHistorized
+                            po.$attribute.valueColumnName$,
+                            po.$attribute.changingColumnName$,
+$/ else
+                            po.$attribute.valueColumnName$,
+$/ endif
+                            ROW_NUMBER() OVER (
+                                PARTITION BY po.$attribute.identityColumnName$
+                                ORDER BY an.$attribute.positingColumnName$ DESC
+                            ) AS rewindRank
+                        FROM
+                            $attribute.qualifier$$attribute.positName$ po
+                        JOIN
+                            $attribute.qualifier$$attribute.annexName$ an
+                        ON
+                            an.$attribute.identityColumnName$ = po.$attribute.identityColumnName$
+                        WHERE
+$/ if attribute.isHistorized
+                            po.$attribute.changingColumnName$ <= CAST(TIMESTAMP '$schema.EOTValue$' AS $attribute.timeRange$)
+                        AND
+$/ endif
+                            an.$attribute.positingColumnName$ <= CAST(TIMESTAMP '$schema.EOTValue$' AS $schema.metadata.positingRange$)
+$/ if attribute.isHistorized
+                    ) r
+                    WHERE
+                        r.rewindRank = 1
+                    AND
+                        r.$attribute.reliabilityColumnName$ = 1
+                ) z
+                WHERE
+                    z.pickRank = 1
+            ) x
+$/ else
+                ) r
+                WHERE
+                    r.rewindRank = 1
+                AND
+                    r.$attribute.reliabilityColumnName$ = 1
+            ) z
+            WHERE
+                z.pickRank = 1
+$/ endif
+        ) "$attribute.mnemonic$"
+        ON
+            "$attribute.mnemonic$".$attribute.entityReferenceName$ = "$anchor.mnemonic$".$anchor.identityColumnName$
+$/ if attribute.isHistorized
+        AND
+            "$attribute.mnemonic$".$attribute.changingColumnName$ <= CAST(timepoints.inspectedTimepoint AS $attribute.timeRange$)
+        AND (
+            "$attribute.mnemonic$".untilTime IS NULL
+        OR
+            "$attribute.mnemonic$".untilTime > CAST(timepoints.inspectedTimepoint AS $attribute.timeRange$)
+        )
+$/ endif
+$/ if attribute.isKnotted
+        LEFT JOIN
+            $attribute.knot.qualifier$$attribute.knot.name$ "k$attribute.mnemonic$"
+        ON
+            "k$attribute.mnemonic$".$attribute.knot.identityColumnName$ = "$attribute.mnemonic$".$attribute.knotReferenceName$
+$/ endif
+$/ endfor
+    ]';
+END d$anchor.name$;
+/
+$/ endif
+$/ endif
+$/ endfor

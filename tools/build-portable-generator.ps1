@@ -23,8 +23,8 @@
       AnchorGenerator.metadataElement()       the same, as the <metadata .../> element that a model starts with
       AnchorGenerator.version                 where it was built from
 
-    SQL Server, Snowflake, PostgreSQL, Vertica, BigQuery and Oracle can be built. Unsupported
-    temporalizations are left out: Oracle has no bi-temporal generator.
+    SQL Server, Snowflake, PostgreSQL, Vertica, BigQuery and Oracle can be built. A temporalization that a
+    database does not support (its directive lists SQL/Unsupported.sisula; none does now) is left out.
 
     Usage:
       build-portable-generator.ps1 [-Output <directory>] [-Target SQLServer,Snowflake,PostgreSQL,Vertica,BigQuery,Oracle] [-Anchor <checkout>]

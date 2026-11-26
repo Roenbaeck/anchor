@@ -1,0 +1,440 @@
+$/ if schema.TRIGGERS
+-- ATTRIBUTE TRIGGERS -------------------------------------------------------------------------------------------------
+--
+-- The following procedures state one posit of an attribute and its assertion, in the way that the model says, and the
+-- triggers on the assembled views make the views behave like tables, by calling them. There is one 'instead of' trigger
+-- for: insert. The procedures are procedures and not triggers on the posit and annex tables, since Oracle does not let a
+-- row trigger read the table it is on (ORA-04091), which these rules do. The INSTEAD OF triggers on the latest views of the
+-- anchors, and those of the nexuses, call them too, and so can a load:
+--
+--     BEGIN ip_AC_NAM_Actor_Name(p_owner => 1, p_value => 'Ann', p_changing => SYSTIMESTAMP, p_reliability => 1, p_metadata => 1); END;
+--
+-- ip_<attribute.name> (one for every attribute of an anchor or a nexus, named as the attribute is in the model, written in
+-- front of its schema if it has one). Its parameters are named, and all except the owner and the value may be left out (or
+-- be null), when the default of the one left out is used:
+--
+--     p_owner        the entity that has the attribute, a column of the posit table: the entity reference of the attribute
+--     p_value        the value that is posited, as it is in the posit table: for a knotted attribute the identity of the value in the
+--                    knot, for an attribute with a checksum the value (the checksum is made by the table)
+--     p_changing     only for a historized attribute: from when the value is valid. Default: now ($schema.metadata.now$)
+--     p_positing     when the posit is asserted. Default: now
+--     p_reliability  how reliable the assertion is: 1 asserts the posit and 0 retracts it. Default: 1
+--     p_metadata     only when the model has metadata: the metadata of the annex row. Default: 0
+--
+-- The rules are the ones in Anchor's docs/ANCHOR.md, "Loading through the latest views". Bitemporal modeling is decisive:
+-- one posit at a time is asserted for an entity (and a changing time). An assertion of another value therefore retracts, at
+-- its own positing time, the posit that is in effect, which is a correction; a posit is in effect at a positing time when its
+-- latest annex row up to then asserts it. The positing time is now (the clock, which moves between two statements) unless it is
+-- given. A posit that is not there is created. A retraction of what is not asserted states nothing. An error is raised
+-- (RAISE_APPLICATION_ERROR) for a contradiction (-20001: another reliability of the same posit at the same positing time, or
+-- another value for the same entity and changing time at that positing time) and for a restatement (-20002: the value is the
+-- same as that of the version before or after it, where the attribute may not be restated). A call that raises an error is
+-- undone, as is the statement that made it.
+--
+-- For idempotent attributes, only changes that represent a value different from the previous or following value are stored.
+-- Others are silently ignored in order to avoid unnecessary temporal duplicates, although what they correct is retracted.
+--
+-- Two functions help the procedures and may be used in a query as well:
+--
+--     eq_<attribute.name>(p_left, p_right)      1 if two values of the attribute are the same, else 0
+--     he_<attribute.name>(p_id, p_positing)     the reliability of the posit with the identity at the positing time (that of its
+--                                               latest annex row up to then), null if it has none
+--
+-- Oracle runs a trigger of this kind for each row.
+--
+$/ foreach attribute in schema.attributes
+-- Equality of two values -----------------------------------------------------------------------------------------------
+-- eq_$attribute.name$ tells whether two values of $attribute.name$ are the same (1 or 0, as a query cannot use a boolean)
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION $attribute.qualifier$eq_$attribute.name$ (
+    p_left IN $attribute.qualifier$$attribute.positName$.$attribute.valueColumnName$%TYPE,
+    p_right IN $attribute.qualifier$$attribute.positName$.$attribute.valueColumnName$%TYPE
+) RETURN NUMBER
+IS
+$/ if attribute.compareByChecksum
+    v_same NUMBER;
+BEGIN
+    SELECT CASE WHEN STANDARD_HASH(p_left, 'MD5') = STANDARD_HASH(p_right, 'MD5') THEN 1 ELSE 0 END INTO v_same FROM dual;
+    RETURN v_same;
+$/ endif
+$/ if attribute.compareAsLob
+BEGIN
+    IF p_left IS NULL OR p_right IS NULL THEN
+        RETURN 0;
+    END IF;
+    RETURN CASE WHEN DBMS_LOB.COMPARE(p_left, p_right) = 0 THEN 1 ELSE 0 END;
+$/ endif
+$/ if attribute.compareAsXml
+BEGIN
+    IF p_left IS NULL OR p_right IS NULL THEN
+        RETURN 0;
+    END IF;
+    RETURN CASE WHEN DBMS_LOB.COMPARE(p_left.getClobVal(), p_right.getClobVal()) = 0 THEN 1 ELSE 0 END;
+$/ endif
+$/ if attribute.compareAsIs
+BEGIN
+    RETURN CASE WHEN p_left = p_right THEN 1 ELSE 0 END;
+$/ endif
+END eq_$attribute.name$;
+/
+-- Held -----------------------------------------------------------------------------------------------------------------
+-- he_$attribute.name$ is the reliability that a posit has at a positing time (null if it has none): that of its latest
+-- annex row up to then
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION $attribute.qualifier$he_$attribute.name$ (
+    p_id IN $attribute.qualifier$$attribute.annexName$.$attribute.identityColumnName$%TYPE,
+    p_positing IN $attribute.qualifier$$attribute.annexName$.$attribute.positingColumnName$%TYPE
+) RETURN $attribute.qualifier$$attribute.annexName$.$attribute.reliabilityColumnName$%TYPE
+IS
+BEGIN
+    FOR r IN (
+        SELECT
+            a.$attribute.reliabilityColumnName$
+        FROM
+            $attribute.qualifier$$attribute.annexName$ a
+        WHERE
+            a.$attribute.identityColumnName$ = p_id
+        AND
+            a.$attribute.positingColumnName$ <= p_positing
+        ORDER BY
+            a.$attribute.positingColumnName$ DESC
+        FETCH FIRST 1 ROW ONLY
+    ) LOOP
+        RETURN r.$attribute.reliabilityColumnName$;
+    END LOOP;
+    RETURN NULL;
+END he_$attribute.name$;
+/
+-- Insert procedure ---------------------------------------------------------------------------------------------------
+-- ip_$attribute.name$ states a value of $attribute.name$
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE $attribute.qualifier$ip_$attribute.name$ (
+    p_owner IN $attribute.qualifier$$attribute.positName$.$attribute.entityReferenceName$%TYPE,
+    p_value IN $attribute.qualifier$$attribute.positName$.$attribute.valueColumnName$%TYPE,
+$/ if attribute.isHistorized
+    p_changing IN $attribute.qualifier$$attribute.positName$.$attribute.changingColumnName$%TYPE DEFAULT NULL,
+$/ endif
+    p_positing IN $attribute.qualifier$$attribute.annexName$.$attribute.positingColumnName$%TYPE DEFAULT NULL,
+$/ if schema.METADATA
+    p_reliability IN $attribute.qualifier$$attribute.annexName$.$attribute.reliabilityColumnName$%TYPE DEFAULT NULL,
+    p_metadata IN $attribute.qualifier$$attribute.annexName$.$attribute.metadataColumnName$%TYPE DEFAULT NULL
+$/ else
+    p_reliability IN $attribute.qualifier$$attribute.annexName$.$attribute.reliabilityColumnName$%TYPE DEFAULT NULL
+$/ endif
+)
+IS
+    v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
+    v_positing $schema.metadata.positingRange$;
+    v_reliability $schema.metadata.reliabilityRange$;
+$/ if attribute.isHistorized
+    v_changing $attribute.timeRange$;
+$/ endif
+    v_posit $attribute.qualifier$$attribute.positName$.$attribute.identityColumnName$%TYPE;
+    v_count NUMBER;
+    -- a retraction of a posit at the positing time, which is not stated again if it is there already
+    PROCEDURE retract (
+        p_id IN $attribute.qualifier$$attribute.positName$.$attribute.identityColumnName$%TYPE
+    )
+    IS
+    BEGIN
+        INSERT INTO $attribute.qualifier$$attribute.annexName$ (
+$/ if schema.METADATA
+            $attribute.metadataColumnName$,
+$/ endif
+            $attribute.identityColumnName$,
+            $attribute.positingColumnName$,
+            $attribute.reliabilityColumnName$
+        )
+        SELECT
+$/ if schema.METADATA
+            COALESCE(p_metadata, 0),
+$/ endif
+            p_id,
+            v_positing,
+            0
+        FROM
+            dual
+        WHERE
+            NOT EXISTS (
+                SELECT
+                    1
+                FROM
+                    $attribute.qualifier$$attribute.annexName$ x
+                WHERE
+                    x.$attribute.identityColumnName$ = p_id
+                AND
+                    x.$attribute.positingColumnName$ = v_positing
+            );
+    END retract;
+BEGIN
+    v_positing := p_positing;
+    IF v_positing IS NULL THEN
+        v_positing := v_now;
+    END IF;
+    v_reliability := COALESCE(p_reliability, 1);
+$/ if attribute.isHistorized
+    v_changing := p_changing;
+    IF v_changing IS NULL THEN
+        v_changing := v_now;
+    END IF;
+$/ endif
+    -- the posit, if there is one
+    v_posit := NULL;
+    FOR r IN (
+        SELECT
+            p.$attribute.identityColumnName$
+        FROM
+            $attribute.qualifier$$attribute.positName$ p
+        WHERE
+            p.$attribute.entityReferenceName$ = p_owner
+$/ if attribute.isHistorized
+        AND
+            p.$attribute.changingColumnName$ = v_changing
+$/ endif
+        AND
+            $attribute.qualifier$eq_$attribute.name$(p.$attribute.valueColumnName$, p_value) = 1
+        FETCH FIRST 1 ROW ONLY
+    ) LOOP
+        v_posit := r.$attribute.identityColumnName$;
+    END LOOP;
+    -- another reliability at a positing time that already has an assertion of the posit is a contradiction, and so, since
+    -- one posit at a time is asserted, is an assertion of another value at that time
+    IF v_posit IS NOT NULL THEN
+        SELECT
+            COUNT(*)
+        INTO
+            v_count
+        FROM
+            $attribute.qualifier$$attribute.annexName$ a
+        WHERE
+            a.$attribute.identityColumnName$ = v_posit
+        AND
+            a.$attribute.positingColumnName$ = v_positing
+        AND
+            a.$attribute.reliabilityColumnName$ <> v_reliability;
+        IF v_count > 0 THEN
+            RAISE_APPLICATION_ERROR(-20001, 'Contradiction in $attribute.name$ for: ' || p_owner || ', ' ||
+$/ if attribute.isHistorized
+                v_changing || ', ' ||
+$/ endif
+                v_positing);
+        END IF;
+    END IF;
+    IF v_reliability = 1 THEN
+        SELECT
+            COUNT(*)
+        INTO
+            v_count
+        FROM
+            $attribute.qualifier$$attribute.positName$ p
+        JOIN
+            $attribute.qualifier$$attribute.annexName$ a
+        ON
+            a.$attribute.identityColumnName$ = p.$attribute.identityColumnName$
+        WHERE
+            p.$attribute.entityReferenceName$ = p_owner
+$/ if attribute.isHistorized
+        AND
+            p.$attribute.changingColumnName$ = v_changing
+$/ endif
+        AND
+            $attribute.qualifier$eq_$attribute.name$(p.$attribute.valueColumnName$, p_value) = 0
+        AND
+            a.$attribute.positingColumnName$ = v_positing
+        AND
+            a.$attribute.reliabilityColumnName$ = 1;
+        IF v_count > 0 THEN
+            RAISE_APPLICATION_ERROR(-20001, 'Contradiction in $attribute.name$ for: ' || p_owner || ', ' ||
+$/ if attribute.isHistorized
+                v_changing || ', ' ||
+$/ endif
+                v_positing);
+        END IF;
+    END IF;
+    -- the identical (the posit and the assertion are there already) states nothing
+    IF v_posit IS NOT NULL THEN
+        SELECT
+            COUNT(*)
+        INTO
+            v_count
+        FROM
+            $attribute.qualifier$$attribute.annexName$ a
+        WHERE
+            a.$attribute.identityColumnName$ = v_posit
+        AND
+            a.$attribute.positingColumnName$ = v_positing;
+        IF v_count > 0 THEN
+            RETURN;
+        END IF;
+    END IF;
+    -- whether the posit is asserted at the positing time
+    IF v_reliability = 0 THEN
+        -- a retraction of what is not asserted states nothing
+        IF v_posit IS NULL THEN
+            RETURN;
+        END IF;
+        IF COALESCE($attribute.qualifier$he_$attribute.name$(v_posit, v_positing), 0) <> 1 THEN
+            RETURN;
+        END IF;
+        INSERT INTO $attribute.qualifier$$attribute.annexName$ (
+$/ if schema.METADATA
+            $attribute.metadataColumnName$,
+$/ endif
+            $attribute.identityColumnName$,
+            $attribute.positingColumnName$,
+            $attribute.reliabilityColumnName$
+        )
+        VALUES (
+$/ if schema.METADATA
+            COALESCE(p_metadata, 0),
+$/ endif
+            v_posit,
+            v_positing,
+            v_reliability
+        );
+        RETURN;
+    END IF;
+$/ if not attribute.isAssertive
+    -- an assertion that is asserted already, at the positing time, is skipped unless the attribute is assertive
+    IF v_posit IS NOT NULL THEN
+        IF COALESCE($attribute.qualifier$he_$attribute.name$(v_posit, v_positing), 0) = 1 THEN
+            RETURN;
+        END IF;
+    END IF;
+$/ endif
+    -- an assertion corrects what is asserted at the positing time for the same entity (and changing time), when that has
+    -- another value: it is retracted at the positing time of the assertion, so that one posit at a time is asserted
+    FOR r IN (
+        SELECT
+            p.$attribute.identityColumnName$
+        FROM
+            $attribute.qualifier$$attribute.positName$ p
+        WHERE
+            p.$attribute.entityReferenceName$ = p_owner
+$/ if attribute.isHistorized
+        AND
+            p.$attribute.changingColumnName$ = v_changing
+$/ endif
+        AND
+            $attribute.qualifier$eq_$attribute.name$(p.$attribute.valueColumnName$, p_value) = 0
+        AND
+            COALESCE($attribute.qualifier$he_$attribute.name$(p.$attribute.identityColumnName$, v_positing), 0) = 1
+    ) LOOP
+        retract(r.$attribute.identityColumnName$);
+    END LOOP;
+$/ if attribute.isHistorized
+$/ if attribute.isIdempotent or not attribute.isRestatable
+    -- the same value as the version before it, which is asserted at the positing time, is a restatement
+    FOR r IN (
+        SELECT
+            p.$attribute.valueColumnName$
+        FROM
+            $attribute.qualifier$$attribute.positName$ p
+        WHERE
+            p.$attribute.entityReferenceName$ = p_owner
+        AND
+            p.$attribute.changingColumnName$ < v_changing
+        AND
+            COALESCE($attribute.qualifier$he_$attribute.name$(p.$attribute.identityColumnName$, v_positing), 0) = 1
+        ORDER BY
+            p.$attribute.changingColumnName$ DESC
+        FETCH FIRST 1 ROW ONLY
+    ) LOOP
+        IF $attribute.qualifier$eq_$attribute.name$(r.$attribute.valueColumnName$, p_value) = 1 THEN
+$/ if attribute.isIdempotent
+            -- (an idempotent attribute does not store it)
+            RETURN;
+$/ else
+            RAISE_APPLICATION_ERROR(-20002, 'Restatement in $attribute.name$ for: ' || p_owner || ', ' || v_changing || ', ' || v_positing);
+$/ endif
+        END IF;
+    END LOOP;
+    -- the same value as the version after it makes that version a restatement
+    FOR r IN (
+        SELECT
+            f.$attribute.identityColumnName$,
+            f.$attribute.valueColumnName$
+        FROM
+            $attribute.qualifier$$attribute.positName$ f
+        WHERE
+            f.$attribute.entityReferenceName$ = p_owner
+        AND
+            f.$attribute.changingColumnName$ > v_changing
+        AND
+            COALESCE($attribute.qualifier$he_$attribute.name$(f.$attribute.identityColumnName$, v_positing), 0) = 1
+        ORDER BY
+            f.$attribute.changingColumnName$ ASC
+        FETCH FIRST 1 ROW ONLY
+    ) LOOP
+        IF $attribute.qualifier$eq_$attribute.name$(r.$attribute.valueColumnName$, p_value) = 1 THEN
+$/ if attribute.isIdempotent
+            -- (an idempotent attribute retracts it)
+            retract(r.$attribute.identityColumnName$);
+$/ else
+            RAISE_APPLICATION_ERROR(-20002, 'Restatement in $attribute.name$ for: ' || p_owner || ', ' || v_changing || ', ' || v_positing);
+$/ endif
+        END IF;
+    END LOOP;
+$/ endif
+$/ endif
+    -- the posit, which is new when it was not found
+    IF v_posit IS NULL THEN
+        INSERT INTO $attribute.qualifier$$attribute.positName$ (
+            $attribute.entityReferenceName$,
+$/ if attribute.isHistorized
+            $attribute.changingColumnName$,
+$/ endif
+            $attribute.valueColumnName$
+        )
+        VALUES (
+            p_owner,
+$/ if attribute.isHistorized
+            v_changing,
+$/ endif
+            p_value
+        )
+        RETURNING $attribute.identityColumnName$ INTO v_posit;
+    END IF;
+    INSERT INTO $attribute.qualifier$$attribute.annexName$ (
+$/ if schema.METADATA
+        $attribute.metadataColumnName$,
+$/ endif
+        $attribute.identityColumnName$,
+        $attribute.positingColumnName$,
+        $attribute.reliabilityColumnName$
+    )
+    VALUES (
+$/ if schema.METADATA
+        COALESCE(p_metadata, 0),
+$/ endif
+        v_posit,
+        v_positing,
+        v_reliability
+    );
+END ip_$attribute.name$;
+/
+-- Insert trigger -----------------------------------------------------------------------------------------------------
+-- it_$attribute.name$ instead of INSERT trigger on $attribute.name$
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE TRIGGER $attribute.qualifier$it_$attribute.name$
+INSTEAD OF INSERT ON $attribute.qualifier$$attribute.name$
+FOR EACH ROW
+BEGIN
+    $attribute.qualifier$ip_$attribute.name$(
+        p_owner => :NEW.$attribute.entityReferenceName$,
+        p_value => :NEW.$attribute.valueColumnName$,
+$/ if attribute.isHistorized
+        p_changing => :NEW.$attribute.changingColumnName$,
+$/ endif
+        p_positing => :NEW.$attribute.positingColumnName$,
+$/ if schema.METADATA
+        p_reliability => :NEW.$attribute.reliabilityColumnName$,
+        p_metadata => :NEW.$attribute.metadataColumnName$
+$/ else
+        p_reliability => :NEW.$attribute.reliabilityColumnName$
+$/ endif
+    );
+END it_$attribute.name$;
+/
+$/ endfor
+$/ endif
