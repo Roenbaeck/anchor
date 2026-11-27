@@ -1146,5 +1146,5 @@ gives "Expected XML but encountered JSON" for the old checks and nothing for the
   (models, golden files, tools, `sqlserver-tests` for the SQL Server triggers and `snowflake-tests` for the Snowflake
   perspectives), `lib/Jint.2.11.58.dll`.
 - **sisula-mssql:** the C# renderer (`clr/SisulaRenderer.cs`) and `tests/run-fixtures.ps1`.
-- **workflower:** vendors the engine the same way (`tools/sync-sisula.ps1`, `webapp/sisula.js`).
+- **workflower:** used to vendor the engine (`tools/sync-sisula.ps1`, `webapp/sisula.js`). It was rebuilt on 2026-11-27 into a general Snowflake task graph tool that renders its SQL in PowerShell and in JavaScript run inside Snowflake, and no longer uses Sisula or the Anchor generator (the old tool is at the tag `pre-rebuild`).
 - **dw-framework:** the old ETL framework, which uses dialect A and is not meant to change.
