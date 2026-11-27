@@ -9,7 +9,7 @@ objectification. Later sections record the history of the port and may describe 
 ## The goal
 
 One template engine for every project that generates text from a model (this repo, `sisula`,
-`sisula-mssql`, `workflower`, `anchor-snowflake-skill`), so a template is written once and runs in the
+`sisula-mssql`, `anchor-snowflake-skill`; `workflower` used it until 2026-11-27), so a template is written once and runs in the
 browser, in SQL Server (C#) and in Snowflake (a JavaScript UDF). The new dialect ("dialect B") is
 declarative and works on plain JSON. It has no `eval`. The original dialect ("dialect A") translates
 templates to JavaScript with regular expressions and evaluates them against a live object graph.
