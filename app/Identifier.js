@@ -165,12 +165,13 @@ Identifier.prototype = {
         var entity = entityLookup[parent.getAttribute("mnemonic")];
         var identity = element.getAttribute("identity") || Defaults.positIdentity;
         var identifier = new Identifier(x, y, entity, route);
-        if(!identifier) {
+        // the constructor stops early when there is no entity or no key with the route, but new still gives back the object
+        // it started on, without a node: that one is left out of the model
+        if(!identifier.node) {
             console.warn('[Identifier.fromXML] Skipped identifier for entity', entity && entity.mnemonic, 'route="' + route + '" (route missing).');
             return null;
-        } else {
-            identifier.setFixed(fixed);
         }
+        identifier.setFixed(fixed);
         identifier.description = (description && description.firstChild) ? description.firstChild.nodeValue : '';
         identifier.privacy = privacy;
         identifier.encapsulation = capsule;

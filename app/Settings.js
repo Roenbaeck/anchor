@@ -7,8 +7,9 @@ import { Features } from './Features.js';
 import { init } from './init.js';
 export var Settings = {
     // default values for some 'global' settings
-    calculations: 'simple',
     showCardinalities: true,
+    // the kinds of node whose mass and charge are settings (fields <kind>Mass and <kind>Charge, stored under the same names)
+    massAndCharge: ['anchor', 'attribute', 'tie', 'knot', 'edge'],
     init: function() {
         document.getElementById('damping').value = ((1 - LayoutEngine.damping) * 100).toFixed(0);
         document.getElementById('longRangeEffect').value = (LayoutEngine.longRangeEffect * 100).toFixed(0);
@@ -22,7 +23,11 @@ export var Settings = {
         document.getElementById('temporalization').value = Defaults.temporalization;
         document.getElementById('database').value = Defaults.databaseTarget;
         document.getElementById('miniatureFramesBetweenRefresh').value = DrawingEngine.miniatureFramesBetweenRefresh;
-        document.getElementById('calculations').value = this.calculations;
+        this.massAndCharge.forEach(function(kind) {
+            var type = NodeType[kind.toUpperCase()];
+            document.getElementById(kind + 'Mass').value = NodeType.mass[type];
+            document.getElementById(kind + 'Charge').value = NodeType.charge[type];
+        });
         document.getElementById('encapsulation').value = Defaults.encapsulation;
         document.getElementById('defaultIdentity').value = Defaults.identity;
         document.getElementById('defaultChronon').value = Defaults.chronon;
@@ -135,22 +140,13 @@ export var Settings = {
             this.setFuzziness(10);
             this.setNormalDistance(30);
             this.setStoppingVelocity(0.1);
-            this.setMinimumStartingVelocity(1);
-            this.setMaximumStartingVelocity(5);
+            this.setMinimumStartingVelocity(0.1);
+            this.setMaximumStartingVelocity(0.1);
             this.setPartitionFactor(15);
             this.setStiffness(1);
             this.setMiniRate(50);
-            this.setCalculations('simple');
-            NodeType.mass[NodeType.KNOT] = 5;
-            NodeType.charge[NodeType.KNOT] = 1;
-            NodeType.mass[NodeType.ANCHOR] = 2;
-            NodeType.charge[NodeType.ANCHOR] = 1;
-            NodeType.mass[NodeType.ATTRIBUTE] = 3;
-            NodeType.charge[NodeType.ATTRIBUTE] = 1;
-            NodeType.mass[NodeType.TIE] = 5;
-            NodeType.charge[NodeType.TIE] = 1;
-            NodeType.mass[NodeType.EDGE] = 2;
-            NodeType.charge[NodeType.EDGE] = 4;
+            NodeType.mass = NodeType.defaultMass.slice();
+            NodeType.charge = NodeType.defaultCharge.slice();
             this.init();
         }
     },
@@ -168,7 +164,6 @@ export var Settings = {
         storage.setItem("temporalization", Defaults.temporalization);
         storage.setItem("database", Defaults.databaseTarget);
         storage.setItem("miniatureFramesBetweenRefresh", DrawingEngine.miniatureFramesBetweenRefresh);
-        storage.setItem("calculations", this.calculations);
         storage.setItem("encapsulation", Defaults.encapsulation);
         storage.setItem("privacy", Defaults.privacy);
         storage.setItem("defaultIdentity", Defaults.identity);
@@ -208,16 +203,11 @@ export var Settings = {
         storage.setItem("partitioning", Defaults.partitioning);
         storage.setItem("entityIntegrity", Defaults.entityIntegrity);
         storage.setItem("naming", Defaults.naming);
-        storage.setItem("knotMass", NodeType.mass[NodeType.KNOT]);
-        storage.setItem("knotCharge", NodeType.charge[NodeType.KNOT]);
-        storage.setItem("anchorMass", NodeType.mass[NodeType.ANCHOR]);
-        storage.setItem("anchorCharge", NodeType.charge[NodeType.ANCHOR]);
-        storage.setItem("attributeMass", NodeType.mass[NodeType.ATTRIBUTE]);
-        storage.setItem("attributeCharge", NodeType.charge[NodeType.ATTRIBUTE]);
-        storage.setItem("tieMass", NodeType.mass[NodeType.TIE]);
-        storage.setItem("tieCharge", NodeType.charge[NodeType.TIE]);
-        storage.setItem("edgeMass", NodeType.mass[NodeType.EDGE]);
-        storage.setItem("edgeCharge", NodeType.charge[NodeType.EDGE]);
+        this.massAndCharge.forEach(function(kind) {
+            var type = NodeType[kind.toUpperCase()];
+            storage.setItem(kind + "Mass", NodeType.mass[type]);
+            storage.setItem(kind + "Charge", NodeType.charge[type]);
+        });
     },
     loadSettings: function(storage) {
         if(storage.getItem("version") != VERSION) {
@@ -230,13 +220,12 @@ export var Settings = {
             this.setFuzziness(storage.getItem('fuzziness') || 10);
             this.setNormalDistance(storage.getItem('normalDistance') || 30);
             this.setStoppingVelocity(storage.getItem('stoppingVelocity') || 0.1);
-            this.setMinimumStartingVelocity(storage.getItem('minimumStartingVelocity') || 1);
-            this.setMaximumStartingVelocity(storage.getItem('maximumStartingVelocity') || 5);
+            this.setMinimumStartingVelocity(storage.getItem('minimumStartingVelocity') || 0.1);
+            this.setMaximumStartingVelocity(storage.getItem('maximumStartingVelocity') || 0.1);
             this.setPartitionFactor(storage.getItem('partitionFactor') || 15);
             this.setStiffness(storage.getItem('stiffness') || 1);
             this.setDatabase(storage.getItem('database') || 'SQLServer', false);
             this.setMiniRate(storage.getItem('miniatureFramesBetweenRefresh') || 50);
-            this.setCalculations(storage.getItem('calculations') || 'simple');
             this.setEncapsulation(storage.getItem('encapsulation') || Defaults.encapsulation);
             this.setPrivacy(storage.getItem('privacy') || Defaults.privacy);
             this.setDefaultIdentity(storage.getItem('defaultIdentity') || Defaults.identity);
@@ -281,16 +270,11 @@ export var Settings = {
             this.setIdempotency(storage.getItem('idempotency') || Defaults.idempotency);
             this.setAssertiveness(storage.getItem('assertiveness') || Defaults.assertiveness);
             this.setNaming(storage.getItem('naming') || Defaults.naming);
-            NodeType.mass[NodeType.KNOT] = 1 * storage.getItem('knotMass') || 5;
-            NodeType.charge[NodeType.KNOT] = 1 * storage.getItem('knotCharge') || 1;
-            NodeType.mass[NodeType.ANCHOR] = 1 * storage.getItem('anchorMass') || 2;
-            NodeType.charge[NodeType.ANCHOR] = 1 * storage.getItem('anchorCharge') || 1;
-            NodeType.mass[NodeType.ATTRIBUTE] = 1 * storage.getItem('attributeMass') || 3;
-            NodeType.charge[NodeType.ATTRIBUTE] = 1 * storage.getItem('attributeCharge') || 1;
-            NodeType.mass[NodeType.TIE] = 1 * storage.getItem('tieMass') || 5;
-            NodeType.charge[NodeType.TIE] = 1 * storage.getItem('tieCharge') || 1;
-            NodeType.mass[NodeType.EDGE] = 1 * storage.getItem('edgeMass') || 2;
-            NodeType.charge[NodeType.EDGE] = 1 * storage.getItem('edgeCharge') || 4;
+            this.massAndCharge.forEach(function(kind) {
+                var type = NodeType[kind.toUpperCase()];
+                NodeType.mass[type] = 1 * storage.getItem(kind + 'Mass') || NodeType.defaultMass[type];
+                NodeType.charge[type] = 1 * storage.getItem(kind + 'Charge') || NodeType.defaultCharge[type];
+            });
             // must be done after Defaults have been populated with previously stored values
             this.setTemporalization(storage.getItem('temporalization') || Defaults.temporalization);
         }
@@ -545,6 +529,13 @@ export var Settings = {
         LayoutEngine.stiffness = 1 * value;
         LayoutEngine.init();
     },
+    // the field says which kind of node it is for, as its argument: data-args='["ANCHOR"]'
+    setMass: function(value, kind) {
+        NodeType.mass[NodeType[kind]] = 1 * value;
+    },
+    setCharge: function(value, kind) {
+        NodeType.charge[NodeType[kind]] = 1 * value;
+    },
     setDatabase: function(value, convert) {
         if(convert && confirm("Would you like to convert data types to " + value + "?")) {
             var original = Defaults.databaseTarget;
@@ -592,135 +583,5 @@ export var Settings = {
             SVGLayer.hide('debugPartitions');
         }
         DrawingEngine.start(false);
-    },
-    knotMass: null,
-    knotCharge: null,
-    anchorMass: null,
-    anchorCharge: null,
-    attributeMass: null,
-    attributeCharge: null,
-    tieMass: null,
-    tieCharge: null,
-    edgeMass: null,
-    edgeCharge: null,
-    setCalculations: function(value) {
-        var listOfSettings = document.getElementById('listOfSettings');
-        var calcsItem = document.getElementById('calcsItem');
-        if(value === 'simple') {
-            LayoutEngine.layout = LayoutEngine.simpleLayout;
-            if(this.knotMass) listOfSettings.removeChild(this.knotMass);
-            if(this.knotCharge) listOfSettings.removeChild(this.knotCharge);
-            if(this.anchorMass) listOfSettings.removeChild(this.anchorMass);
-            if(this.anchorCharge) listOfSettings.removeChild(this.anchorCharge);
-            if(this.attributeMass) listOfSettings.removeChild(this.attributeMass);
-            if(this.attributeCharge) listOfSettings.removeChild(this.attributeCharge);
-            if(this.tieMass) listOfSettings.removeChild(this.tieMass);
-            if(this.tieCharge) listOfSettings.removeChild(this.tieCharge);
-            if(this.edgeMass) listOfSettings.removeChild(this.edgeMass);
-            if(this.edgeCharge) listOfSettings.removeChild(this.edgeCharge);
-            this.knotMass = null;
-            this.knotCharge = null;
-            this.anchorMass = null;
-            this.anchorCharge = null;
-            this.attributeMass = null;
-            this.attributeCharge = null;
-            this.tieMass = null;
-            this.tieCharge = null;
-            this.edgeMass = null;
-            this.edgeCharge = null;
-        }
-        else if (value === 'complex') {
-            LayoutEngine.layout = LayoutEngine.complexLayout;
-            this.knotMass = document.createElement('li');
-            this.knotCharge = document.createElement('li');
-            this.anchorMass = document.createElement('li');
-            this.anchorCharge = document.createElement('li');
-            this.attributeMass = document.createElement('li');
-            this.attributeCharge = document.createElement('li');
-            this.tieMass = document.createElement('li');
-            this.tieCharge = document.createElement('li');
-            this.edgeMass = document.createElement('li');
-            this.edgeCharge = document.createElement('li');
-            var knotMassInput = document.createElement('input');
-            var knotChargeInput = document.createElement('input');
-            var anchorMassInput = document.createElement('input');
-            var anchorChargeInput = document.createElement('input');
-            var attributeMassInput = document.createElement('input');
-            var attributeChargeInput = document.createElement('input');
-            var tieMassInput = document.createElement('input');
-            var tieChargeInput = document.createElement('input');
-            var edgeMassInput = document.createElement('input');
-            var edgeChargeInput = document.createElement('input');
-            knotMassInput.setAttribute('type', 'number');
-            knotChargeInput.setAttribute('type', 'number');
-            anchorMassInput.setAttribute('type', 'number');
-            anchorChargeInput.setAttribute('type', 'number');
-            attributeMassInput.setAttribute('type', 'number');
-            attributeChargeInput.setAttribute('type', 'number');
-            tieMassInput.setAttribute('type', 'number');
-            tieChargeInput.setAttribute('type', 'number');
-            edgeMassInput.setAttribute('type', 'number');
-            edgeChargeInput.setAttribute('type', 'number');
-            knotMassInput.setAttribute('step', '0.1');
-            knotChargeInput.setAttribute('step', '0.1');
-            anchorMassInput.setAttribute('step', '0.1');
-            anchorChargeInput.setAttribute('step', '0.1');
-            attributeMassInput.setAttribute('step', '0.1');
-            attributeChargeInput.setAttribute('step', '0.1');
-            tieMassInput.setAttribute('step', '0.1');
-            tieChargeInput.setAttribute('step', '0.1');
-            edgeMassInput.setAttribute('step', '0.1');
-            edgeChargeInput.setAttribute('step', '0.1');
-            knotMassInput.value = NodeType.mass[NodeType.KNOT];
-            knotChargeInput.value = NodeType.charge[NodeType.KNOT];
-            anchorMassInput.value = NodeType.mass[NodeType.ANCHOR];
-            anchorChargeInput.value = NodeType.charge[NodeType.ANCHOR];
-            attributeMassInput.value = NodeType.mass[NodeType.ATTRIBUTE];
-            attributeChargeInput.value = NodeType.charge[NodeType.ATTRIBUTE];
-            tieMassInput.value = NodeType.mass[NodeType.TIE];
-            tieChargeInput.value = NodeType.charge[NodeType.TIE];
-            edgeMassInput.value = NodeType.mass[NodeType.EDGE];
-            edgeChargeInput.value = NodeType.charge[NodeType.EDGE];
-            knotMassInput.addEventListener('blur', function() { NodeType.mass[NodeType.KNOT] = 1 * this.value; }, false);
-            knotChargeInput.addEventListener('blur', function() { NodeType.charge[NodeType.KNOT] = 1 * this.value; }, false);
-            anchorMassInput.addEventListener('blur', function() { NodeType.mass[NodeType.ANCHOR] = 1 * this.value; }, false);
-            anchorChargeInput.addEventListener('blur', function() { NodeType.charge[NodeType.ANCHOR] = 1 * this.value; }, false);
-            attributeMassInput.addEventListener('blur', function() { NodeType.mass[NodeType.ATTRIBUTE] = 1 * this.value; }, false);
-            attributeChargeInput.addEventListener('blur', function() { NodeType.charge[NodeType.ATTRIBUTE] = 1 * this.value; }, false);
-            tieMassInput.addEventListener('blur', function() { NodeType.mass[NodeType.TIE] = 1 * this.value; }, false);
-            tieChargeInput.addEventListener('blur', function() { NodeType.charge[NodeType.TIE] = 1 * this.value; }, false);
-            edgeMassInput.addEventListener('blur', function() { NodeType.mass[NodeType.EDGE] = 1 * this.value; }, false);
-            edgeChargeInput.addEventListener('blur', function() { NodeType.charge[NodeType.EDGE] = 1 * this.value; }, false);
-            this.knotMass.appendChild(knotMassInput);
-            this.knotCharge.appendChild(knotChargeInput);
-            this.anchorMass.appendChild(anchorMassInput);
-            this.anchorCharge.appendChild(anchorChargeInput);
-            this.attributeMass.appendChild(attributeMassInput);
-            this.attributeCharge.appendChild(attributeChargeInput);
-            this.tieMass.appendChild(tieMassInput);
-            this.tieCharge.appendChild(tieChargeInput);
-            this.edgeMass.appendChild(edgeMassInput);
-            this.edgeCharge.appendChild(edgeChargeInput);
-            this.knotMass.appendChild(document.createTextNode(' Knot mass'));
-            this.knotCharge.appendChild(document.createTextNode(' Knot charge'));
-            this.anchorMass.appendChild(document.createTextNode(' Anchor mass'));
-            this.anchorCharge.appendChild(document.createTextNode(' Anchor charge'));
-            this.attributeMass.appendChild(document.createTextNode(' Attribute mass'));
-            this.attributeCharge.appendChild(document.createTextNode(' Attribute charge'));
-            this.tieMass.appendChild(document.createTextNode(' Tie mass'));
-            this.tieCharge.appendChild(document.createTextNode(' Tie charge'));
-            this.edgeMass.appendChild(document.createTextNode(' Edge mass'));
-            this.edgeCharge.appendChild(document.createTextNode(' Edge charge'));
-            listOfSettings.insertBefore(this.edgeCharge, calcsItem);
-            listOfSettings.insertBefore(this.edgeMass, calcsItem);
-            listOfSettings.insertBefore(this.tieCharge, calcsItem);
-            listOfSettings.insertBefore(this.tieMass, calcsItem);
-            listOfSettings.insertBefore(this.attributeCharge, calcsItem);
-            listOfSettings.insertBefore(this.attributeMass, calcsItem);
-            listOfSettings.insertBefore(this.anchorCharge, calcsItem);
-            listOfSettings.insertBefore(this.anchorMass, calcsItem);
-            listOfSettings.insertBefore(this.knotCharge, calcsItem);
-            listOfSettings.insertBefore(this.knotMass, calcsItem);
-        }
     }
 };
