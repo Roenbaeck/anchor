@@ -44,8 +44,9 @@ export var ControlButtons = {
         this.playing = false;
     },
     togglePlayPause: function (event) {
-        if(DrawingEngine.running) {
-            DrawingEngine.stop();
+        // the engine may be running while the layout is paused (to draw a moved view), so the pause is what decides
+        if(DrawingEngine.running && !DrawingEngine.paused) {
+            DrawingEngine.pause();
             this.setPlayState();
             Actions.announce('The layout is paused');
         }

@@ -78,9 +78,18 @@ export var DrawingEngine = {
     setCursor: function(cursor) {
         document.body.style.cursor = cursor;
     },
+    // paused with the button: the graph is still drawn when the view moves or something changes, but the layout does not run,
+    // until the button is pressed again or something asks for the model to be laid out (start(true): a load, a new construct,
+    // a drag, Randomize)
+    paused: false,
+    pause: function() {
+        this.paused = true;
+        this.stop();
+    },
     start: function(layoutModel) {
         if(layoutModel) {
             this.restoring = false;
+            this.paused = false;
             LayoutEngine.reheat();
         }
         if(this.initialized) {
@@ -88,9 +97,9 @@ export var DrawingEngine = {
             if(!this.running) {
                 this.running = true;
                 this.drawId = window.requestAnimationFrame(DrawingEngine.engine, SVG);
-                if(this.layout)
-                    ControlButtons.setPauseState();
             }
+            if(this.layout)
+                ControlButtons.setPauseState();
         }
     },
     stop: function() {
@@ -101,12 +110,18 @@ export var DrawingEngine = {
         }
     },
     engine: function() {
-        // layout nodes
-        if(DrawingEngine.layout || !LayoutEngine.equilibrium) {
+        // layout nodes, unless the layout is paused
+        if(!DrawingEngine.paused && (DrawingEngine.layout || !LayoutEngine.equilibrium)) {
             LayoutEngine.layout(Model.visibleNodes);
             DrawingEngine.newState = true;
         }
         DrawingEngine.draw();
+        // paused: what moved (the view, a change) is drawn once, and the engine stops again
+        if(DrawingEngine.paused) {
+            DrawingEngine.stop();
+            DrawingEngine.invalidateMiniature();
+            return;
+        }
         // check if all nodes have stopped moving and that we may stop
         if(LayoutEngine.equilibrium) {
             DrawingEngine.stop();
