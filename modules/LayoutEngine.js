@@ -9,10 +9,16 @@ var NodeType = {
     PARTITION:  6, '6': "Partition",
     IDENTIFIER: 7, '7': "Identifier",
     NEXUS:      8, '8': "Nexus",
-    // "static variables" masses and charges, for example NodeType.mass[NodeType.ANCHOR];
-    mass:       [null, 2, 3, 5, 5, 2, null, 1, 2],
-    charge:     [null, 1, 1, 1, 1, 4, null, 1, 1]
+    // "static variables" masses and charges, for example NodeType.mass[NodeType.ANCHOR]: a mass scales the pull of the
+    // edges of a node, a charge how strongly it pushes nearby nodes away (an edge is pushed at its midpoint); the defaults
+    // are what Reset layout settings goes back to
+    defaultMass:    [null, 2, 5, 3, 5, 2, null, 1, 2],
+    defaultCharge:  [null, 1, 1, 1, 1, 4, null, 1, 1],
+    mass:       null,
+    charge:     null
 };
+NodeType.mass = NodeType.defaultMass.slice();
+NodeType.charge = NodeType.defaultCharge.slice();
 
 // the node type that the layout algorithm expects
 function Node(id, x, y, type) {
@@ -88,21 +94,16 @@ Edge.prototype = {
 // let the edge inherit from Node
 extend(Edge, Node);
 
-// a partition is a collection of nodes that itself behaves like a node
-function Partition(node, complex) {
+// a partition is a collection of nodes that itself behaves like a node, with the mass and charge of all of them
+function Partition(node) {
     this.nodes = [node];
     Node.call(this, 0, node.xPosition, node.yPosition, NodeType.PARTITION);
     this.xMin = node.xPosition;
     this.yMin = node.yPosition;
     this.xMax = node.xPosition;
     this.yMax = node.yPosition;
-    if(complex) {
-        this.totalMass = node.getMass();
-        this.totalCharge = node.getCharge();
-        this.addNode = this.addComplexNode;
-    }
-    else
-        this.addNode = this.addSimpleNode;
+    this.totalMass = node.getMass();
+    this.totalCharge = node.getCharge();
 }
 Partition.prototype = {
     nodes: null,
@@ -118,26 +119,7 @@ Partition.prototype = {
     getCharge: function() {
         return this.totalCharge;
     },
-    addNode: null,
-    addSimpleNode: function(node) {
-        // find the center of mass in the partition
-        this.xPosition =
-                (this.xPosition * this.nodes.length + node.xPosition) /
-                (this.nodes.length + 1);
-        this.yPosition =
-                (this.yPosition * this.nodes.length + node.yPosition) /
-                (this.nodes.length + 1);
-        if(node.xPosition < this.xMin)
-            this.xMin = node.xPosition;
-        else if(node.xPosition > this.xMax)
-            this.xMax = node.xPosition;
-        if(node.yPosition < this.yMin)
-            this.yMin = node.yPosition;
-        else if(node.yPosition > this.yMax)
-            this.yMax = node.yPosition;
-        this.nodes.push(node);
-    },
-    addComplexNode: function(node) {
+    addNode: function(node) {
         // find the center of mass in the partition
         this.xPosition =
                 (this.xPosition * this.totalMass + node.xPosition * node.getMass()) /
@@ -184,8 +166,6 @@ var LayoutEngine = {
     stiffness: 1,
     // when the layout has reached equilibrium
     equilibrium: true,
-    // which layout function to use
-    layout: null,
     // holds space partitions
     partitions: null,
     // size of partitions [set by init]
@@ -199,7 +179,6 @@ var LayoutEngine = {
     // current fuzz-operation, 0 for subtract, 1 for nothing, 2 for add [changes every iteration]
     fuzzing: 0,
     init: function() {
-        this.layout = this.simpleLayout;
         this.attractionConstant = 1/this.normalDistance/this.normalDistance/this.normalDistance;
         this.partitionSize = this.partitionFactor * this.normalDistance;
         this.startingVelocityDelta = this.maximumStartingVelocity - this.minimumStartingVelocity;
@@ -238,46 +217,25 @@ var LayoutEngine = {
     },
 
     // x component of the repelling force formula
-    xSimpleRepelling: function(node, otherNode) {
-        return (node.xPosition - otherNode.xPosition) / this.square(this.manhattanDistance(node, otherNode));
-    },
-
-    // y component of the repelling force formula
-    ySimpleRepelling: function(node, otherNode) {
-        return (node.yPosition - otherNode.yPosition) / this.square(this.manhattanDistance(node, otherNode));
-    },
-
-    // x component of the attracting force formula
-    xSimpleAttracting: function (node, otherNode) {
-        return this.attractionConstant * (otherNode.xPosition - node.xPosition) *
-                this.manhattanDistance(node, otherNode);
-    },
-
-    // y component of the attracting force formula
-    ySimpleAttracting: function (node, otherNode) {
-        return this.attractionConstant * (otherNode.yPosition - node.yPosition) *
-                this.manhattanDistance(node, otherNode);
-    },
-    // x component of the repelling force formula
-    xComplexRepelling: function(node, otherNode) {
+    xRepelling: function(node, otherNode) {
         return (node.getCharge() + otherNode.getCharge())/2 * (node.xPosition - otherNode.xPosition) /
                 this.square(this.euclideanDistance(node, otherNode));
     },
 
     // y component of the repelling force formula
-    yComplexRepelling: function(node, otherNode) {
+    yRepelling: function(node, otherNode) {
         return (node.getCharge() + otherNode.getCharge())/2 * (node.yPosition - otherNode.yPosition) /
                 this.square(this.euclideanDistance(node, otherNode));
     },
 
     // x component of the attracting force formula
-    xComplexAttracting: function (node, otherNode) {
+    xAttracting: function (node, otherNode) {
         return (node.getMass() + otherNode.getMass())/2 * this.attractionConstant *
                 (otherNode.xPosition - node.xPosition) * this.euclideanDistance(node, otherNode);
     },
 
     // y component of the attracting force formula
-    yComplexAttracting: function (node, otherNode) {
+    yAttracting: function (node, otherNode) {
         return (node.getMass() + otherNode.getMass())/2 * this.attractionConstant *
                 (otherNode.yPosition - node.yPosition) * this.euclideanDistance(node, otherNode);
     },
@@ -299,7 +257,7 @@ var LayoutEngine = {
     },
 
     // calculate all forces and change the velocity and position of the nodes in the array
-    simpleLayout: function(nodes) {
+    layout: function(nodes) {
         this.equilibrium = false;
 
         var i, j, k, node, otherNode, edge, curvature;
@@ -324,7 +282,7 @@ var LayoutEngine = {
             key += yPosition.toString();
             partition = this.partitions[key];
             if(!partition) {
-                partition = new Partition(node, false);
+                partition = new Partition(node);
                 this.partitions[key] = partition;
             }
             else {
@@ -342,12 +300,8 @@ var LayoutEngine = {
                 otherKey = keys[j];
                 if(key !== otherKey) {
                     otherPartition = this.partitions[otherKey];
-                    partition.xVelocity +=
-                            otherPartition.nodes.length *
-                                    this.xSimpleRepelling(partition, otherPartition);
-                    partition.yVelocity +=
-                            otherPartition.nodes.length *
-                                    this.ySimpleRepelling(partition, otherPartition);
+                    partition.xVelocity += this.xRepelling(partition, otherPartition);
+                    partition.yVelocity += this.yRepelling(partition, otherPartition);
                 }
             }
         }
@@ -367,131 +321,8 @@ var LayoutEngine = {
                     if(i !== j) {
                         otherNode = partition.nodes[j];
                         // for nodes in the same partition add the repelling velocity
-                        node.xVelocity += this.xSimpleRepelling(node, otherNode);
-                        node.yVelocity += this.ySimpleRepelling(node, otherNode);
-                    }
-                }
-                // for edges apply bending force (straightens out edges)
-                if(node.type === NodeType.EDGE && node.otherNode.visible && node.node.visible) {
-                    // update the control point
-                    node.controlPoint.xPosition = 2 * node.xPosition -
-                            node.node.xPosition / 2 - node.otherNode.xPosition / 2;
-                    node.controlPoint.yPosition = 2 * node.yPosition -
-                            node.node.yPosition / 2 - node.otherNode.yPosition / 2;
-                    // curvature is higher for a very bent edge (nodes close together)
-                    curvature = this.stiffness / this.manhattanDistance(node.node, node.otherNode);
-                    // attract the edge mid point to the control point
-                    node.xVelocity -= this.xStiffness(node, node.controlPoint, curvature);
-                    node.yVelocity -= this.yStiffness(node, node.controlPoint, curvature);
-                }
-                // for nodes, add the attracting velocity from all edges
-                j = node.edges.length;
-                while (j--) {
-                    edge = node.edges[j];
-                    if (edge.visible) {
-                        node.xVelocity += this.xSimpleAttracting(node, edge) / node.edges.length;
-                        node.yVelocity += this.ySimpleAttracting(node, edge) / node.edges.length;
-                    }
-                }
-                // apply damping
-                node.xVelocity *= this.damping;
-                node.yVelocity *= this.damping;
-                node.velocity = Math.abs(node.xVelocity) + Math.abs(node.yVelocity);
-                // check to see if the node has stopped moving
-                if(node.velocity <= this.stoppingVelocity) {
-                    node.stop();
-                    node.velocity = node.xVelocity = node.yVelocity = 0; // zero velocity
-                }
-                // the more nodes that have stopped, the larger the starting velocity must be
-                else if(node.velocity >= this.minimumStartingVelocity +
-                        this.startingVelocityDelta * numberOfStoppedNodes / numberOfNodes) {
-                    node.start();
-                }
-                // If connected endpoints moved directly (for example via drag),
-                // wake the edge even when current velocity is low so it redraws in sync.
-                if(node.type === NodeType.EDGE) {
-                    var midX = (node.node.xPosition + node.otherNode.xPosition) / 2;
-                    var midY = (node.node.yPosition + node.otherNode.yPosition) / 2;
-                    if(Math.abs(node.xPosition - midX) > 0.01 || Math.abs(node.yPosition - midY) > 0.01)
-                        node.start();
-                }
-                // if the node is moving and not fixed then calculate the new position
-                if(node.moving && !node.fixed) {
-                    energy += node.velocity;
-                    node.xPosition += node.xVelocity;
-                    node.yPosition += node.yVelocity;
-                }
-            }
-        }
-        if(energy < (numberOfNodes - numberOfStoppedNodes) * this.stoppingVelocity)
-            this.equilibrium = true;
-    },
-    complexLayout: function(nodes) {
-        this.equilibrium = false;
-
-        var i, j, k, node, otherNode, edge, curvature;
-        var numberOfNodes = nodes.length;
-        var numberOfStoppedNodes = 0;
-
-        // set up partitions
-        this.partitions = {}; // faster than Object.create(null) for some reason
-        this.fuzzing = (this.fuzzing + 1) % 3;
-        var key, otherKey, partition, otherPartition, xPosition, yPosition, size;
-        size = this.partitionSize - this.fuzz + this.fuzzing * this.fuzz;
-        i = numberOfNodes;
-        while(i--) {
-            node = nodes[i];
-            // count the number of stopped nodes
-            if(!node.moving || node.fixed)
-                numberOfStoppedNodes++;
-            xPosition = Math.floor(node.xPosition / size);
-            yPosition = Math.floor(node.yPosition / size);
-            key = xPosition.toString();
-            key += '|';
-            key += yPosition.toString();
-            partition = this.partitions[key];
-            if(!partition) {
-                partition = new Partition(node, true); // complex version
-                this.partitions[key] = partition;
-            }
-            else {
-                partition.addNode(node);
-            }
-        }
-        var keys = Object.keys(this.partitions);
-        k = keys.length;
-        // calculate the velocity of the partitions
-        while(k--) {
-            key = keys[k];
-            partition = this.partitions[key];
-            j = keys.length;
-            while(j--) {
-                otherKey = keys[j];
-                if(key !== otherKey) {
-                    otherPartition = this.partitions[otherKey];
-                    partition.xVelocity += this.xComplexRepelling(partition, otherPartition);
-                    partition.yVelocity += this.yComplexRepelling(partition, otherPartition);
-                }
-            }
-        }
-        var energy = 0;
-        k = keys.length;
-        while(k--) {
-            key = keys[k];
-            partition = this.partitions[key];
-            i = partition.nodes.length;
-            while(i--) {
-                node = partition.nodes[i];
-                // add the long range effect from other partitions, somewhat weakened
-                node.xVelocity += this.longRangeEffect * partition.xVelocity;
-                node.yVelocity += this.longRangeEffect * partition.yVelocity;
-                j = partition.nodes.length;
-                while(j--) {
-                    if(i !== j) {
-                        otherNode = partition.nodes[j];
-                        // for nodes in the same partition add the repelling velocity
-                        node.xVelocity += this.xComplexRepelling(node, otherNode);
-                        node.yVelocity += this.yComplexRepelling(node, otherNode);
+                        node.xVelocity += this.xRepelling(node, otherNode);
+                        node.yVelocity += this.yRepelling(node, otherNode);
                     }
                 }
                 // for edges apply bending force (straightens out edges)
@@ -512,8 +343,8 @@ var LayoutEngine = {
                 while (j--) {
                     edge = node.edges[j];
                     if (edge.visible) {
-                        node.xVelocity += this.xComplexAttracting(node, edge) / node.edges.length;
-                        node.yVelocity += this.yComplexAttracting(node, edge) / node.edges.length;
+                        node.xVelocity += this.xAttracting(node, edge) / node.edges.length;
+                        node.yVelocity += this.yAttracting(node, edge) / node.edges.length;
                     }
                 }
                 // apply damping
