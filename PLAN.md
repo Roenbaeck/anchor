@@ -3,8 +3,8 @@
 Status: 2026-12-03, written against `master` at `df55962` (Anchor Modeler 1.0.3).
 
 The review and plan of the modeler from 2026-11-19 has been carried out and merged (phases 0 to 4, versions 0.101.19 to 1.0.3).
-It is in the history: `git show 6469555:PLAN.md`. Section 1 lists what it left open. The rest of this file is the next goal:
-StarRocks as a target database.
+It is in the history: `git show 6469555:PLAN.md`. Section 1 lists what it left open. Section 2 is the next goal, StarRocks as
+a target database. Section 3 is what comes after it: Teradata, Citus, Redshift and DuckDB.
 
 ## 1. The modeler: what is left
 
@@ -191,3 +191,51 @@ This is how the model maps to StarRocks. The spike (2.4, step 1) confirms or cha
 | E | Server for the tests? | A GitHub Codespace on the sisula repository, beside the tests. It runs the Linux tarball (x86 with AVX2, JDK 17), so no Docker is needed. The official `starrocks/allin1-ubuntu` image needs 4 GB. For a three-node look at the plans, the CelerData Cloud trial (30 days). The laptop cannot run StarRocks. |
 | F | Order of work? | uni first, then bi and crt. |
 | G | Which role places a tie? | The first anchor or nexus role in the model. A choice per tie only if the spike shows a need. |
+
+## 3. After StarRocks: Teradata, Citus, Redshift and DuckDB
+
+Once StarRocks is done, the next targets are Teradata, Citus, Redshift and DuckDB, each added as described in
+`docs/GENERATORS.md` (*Adding a database*).
+
+### 3.1 A branch to take ideas from
+
+The branch `delostilos/issue228` has a first version of all four. It was written by Juan Jose van der Linden between October 2022
+and April 2023 for issue #228, which is still open. It is kept for that reason; do not delete it until these targets are done.
+
+**What it has:**
+
+- **For each of the four:** a uni and a crt directive (bi says it is not supported), a naming file
+  (`SQL/<Database>/NamingConvention.js`), and the database in the modeler's list.
+- **Shared templates** in `SQL/Common/`, with the differences between databases as `switch` cases on the target:
+  - in uni, the tables of knots, anchors, attributes and ties, knot equivalence views, and latest and now views of attributes
+    and anchors;
+  - in crt, the posit and annex tables and the assembled views of attributes and ties.
+- **Idioms for each database:**
+  - **Teradata:** no `IF NOT EXISTS`, so the script looks the table up in `DBC.TablesV` first; `REPLACE VIEW` instead of
+    `CREATE OR REPLACE VIEW`.
+  - **Citus:** sequences instead of identity columns in a primary key; no foreign keys from distributed tables to knots, which
+    are reference tables; its own schema tracking.
+  - **Redshift:** `DISTSTYLE KEY DISTKEY(<identity>) SORTKEY(<identity>)` for anchors and their attributes, and `DISTSTYLE ALL`
+    for small tables.
+  - **DuckDB:** sequences instead of identity columns, and data type lists in `modules/DataTypeConverter.js`.
+- **The latest version of an attribute, picked for each database:** `DISTINCT ON` for PostgreSQL, Citus and DuckDB,
+  `KEEP (DENSE_RANK LAST ...)` for Oracle, `QUALIFY ROW_NUMBER()` for Snowflake and Teradata, `LIMIT 1 OVER` for Vertica, and
+  `ROW_NUMBER()` in a subquery for Redshift.
+- **Two ideas master does not have:**
+  - a `RecordedAt` column (the recording time, with now as its default) on every table when metadata is off;
+  - `'infinity'` as the end of time in PostgreSQL. Master uses `'9999-12-31'` everywhere.
+
+**What it does not have:** nexuses, tie perspectives, rewinders, point-in-time and difference perspectives, triggers, natural
+keys, integrity checks, and bi. Nothing in the branch shows that its SQL was run on any of the four databases.
+
+**It cannot be merged.** It is written as JavaScript sisulets for the original evaluator, which was removed on 2026-11-16, and
+it is based on a master from 2024. Take the idioms from it, not the code. As for every database, each of the four gets its own
+Sisula templates, starting from the nearest existing set; the differences go into those templates and `derive.js`, not into
+switches.
+
+### 3.2 Notes
+
+- **Citus** is an extension of PostgreSQL, so its templates start from PostgreSQL's.
+- **DuckDB** runs as a single program, Windows included, so it can be tested on the laptop, as the portable PostgreSQL was.
+- **Order:** decided when StarRocks is done.
+- **The two ideas** (`RecordedAt`, `'infinity'`) are decisions for all databases, not only these four. Take them up separately.
