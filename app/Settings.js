@@ -140,8 +140,8 @@ export var Settings = {
             this.setFuzziness(10);
             this.setNormalDistance(30);
             this.setStoppingVelocity(0.1);
-            this.setMinimumStartingVelocity(1);
-            this.setMaximumStartingVelocity(5);
+            this.setMinimumStartingVelocity(0.1);
+            this.setMaximumStartingVelocity(0.1);
             this.setPartitionFactor(15);
             this.setStiffness(1);
             this.setMiniRate(50);
@@ -220,8 +220,8 @@ export var Settings = {
             this.setFuzziness(storage.getItem('fuzziness') || 10);
             this.setNormalDistance(storage.getItem('normalDistance') || 30);
             this.setStoppingVelocity(storage.getItem('stoppingVelocity') || 0.1);
-            this.setMinimumStartingVelocity(storage.getItem('minimumStartingVelocity') || 1);
-            this.setMaximumStartingVelocity(storage.getItem('maximumStartingVelocity') || 5);
+            this.setMinimumStartingVelocity(storage.getItem('minimumStartingVelocity') || 0.1);
+            this.setMaximumStartingVelocity(storage.getItem('maximumStartingVelocity') || 0.1);
             this.setPartitionFactor(storage.getItem('partitionFactor') || 15);
             this.setStiffness(storage.getItem('stiffness') || 1);
             this.setDatabase(storage.getItem('database') || 'SQLServer', false);

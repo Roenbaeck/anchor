@@ -79,8 +79,10 @@ export var DrawingEngine = {
         document.body.style.cursor = cursor;
     },
     start: function(layoutModel) {
-        if(layoutModel)
+        if(layoutModel) {
             this.restoring = false;
+            LayoutEngine.reheat();
+        }
         if(this.initialized) {
             this.layout = layoutModel;
             if(!this.running) {

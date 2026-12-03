@@ -11,8 +11,10 @@ var NodeType = {
     NEXUS:      8, '8': "Nexus",
     // "static variables" masses and charges, for example NodeType.mass[NodeType.ANCHOR]: a mass scales the pull of the
     // edges of a node, a charge how strongly it pushes nearby nodes away (an edge is pushed at its midpoint); the defaults
-    // are what Reset layout settings goes back to
-    defaultMass:    [null, 2, 5, 3, 5, 2, null, 1, 2],
+    // are what Reset layout settings goes back to. The masses are 2.5 times what they were (anchor 2, knot 5, attribute 3,
+    // tie 5, edge 2, identifier 1, nexus 2): stronger springs keep the graph about as compact as the simplified
+    // calculations did, with fewer crossing edges
+    defaultMass:    [null, 5, 12.5, 7.5, 12.5, 5, null, 2.5, 5],
     defaultCharge:  [null, 1, 1, 1, 1, 4, null, 1, 1],
     mass:       null,
     charge:     null
@@ -152,18 +154,34 @@ var LayoutEngine = {
     damping: 0.96,
     // stopping velocity is one tenth of a pixel per second
     stoppingVelocity: 0.1,
-    // minimum starting velocity is a whole pixel
-    minimumStartingVelocity: 1,
-    // maximum starting velocity is higher (to remove "twitching" when few nodes are moving)
-    maximumStartingVelocity: 5,
+    // the speed that a stopped node must get in one step to start again, in a small graph and in a large one (where more of
+    // the nodes have stopped); the same as the stopping velocity, so that nothing sticks: a stopped node that is pushed
+    // moves on, as higher thresholds left parts of a graph frozen in a tangle, or shaking
+    minimumStartingVelocity: 0.1,
+    maximumStartingVelocity: 0.1,
     // maximum - minimum starting velocity [set by init]
-    startingVelocityDelta: 4,
+    startingVelocityDelta: 0,
     // calculated as 1/normalDistance^3, assuming that the repelling factor is -1 [set by init]
     attractionConstant: 0.00003703703704,
     // size of partitions in number of normal distances
     partitionFactor: 15,
     // the stiffness of the edges
     stiffness: 1,
+    // the farthest a node moves in one step, one normal distance [set by init]; without it strong springs can throw nodes
+    // ever farther apart (the pull of an edge grows with the square of its length) until the positions are no numbers
+    speedLimit: 30,
+    // static friction: a node that has stopped gets no velocity of its own, so it starts again only when the force on it in
+    // one step is enough, and moves off with that; otherwise it builds up speed while it stands still, lurches when it
+    // starts, overshoots and stops again, which can keep parts of a large graph shaking for ever (with the starting
+    // velocities at the stopping velocity it makes no difference, but it keeps higher ones from making nodes lurch)
+    staticFriction: true,
+    // cooling: after this many steps without equilibrium (0 is never), the speed limit shrinks by coolingRate every step,
+    // so that whatever still moves freezes in place (a layout that has not settled in 1500 steps, 25 seconds, is mostly
+    // done; what is left is a slow drift or a wobble)
+    coolingAfter: 1500,
+    coolingRate: 0.99,
+    // the steps since the layout was last in equilibrium or was started again
+    unsettledSteps: 0,
     // when the layout has reached equilibrium
     equilibrium: true,
     // holds space partitions
@@ -183,6 +201,11 @@ var LayoutEngine = {
         this.partitionSize = this.partitionFactor * this.normalDistance;
         this.startingVelocityDelta = this.maximumStartingVelocity - this.minimumStartingVelocity;
         this.fuzz = this.partitionSize * this.fuzziness;
+        this.speedLimit = this.normalDistance;
+    },
+    // the layout is started again (a model is loaded, the layout is run, something is dragged): no cooling yet
+    reheat: function() {
+        this.unsettledSteps = 0;
     },
     // use our own squaring algorithm rather than Math.pow
     square: function(value) {
@@ -260,9 +283,14 @@ var LayoutEngine = {
     layout: function(nodes) {
         this.equilibrium = false;
 
-        var i, j, k, node, otherNode, edge, curvature;
+        var i, j, k, node, otherNode, edge, curvature, speed;
         var numberOfNodes = nodes.length;
         var numberOfStoppedNodes = 0;
+        // the speed limit of this step, which shrinks once the layout has cooled for long enough
+        this.unsettledSteps++;
+        var speedLimit = this.speedLimit;
+        if(this.coolingAfter > 0 && this.unsettledSteps > this.coolingAfter)
+            speedLimit *= Math.pow(this.coolingRate, this.unsettledSteps - this.coolingAfter);
 
         // set up partitions
         this.partitions = {}; // faster than Object.create(null) for some reason
@@ -313,6 +341,9 @@ var LayoutEngine = {
             i = partition.nodes.length;
             while(i--) {
                 node = partition.nodes[i];
+                // a node that stands still has no velocity to build on: what it gets in this step decides whether it starts
+                if(this.staticFriction && !node.moving)
+                    node.xVelocity = node.yVelocity = 0;
                 // add the long range effect from other partitions, somewhat weakened
                 node.xVelocity += this.longRangeEffect * partition.xVelocity;
                 node.yVelocity += this.longRangeEffect * partition.yVelocity;
@@ -350,6 +381,12 @@ var LayoutEngine = {
                 // apply damping
                 node.xVelocity *= this.damping;
                 node.yVelocity *= this.damping;
+                // and the speed limit, which keeps the direction
+                speed = Math.sqrt(node.xVelocity * node.xVelocity + node.yVelocity * node.yVelocity);
+                if(speed > speedLimit) {
+                    node.xVelocity *= speedLimit / speed;
+                    node.yVelocity *= speedLimit / speed;
+                }
                 node.velocity = Math.abs(node.xVelocity) + Math.abs(node.yVelocity);
                 // check to see if the node has stopped moving
                 if(node.velocity <= this.stoppingVelocity) {
@@ -376,7 +413,12 @@ var LayoutEngine = {
                 }
             }
         }
-        if(energy < (numberOfNodes - numberOfStoppedNodes) * this.stoppingVelocity)
+        // in equilibrium when the nodes that move do so slower than the stopping velocity on average, and also when there are
+        // nodes but none of them moves, for example when all are fixed (0 is not less than 0, so that kept the engine running
+        // for ever); an empty model is left as it was, with the engine running until a model comes in
+        if(numberOfNodes > 0 && energy <= (numberOfNodes - numberOfStoppedNodes) * this.stoppingVelocity) {
             this.equilibrium = true;
+            this.unsettledSteps = 0;
+        }
     }
 };
