@@ -150,8 +150,9 @@ extend(Partition, Node);
 var LayoutEngine = {
     // normal distance in pixels
     normalDistance: 30,
-    // 4 percent damping (simulated friction)
-    damping: 0.96,
+    // 8 percent damping (simulated friction); with 4 a crowded part of the graph, such as an anchor with many attributes,
+    // often kept moving until the layout cooled
+    damping: 0.92,
     // stopping velocity is one tenth of a pixel per second
     stoppingVelocity: 0.1,
     // the speed that a stopped node must get in one step to start again, in a small graph and in a large one (where more of
@@ -190,8 +191,10 @@ var LayoutEngine = {
     partitionSize: 120,
     // the effect of the long range force
     longRangeEffect: 0.25,
-    // fuzziness of the partition size (ranges between +/- fuzziness percentage of partition size)
-    fuzziness: 0.1,
+    // fuzziness of the partition size (ranges between +/- fuzziness percentage of partition size); none, since a size that
+    // changes every step splits a crowded part of the graph differently each time, and the jumps in the forces can keep it
+    // turning for ever
+    fuzziness: 0,
     // amount of fuzz [set by init]
     fuzz: 24,
     // current fuzz-operation, 0 for subtract, 1 for nothing, 2 for add [changes every iteration]
@@ -249,6 +252,17 @@ var LayoutEngine = {
     yRepelling: function(node, otherNode) {
         return (node.getCharge() + otherNode.getCharge())/2 * (node.yPosition - otherNode.yPosition) /
                 this.square(this.euclideanDistance(node, otherNode));
+    },
+
+    // x and y components of the push on a partition from another one: by the charge of the other partition only, since how
+    // much of it each node takes depends on the node's own charge (see layout)
+    xPartitionRepelling: function(partition, otherPartition) {
+        return otherPartition.getCharge() * (partition.xPosition - otherPartition.xPosition) /
+                this.square(this.euclideanDistance(partition, otherPartition));
+    },
+    yPartitionRepelling: function(partition, otherPartition) {
+        return otherPartition.getCharge() * (partition.yPosition - otherPartition.yPosition) /
+                this.square(this.euclideanDistance(partition, otherPartition));
     },
 
     // x component of the attracting force formula
@@ -318,8 +332,11 @@ var LayoutEngine = {
             }
         }
         var keys = Object.keys(this.partitions);
+        // calculate the velocity of the partitions: the push that partition A gets from B is the charge of B, and each node in
+        // A takes it times its own charge, so that all of A gets (charge of A) x (charge of B), which is also what all of B gets
+        // from A; when every node took the whole push of its partition, by the charges of both, a crowded partition got far
+        // more than it gave, and the whole graph drifted towards it
         k = keys.length;
-        // calculate the velocity of the partitions
         while(k--) {
             key = keys[k];
             partition = this.partitions[key];
@@ -328,8 +345,8 @@ var LayoutEngine = {
                 otherKey = keys[j];
                 if(key !== otherKey) {
                     otherPartition = this.partitions[otherKey];
-                    partition.xVelocity += this.xRepelling(partition, otherPartition);
-                    partition.yVelocity += this.yRepelling(partition, otherPartition);
+                    partition.xVelocity += this.xPartitionRepelling(partition, otherPartition);
+                    partition.yVelocity += this.yPartitionRepelling(partition, otherPartition);
                 }
             }
         }
@@ -344,9 +361,9 @@ var LayoutEngine = {
                 // a node that stands still has no velocity to build on: what it gets in this step decides whether it starts
                 if(this.staticFriction && !node.moving)
                     node.xVelocity = node.yVelocity = 0;
-                // add the long range effect from other partitions, somewhat weakened
-                node.xVelocity += this.longRangeEffect * partition.xVelocity;
-                node.yVelocity += this.longRangeEffect * partition.yVelocity;
+                // add the long range effect from other partitions, somewhat weakened, times the node's own charge
+                node.xVelocity += this.longRangeEffect * node.getCharge() * partition.xVelocity;
+                node.yVelocity += this.longRangeEffect * node.getCharge() * partition.yVelocity;
                 j = partition.nodes.length;
                 while(j--) {
                     if(i !== j) {

@@ -135,9 +135,9 @@ export var Settings = {
         else
             reset = true;
         if(reset) {
-            this.setDamping(4);
+            this.setDamping(8);
             this.setLongRangeEffect(25);
-            this.setFuzziness(10);
+            this.setFuzziness(0);
             this.setNormalDistance(30);
             this.setStoppingVelocity(0.1);
             this.setMinimumStartingVelocity(0.1);
@@ -215,9 +215,9 @@ export var Settings = {
             this.resetSettings(false);
         }
         else {
-            this.setDamping(storage.getItem('damping') || 4);
+            this.setDamping(storage.getItem('damping') || 8);
             this.setLongRangeEffect(storage.getItem('longRangeEffect') || 25);
-            this.setFuzziness(storage.getItem('fuzziness') || 10);
+            this.setFuzziness(storage.getItem('fuzziness') || 0);
             this.setNormalDistance(storage.getItem('normalDistance') || 30);
             this.setStoppingVelocity(storage.getItem('stoppingVelocity') || 0.1);
             this.setMinimumStartingVelocity(storage.getItem('minimumStartingVelocity') || 0.1);
