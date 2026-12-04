@@ -1,0 +1,98 @@
+-- ATTRIBUTES ---------------------------------------------------------------------------------------------------------
+--
+-- Attributes are mutable properties on anchors or nexuses.
+-- Attributes have four flavors: static, historized, knotted static, and knotted historized.
+--
+-- In a bitemporal model an attribute is two tables. The posit table holds what is said, under an identity of the posit's
+-- own: the value (a reference to a knot, if the attribute is knotted) of an anchor or nexus, and the changing time if the
+-- attribute is historized. The annex table holds when that was said, the positing time, and how reliable it is: 1 for
+-- asserted and 0 for retracted. StarRocks has no sequences, so the identity of a posit is given by the load, as every
+-- identity is.
+--
+-- Both are Primary Key tables: a row with a key that is there already replaces it. The posit table is hashed on the
+-- identity of the anchor or nexus into its buckets, in the same colocation group, so that it is joined to it where it is;
+-- since a Primary Key table is distributed by key columns, its key is that identity and then the posit's. The posit's
+-- identity is unique alone, which is declared, and the annex refers to it. The annex is hashed on the posit's identity, in
+-- no group. Keys and references are declared, not enforced: the integrity checks find what breaks them. A checksum is
+-- computed from the value (a generated column, which StarRocks makes nullable).
+--
+$/ foreach attribute in schema.attributes
+$/ if attribute.ignoredEncryptionGroup
+-- $attribute.name$ is in the encryption group $attribute.ignoredEncryptionGroup$, which is not used: this database does not encrypt
+-- in this temporalization, so the values are stored as they are
+$/ endif
+$/ if attribute.isHistorized and not attribute.isKnotted
+-- Historized attribute posit table -----------------------------------------------------------------------------------
+$/ endif
+$/ if attribute.isHistorized and attribute.isKnotted
+-- Knotted historized attribute posit table ---------------------------------------------------------------------------
+$/ endif
+$/ if not attribute.isHistorized and attribute.isKnotted
+-- Knotted static attribute posit table -------------------------------------------------------------------------------
+$/ endif
+$/ if not attribute.isHistorized and not attribute.isKnotted
+-- Static attribute posit table ---------------------------------------------------------------------------------------
+$/ endif
+-- $attribute.positName$ table (on $attribute.parent.name$)
+-----------------------------------------------------------------------------------------------------------------------
+$/ foreach note in attribute.positKeyNotes
+-- Note: $|note.text|$
+$/ endfor
+CREATE TABLE IF NOT EXISTS `$attribute.capsule$`.`$attribute.positName$` (
+    `$attribute.entityReferenceName$` $attribute.parent.identity$ NOT NULL,
+    `$attribute.identityColumnName$` $attribute.identity$ NOT NULL,
+$/ if attribute.isHistorized
+    `$attribute.changingColumnName$` $attribute.timeRange$ NOT NULL,
+$/ endif
+$/ if attribute.isKnotted
+$/ if attribute.hasComment
+    `$attribute.knotReferenceName$` $attribute.knot.identity$ NOT NULL COMMENT '$attribute.comment$'
+$/ else
+    `$attribute.knotReferenceName$` $attribute.knot.identity$ NOT NULL
+$/ endif
+$/ else
+$/ if attribute.hasComment
+    `$attribute.valueColumnName$` $attribute.dataRange$ NOT NULL COMMENT '$attribute.comment$'$/ if attribute.hasChecksum ,$/ endif
+$/ else
+    `$attribute.valueColumnName$` $attribute.dataRange$ NOT NULL$/ if attribute.hasChecksum ,$/ endif
+$/ endif
+$/ if attribute.hasChecksum
+    `$attribute.checksumColumnName$` bigint AS xx_hash3_64(CAST(`$attribute.valueColumnName$` AS VARCHAR))
+$/ endif
+$/ endif
+)
+PRIMARY KEY (`$attribute.entityReferenceName$`, `$attribute.identityColumnName$`)
+DISTRIBUTED BY HASH(`$attribute.distributionColumnName$`) BUCKETS $schema.buckets$$/ if not attribute.positProperties ;$/ endif
+$/ if attribute.positProperties
+PROPERTIES (
+$/ foreach property in attribute.positProperties
+    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+$/ endfor
+);
+$/ endif
+-- Attribute annex table ----------------------------------------------------------------------------------------------
+-- $attribute.annexName$ table (of $attribute.positName$)
+-----------------------------------------------------------------------------------------------------------------------
+$/ foreach note in attribute.annexKeyNotes
+-- Note: $|note.text|$
+$/ endfor
+CREATE TABLE IF NOT EXISTS `$attribute.capsule$`.`$attribute.annexName$` (
+    `$attribute.identityColumnName$` $attribute.identity$ NOT NULL,
+    `$attribute.positingColumnName$` $schema.metadata.positingRange$ NOT NULL,
+$/ if schema.METADATA
+    `$attribute.reliabilityColumnName$` $schema.metadata.reliabilityRange$ NOT NULL,
+    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL
+$/ else
+    `$attribute.reliabilityColumnName$` $schema.metadata.reliabilityRange$ NOT NULL
+$/ endif
+)
+PRIMARY KEY (`$attribute.identityColumnName$`, `$attribute.positingColumnName$`)
+DISTRIBUTED BY HASH(`$attribute.identityColumnName$`) BUCKETS $schema.buckets$$/ if not attribute.annexProperties ;$/ endif
+$/ if attribute.annexProperties
+PROPERTIES (
+$/ foreach property in attribute.annexProperties
+    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+$/ endfor
+);
+$/ endif
+$/ endfor

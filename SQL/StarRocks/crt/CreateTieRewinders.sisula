@@ -1,0 +1,140 @@
+-- TIE REWINDERS AND FORWARDERS ---------------------------------------------------------------------------------------
+--
+-- As for attributes: r<posit table> has the posits up to @changingTimepoint, f<posit table> those after it, r<annex
+-- table> the annex rows up to @positingTimepoint, and r<tie> (f<tie>) each posit up to (after) @changingTimepoint with the
+-- latest of its annex rows up to @positingTimepoint, of each positor, or of @positor alone when it is set. A static tie
+-- has no changing time, so its r<tie> does not read @changingTimepoint, and it has no forwarder.
+--
+$/ foreach tie in schema.ties
+$/ if tie.isHistorized
+CREATE OR REPLACE VIEW `$tie.capsule$`.`r$tie.positName$` AS
+SELECT
+    `$tie.identityColumnName$`,
+$/ foreach role in tie.roles
+    `$role.columnName$`,
+$/ endfor
+    `$tie.changingColumnName$`
+FROM
+    `$tie.capsule$`.`$tie.positName$`
+WHERE
+    `$tie.changingColumnName$` <= CAST(@changingTimepoint AS $tie.timeRange$)
+;
+CREATE OR REPLACE VIEW `$tie.capsule$`.`f$tie.positName$` AS
+SELECT
+    `$tie.identityColumnName$`,
+$/ foreach role in tie.roles
+    `$role.columnName$`,
+$/ endfor
+    `$tie.changingColumnName$`
+FROM
+    `$tie.capsule$`.`$tie.positName$`
+WHERE
+    `$tie.changingColumnName$` > CAST(@changingTimepoint AS $tie.timeRange$)
+;
+$/ endif
+CREATE OR REPLACE VIEW `$tie.capsule$`.`r$tie.annexName$` AS
+SELECT
+$/ if schema.METADATA
+    `$tie.metadataColumnName$`,
+$/ endif
+    `$tie.identityColumnName$`,
+    `$tie.positingColumnName$`,
+    `$tie.positorColumnName$`,
+    `$tie.reliabilityColumnName$`,
+    `$tie.assertionColumnName$`
+FROM
+    `$tie.capsule$`.`$tie.annexName$`
+WHERE
+    `$tie.positingColumnName$` <= CAST(@positingTimepoint AS $schema.metadata.positingRange$)
+;
+CREATE OR REPLACE VIEW `$tie.capsule$`.`r$tie.name$` AS
+SELECT
+$/ if schema.METADATA
+    a.`$tie.metadataColumnName$`,
+$/ endif
+    p.`$tie.identityColumnName$`,
+$/ foreach role in tie.roles
+    p.`$role.columnName$`,
+$/ endfor
+$/ if tie.isHistorized
+    p.`$tie.changingColumnName$`,
+$/ endif
+    a.`$tie.positingColumnName$`,
+    a.`$tie.positorColumnName$`,
+    a.`$tie.reliabilityColumnName$`,
+    a.`$tie.assertionColumnName$`
+FROM
+    `$tie.capsule$`.`$tie.positName$` p
+JOIN (
+    -- the latest annex row of each posit and positor up to the positing time
+    SELECT
+        `$tie.identityColumnName$`,
+        `$tie.positorColumnName$`,
+        max(`$tie.positingColumnName$`) AS `$tie.positingColumnName$`,
+$/ if schema.METADATA
+        max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,
+$/ endif
+        max_by(`$tie.reliabilityColumnName$`, `$tie.positingColumnName$`) AS `$tie.reliabilityColumnName$`,
+        max_by(`$tie.assertionColumnName$`, `$tie.positingColumnName$`) AS `$tie.assertionColumnName$`
+    FROM
+        `$tie.capsule$`.`$tie.annexName$`
+    WHERE
+        `$tie.positingColumnName$` <= CAST(@positingTimepoint AS $schema.metadata.positingRange$)
+    AND
+        `$tie.positorColumnName$` = COALESCE(CAST(@positor AS $schema.metadata.positorRange$), `$tie.positorColumnName$`)
+    GROUP BY
+        `$tie.identityColumnName$`,
+        `$tie.positorColumnName$`
+) a
+ON
+    a.`$tie.identityColumnName$` = p.`$tie.identityColumnName$`
+$/ if tie.isHistorized
+WHERE
+    p.`$tie.changingColumnName$` <= CAST(@changingTimepoint AS $tie.timeRange$)
+$/ endif
+;
+$/ if tie.isHistorized
+CREATE OR REPLACE VIEW `$tie.capsule$`.`f$tie.name$` AS
+SELECT
+$/ if schema.METADATA
+    a.`$tie.metadataColumnName$`,
+$/ endif
+    p.`$tie.identityColumnName$`,
+$/ foreach role in tie.roles
+    p.`$role.columnName$`,
+$/ endfor
+    p.`$tie.changingColumnName$`,
+    a.`$tie.positingColumnName$`,
+    a.`$tie.positorColumnName$`,
+    a.`$tie.reliabilityColumnName$`,
+    a.`$tie.assertionColumnName$`
+FROM
+    `$tie.capsule$`.`$tie.positName$` p
+JOIN (
+    -- the latest annex row of each posit and positor up to the positing time
+    SELECT
+        `$tie.identityColumnName$`,
+        `$tie.positorColumnName$`,
+        max(`$tie.positingColumnName$`) AS `$tie.positingColumnName$`,
+$/ if schema.METADATA
+        max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,
+$/ endif
+        max_by(`$tie.reliabilityColumnName$`, `$tie.positingColumnName$`) AS `$tie.reliabilityColumnName$`,
+        max_by(`$tie.assertionColumnName$`, `$tie.positingColumnName$`) AS `$tie.assertionColumnName$`
+    FROM
+        `$tie.capsule$`.`$tie.annexName$`
+    WHERE
+        `$tie.positingColumnName$` <= CAST(@positingTimepoint AS $schema.metadata.positingRange$)
+    AND
+        `$tie.positorColumnName$` = COALESCE(CAST(@positor AS $schema.metadata.positorRange$), `$tie.positorColumnName$`)
+    GROUP BY
+        `$tie.identityColumnName$`,
+        `$tie.positorColumnName$`
+) a
+ON
+    a.`$tie.identityColumnName$` = p.`$tie.identityColumnName$`
+WHERE
+    p.`$tie.changingColumnName$` > CAST(@changingTimepoint AS $tie.timeRange$)
+;
+$/ endif
+$/ endfor

@@ -1,0 +1,13 @@
+-- POSITOR METADATA ---------------------------------------------------------------------------------------------------
+--
+-- Sets up a table containing the list of available positors. Since at least one positor must be available the table is
+-- set up with a default positor with identity 0. It is a Primary Key table, so running the script again does not add
+-- that positor twice. The latest, point-in-time and now perspectives show the views of the positors in this table.
+--
+-- Positor table ------------------------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `$schema.metadata.encapsulation$`.`_$schema.metadata.positorSuffix$` (
+    `$schema.metadata.positorSuffix$` $schema.metadata.positorRange$ NOT NULL
+)
+PRIMARY KEY (`$schema.metadata.positorSuffix$`)
+DISTRIBUTED BY HASH(`$schema.metadata.positorSuffix$`) BUCKETS 1;
+INSERT INTO `$schema.metadata.encapsulation$`.`_$schema.metadata.positorSuffix$` (`$schema.metadata.positorSuffix$`) VALUES (0);

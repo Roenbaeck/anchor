@@ -1,9 +1,21 @@
 -- ANCHOR TEMPORAL PERSPECTIVES ----------------------------------------------------------------------------------------
 --
--- Uni-temporal anchor perspectives: latest (l) and now (n). StarRocks has no function that returns a table, so the
--- perspectives that take a time (point-in-time and difference) are not made; the latest and the now perspectives take
--- none, and are views. The latest shows the value with the latest changing time of every historized attribute, which may
--- be in the future; the now shows the latest that is not.
+-- Uni-temporal anchor perspectives: latest (l), point-in-time (p), now (n) and difference (d), all views. StarRocks has
+-- no function that returns a table, so a perspective that takes a time reads it from a user variable, which a view reads
+-- from the session that queries it, when it is queried:
+--
+--   SET @changingTimepoint = '2024-06-01 00:00:00';      the time of the point-in-time perspective
+--   SELECT * FROM pAC_Actor;
+--
+--   SET @intervalStart = '2024-01-01', @intervalEnd = '2024-12-31';
+--   SET @selection = 'NAM PLV';                           the mnemonics of the attributes whose changes to show (NULL: all)
+--   SELECT * FROM dAC_Actor;
+--
+-- A variable that is not set is NULL, and then a point-in-time perspective has no value of a historized attribute and a
+-- difference perspective no row, as with a NULL time on other databases. The latest shows the value with the latest
+-- changing time of every historized attribute, which may be in the future; the now and point-in-time perspectives show
+-- the latest that is not after now, or after @changingTimepoint. The difference perspective shows, for each change in
+-- the interval of a selected attribute, the anchor with the values in effect then.
 --
 -- The latest version of a historized attribute is found with one GROUP BY of its identity: max() of the changing time,
 -- and max_by(column, changing time) of every other column, which is the column of the row with that time. A knot of the
@@ -88,9 +100,9 @@ $/ if attribute.isKnotted
     ON
         k.`$attribute.knot.identityColumnName$` = h.`$attribute.knotReferenceName$`
 $/ endif
-$/ if perspective.filtered
+$/ if perspective.timepoint
     WHERE
-        h.`$attribute.changingColumnName$` <= CAST($schema.metadata.now$ AS $attribute.timeRange$)
+        h.`$attribute.changingColumnName$` <= CAST($perspective.timepoint$ AS $attribute.timeRange$)
 $/ endif
     GROUP BY
         h.`$attribute.entityReferenceName$`
@@ -110,5 +122,97 @@ $/ endif
 $/ endfor
 ;
 $/ endfor
+$/ if anchor.historizedAttributes
+-- the difference perspective: each change in the interval, with the values in effect then, every version joined with the
+-- time until which it holds, when the next one does
+CREATE OR REPLACE VIEW `$anchor.capsule$`.`d$anchor.name$` AS
+SELECT
+    timepoints.`inspectedTimepoint`,
+    timepoints.`mnemonic`,
+    `$anchor.mnemonic$`.`$anchor.identityColumnName$`,
+$/ if schema.METADATA
+    `$anchor.mnemonic$`.`$anchor.metadataColumnName$`,
+$/ endif
+$/ foreach attribute in anchor.attributes
+$/ if schema.IMPROVED
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$`,
+$/ endif
+$/ if schema.METADATA
+    `$attribute.mnemonic$`.`$attribute.metadataColumnName$`,
+$/ endif
+$/ if attribute.isHistorized
+    `$attribute.mnemonic$`.`$attribute.changingColumnName$`,
+$/ endif
+$/ if attribute.isKnotted
+$/ if attribute.knot.hasChecksum
+    `k$attribute.mnemonic$`.`$attribute.knot.checksumColumnName$` AS `$attribute.knotChecksumColumnName$`,
+$/ endif
+    `k$attribute.mnemonic$`.`$attribute.knot.valueColumnName$` AS `$attribute.knotValueColumnName$`,
+$/ if schema.METADATA
+    `k$attribute.mnemonic$`.`$attribute.knot.metadataColumnName$` AS `$attribute.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum and not attribute.isKnotted
+    `$attribute.mnemonic$`.`$attribute.checksumColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.valueColumnName$`$/ if not attribute.last() ,$/ endif
+$/ endfor
+FROM (
+$/ foreach historized in anchor.historizedAttributes
+    SELECT DISTINCT
+        h.`$historized.entityReferenceName$` AS `$anchor.identityColumnName$`,
+        CAST(h.`$historized.changingColumnName$` AS $schema.metadata.chronon$) AS `inspectedTimepoint`,
+        '$historized.mnemonic$' AS `mnemonic`
+    FROM
+        `$historized.capsule$`.`$historized.name$` h
+    WHERE
+        (@selection IS NULL OR @selection LIKE '%$historized.mnemonic$%')
+    AND
+        h.`$historized.changingColumnName$` BETWEEN CAST(@intervalStart AS $historized.timeRange$) AND CAST(@intervalEnd AS $historized.timeRange$)
+$/ if not historized.last()
+    UNION
+$/ endif
+$/ endfor
+) timepoints
+JOIN
+    `$anchor.capsule$`.`$anchor.name$` `$anchor.mnemonic$`
+ON
+    `$anchor.mnemonic$`.`$anchor.identityColumnName$` = timepoints.`$anchor.identityColumnName$`
+$/ foreach attribute in anchor.attributes
+$/ if attribute.isHistorized
+LEFT JOIN (
+    SELECT
+        h.*,
+        lead(h.`$attribute.changingColumnName$`) OVER (
+            PARTITION BY h.`$attribute.entityReferenceName$`
+            ORDER BY h.`$attribute.changingColumnName$`
+        ) AS `until`
+    FROM
+        `$attribute.capsule$`.`$attribute.name$` h
+) `$attribute.mnemonic$`
+ON
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$` = `$anchor.mnemonic$`.`$anchor.identityColumnName$`
+AND
+    `$attribute.mnemonic$`.`$attribute.changingColumnName$` <= CAST(timepoints.`inspectedTimepoint` AS $attribute.timeRange$)
+AND (
+    `$attribute.mnemonic$`.`until` IS NULL
+OR
+    `$attribute.mnemonic$`.`until` > CAST(timepoints.`inspectedTimepoint` AS $attribute.timeRange$)
+)
+$/ else
+LEFT JOIN
+    `$attribute.capsule$`.`$attribute.name$` `$attribute.mnemonic$`
+ON
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$` = `$anchor.mnemonic$`.`$anchor.identityColumnName$`
+$/ endif
+$/ if attribute.isKnotted
+LEFT JOIN
+    `$attribute.knot.capsule$`.`$attribute.knot.name$` `k$attribute.mnemonic$`
+ON
+    `k$attribute.mnemonic$`.`$attribute.knot.identityColumnName$` = `$attribute.mnemonic$`.`$attribute.knotReferenceName$`
+$/ endif
+$/ endfor
+;
+$/ endif
 $/ endif
 $/ endfor

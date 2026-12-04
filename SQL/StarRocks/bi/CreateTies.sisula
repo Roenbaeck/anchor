@@ -1,0 +1,96 @@
+-- TIES ---------------------------------------------------------------------------------------------------------------
+--
+-- Ties are used to represent relationships between entities.
+-- They come in four flavors: static, historized, knotted static, and knotted historized.
+-- Ties have cardinality, constraining how members may participate in the relationship.
+-- Every entity that is a member in a tie has a specified role in the relationship.
+-- Ties must have at least two anchor roles and zero or more knot roles.
+--
+-- In a bitemporal model a tie is two tables, as an attribute is. The posit table holds the roles, and the changing time if
+-- the tie is historized, under an identity of the posit's own, given by the load; the annex table holds when that was
+-- said and how reliable it is (1 for asserted, 0 for retracted). The posit table is hashed on the first role of the tie's
+-- key that is an anchor or a nexus, in that one's colocation group, as the tie of uni is, and its primary key is that
+-- role and the posit's identity: a Primary Key table is distributed by key columns, which come first. The annex is hashed
+-- on the posit's identity, in no group. Keys and references are declared, not enforced: the integrity checks find what
+-- breaks them.
+--
+$/ foreach tie in schema.ties
+$/ if tie.isHistorized and tie.isKnotted
+-- Knotted historized tie posit table ---------------------------------------------------------------------------------
+$/ endif
+$/ if tie.isHistorized and not tie.isKnotted
+-- Historized tie posit table -----------------------------------------------------------------------------------------
+$/ endif
+$/ if not tie.isHistorized and tie.isKnotted
+-- Knotted static tie posit table -------------------------------------------------------------------------------------
+$/ endif
+$/ if not tie.isHistorized and not tie.isKnotted
+-- Static tie posit table ---------------------------------------------------------------------------------------------
+$/ endif
+-- $tie.positName$ table (having $tie.roleCount$ roles)
+-----------------------------------------------------------------------------------------------------------------------
+$/ foreach note in tie.positKeyNotes
+-- Note: $|note.text|$
+$/ endfor
+CREATE TABLE IF NOT EXISTS `$tie.capsule$`.`$tie.positName$` (
+$/ foreach role in tie.roles
+$/ if role.isPlacing
+$/ if role.hasComment
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$',
+$/ else
+    `$role.columnName$` $role.columnType$ NOT NULL,
+$/ endif
+$/ endif
+$/ endfor
+    `$tie.identityColumnName$` $tie.identity$ NOT NULL,
+$/ foreach role in tie.roles
+$/ if not role.isPlacing
+$/ if role.hasComment
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'$/ if not role.isLastOther or tie.isHistorized ,$/ endif
+$/ else
+    `$role.columnName$` $role.columnType$ NOT NULL$/ if not role.isLastOther or tie.isHistorized ,$/ endif
+$/ endif
+$/ endif
+$/ endfor
+$/ if tie.isHistorized
+    `$tie.changingColumnName$` $tie.timeRange$ NOT NULL
+$/ endif
+)
+PRIMARY KEY (`$tie.distributionColumnName$`, `$tie.identityColumnName$`)
+$/ if tie.hasComment
+COMMENT '$tie.comment$'
+$/ endif
+DISTRIBUTED BY HASH(`$tie.distributionColumnName$`) BUCKETS $schema.buckets$$/ if not tie.positProperties ;$/ endif
+$/ if tie.positProperties
+PROPERTIES (
+$/ foreach property in tie.positProperties
+    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+$/ endfor
+);
+$/ endif
+-- Tie annex table ----------------------------------------------------------------------------------------------------
+-- $tie.annexName$ table (of $tie.positName$)
+-----------------------------------------------------------------------------------------------------------------------
+$/ foreach note in tie.annexKeyNotes
+-- Note: $|note.text|$
+$/ endfor
+CREATE TABLE IF NOT EXISTS `$tie.capsule$`.`$tie.annexName$` (
+    `$tie.identityColumnName$` $tie.identity$ NOT NULL,
+    `$tie.positingColumnName$` $schema.metadata.positingRange$ NOT NULL,
+$/ if schema.METADATA
+    `$tie.reliabilityColumnName$` $schema.metadata.reliabilityRange$ NOT NULL,
+    `$tie.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL
+$/ else
+    `$tie.reliabilityColumnName$` $schema.metadata.reliabilityRange$ NOT NULL
+$/ endif
+)
+PRIMARY KEY (`$tie.identityColumnName$`, `$tie.positingColumnName$`)
+DISTRIBUTED BY HASH(`$tie.identityColumnName$`) BUCKETS $schema.buckets$$/ if not tie.annexProperties ;$/ endif
+$/ if tie.annexProperties
+PROPERTIES (
+$/ foreach property in tie.annexProperties
+    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+$/ endfor
+);
+$/ endif
+$/ endfor

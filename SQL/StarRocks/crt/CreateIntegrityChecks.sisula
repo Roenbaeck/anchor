@@ -1,0 +1,818 @@
+-- INTEGRITY CHECKS ---------------------------------------------------------------------------------------------------
+--
+-- Every table is a Primary Key table, so a key is never stored twice: a row with a key that is there already replaces
+-- it. StarRocks does not enforce the unique and foreign keys that the tables declare in their properties, which only tell
+-- the optimizer what it may assume. A violation is therefore not an error, but wrong results. Every table that declares
+-- something that can be broken has a view, ic_<table>, that returns the rows that break it:
+--
+--   duplicate unique key                          the value of a knot, or the identity of a posit, more than once; in a
+--                                                 posit table also the same value (the same roles) at the same changing
+--                                                 time, and the same anchor of a tie that is one to one
+--   no row in <table> for <column>                a reference to a row that does not exist
+--
+-- In a concurrent-reliance-temporal model an attribute and a tie are a posit table and an annex table, each with a view
+-- (ic_<posit table>, ic_<annex table>), and a third view, ic_<attribute or tie>, for what the two say together:
+--
+--   temporal duplicate                            two annex rows of the same assertion for the same entity, changing
+--                                                 time, positing time and positor (in a model with decisiveness and
+--                                                 entity integrity)
+--   more than one assertion at a time             a positor that has asserted more than one posit for the same entity
+--                                                 (the identifiers of a tie) and changing time at a positing time,
+--                                                 positive or negative, where decisiveness says one
+--   assertions that contradict at a time          the same without decisiveness: the reliabilities of what a positor
+--                                                 asserts add up to more than one, a positive one as it is and a
+--                                                 negative one as one plus it, which is the non-contradiction of
+--                                                 transitional modeling
+--   restatement                                   in an attribute or a tie that may not store them, a value that the
+--                                                 positor asserts at the changing time after the one that has it already
+--
+-- A view that returns nothing has nothing wrong. IntegrityViolations is all of them together; it reads every table.
+-- It also has the checks of the natural keys, ic_key_<anchor or nexus>_<route>, which are made with the keys: a key
+-- that more than one identity has (duplicate natural key), and an identity with more than one key (more than one
+-- natural key).
+--
+--   Construct     the table
+--   Violation     what is wrong
+--   ViolationKey  the key of the rows, as a JSON object of column and value (as text: a date or time cannot be a JSON value)
+--   Occurrences   how many rows
+--
+-- The orphan checks join to the table that is referred to and look for the rows without a match. They use a
+-- column of the referred table in the WHERE clause, so a foreign key cannot make the optimizer drop the join.
+--
+-- The checks of a declared unique key count with a window, not with a GROUP BY. The optimizer takes a declared unique key
+-- to be true, so a GROUP BY of it is one row for each group, and COUNT(*) is 1: the check would find nothing, whatever is
+-- stored. A window is not changed so, and of each group that is there more than once, the first row is shown.
+--
+$/ foreach knot in schema.knots
+-- $knot.name$ integrity --------------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$knot.capsule$`.`ic_$knot.name$` AS
+SELECT
+    '$knot.name$' AS `Construct`,
+    'duplicate unique key' AS `Violation`,
+    CAST(json_object('$knot.uniqueColumnName$', CAST(d.`$knot.uniqueColumnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    d.`occurrences` AS `Occurrences`
+FROM (
+    SELECT
+        `$knot.uniqueColumnName$`,
+        COUNT(*) OVER (PARTITION BY `$knot.uniqueColumnName$`) AS `occurrences`,
+        row_number() OVER (PARTITION BY `$knot.uniqueColumnName$` ORDER BY `$knot.identityColumnName$`) AS `occurrence`
+    FROM
+        `$knot.capsule$`.`$knot.name$`
+) d
+WHERE
+    d.`occurrences` > 1
+AND
+    d.`occurrence` = 1;
+$/ endfor
+$/ foreach nexus in schema.nexuses
+$/ if nexus.roles
+-- $nexus.name$ integrity -------------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$nexus.capsule$`.`ic_$nexus.name$` AS
+$/ foreach role in nexus.roles
+$/ if not role.first()
+UNION ALL
+$/ endif
+SELECT
+    '$nexus.name$' AS `Construct`,
+$/ if role.entity
+    'no row in $role.entity.name$ for $role.columnName$' AS `Violation`,
+$/ else
+    'no row in $role.knot.name$ for $role.columnName$' AS `Violation`,
+$/ endif
+    CAST(json_object('$role.columnName$', CAST(c.`$role.columnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    COUNT(*) AS `Occurrences`
+FROM
+    `$nexus.capsule$`.`$nexus.name$` c
+LEFT JOIN
+$/ if role.entity
+    `$role.entity.capsule$`.`$role.entity.name$` p
+ON
+    p.`$role.entity.identityColumnName$` = c.`$role.columnName$`
+WHERE
+    p.`$role.entity.identityColumnName$` IS NULL
+$/ else
+    `$role.knot.capsule$`.`$role.knot.name$` p
+ON
+    p.`$role.knot.identityColumnName$` = c.`$role.columnName$`
+WHERE
+    p.`$role.knot.identityColumnName$` IS NULL
+$/ endif
+GROUP BY
+    c.`$role.columnName$`
+$/ endfor
+;
+$/ endif
+$/ endfor
+$/ foreach attribute in schema.attributes
+-- $attribute.positName$ integrity ----------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$attribute.capsule$`.`ic_$attribute.positName$` AS
+SELECT
+    '$attribute.positName$' AS `Construct`,
+    'duplicate unique key' AS `Violation`,
+    CAST(json_object('$attribute.identityColumnName$', CAST(d.`$attribute.identityColumnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    d.`occurrences` AS `Occurrences`
+FROM (
+    SELECT
+        `$attribute.identityColumnName$`,
+        COUNT(*) OVER (PARTITION BY `$attribute.identityColumnName$`) AS `occurrences`,
+        row_number() OVER (PARTITION BY `$attribute.identityColumnName$` ORDER BY `$attribute.entityReferenceName$`) AS `occurrence`
+    FROM
+        `$attribute.capsule$`.`$attribute.positName$`
+) d
+WHERE
+    d.`occurrences` > 1
+AND
+    d.`occurrence` = 1
+$/ if attribute.isComparable
+UNION ALL
+SELECT
+    '$attribute.positName$',
+    'duplicate unique key',
+    CAST(json_object(
+        '$attribute.entityReferenceName$', CAST(`$attribute.entityReferenceName$` AS VARCHAR),
+$/ if attribute.isHistorized
+        '$attribute.changingColumnName$', CAST(`$attribute.changingColumnName$` AS VARCHAR),
+$/ endif
+        '$attribute.comparedColumnName$', CAST(`$attribute.comparedColumnName$` AS VARCHAR)
+    ) AS VARCHAR),
+    COUNT(*)
+FROM
+    `$attribute.capsule$`.`$attribute.positName$`
+GROUP BY
+    `$attribute.entityReferenceName$`,
+$/ if attribute.isHistorized
+    `$attribute.changingColumnName$`,
+$/ endif
+    `$attribute.comparedColumnName$`
+HAVING
+    COUNT(*) > 1
+$/ endif
+UNION ALL
+SELECT
+    '$attribute.positName$',
+    'no row in $attribute.parent.name$ for $attribute.entityReferenceName$',
+    CAST(json_object('$attribute.entityReferenceName$', CAST(c.`$attribute.entityReferenceName$` AS VARCHAR)) AS VARCHAR),
+    COUNT(*)
+FROM
+    `$attribute.capsule$`.`$attribute.positName$` c
+LEFT JOIN
+    `$attribute.parent.capsule$`.`$attribute.parent.name$` p
+ON
+    p.`$attribute.parent.identityColumnName$` = c.`$attribute.entityReferenceName$`
+WHERE
+    p.`$attribute.parent.identityColumnName$` IS NULL
+GROUP BY
+    c.`$attribute.entityReferenceName$`
+$/ if attribute.isKnotted
+UNION ALL
+SELECT
+    '$attribute.positName$',
+    'no row in $attribute.knot.name$ for $attribute.knotReferenceName$',
+    CAST(json_object('$attribute.knotReferenceName$', CAST(c.`$attribute.knotReferenceName$` AS VARCHAR)) AS VARCHAR),
+    COUNT(*)
+FROM
+    `$attribute.capsule$`.`$attribute.positName$` c
+LEFT JOIN
+    `$attribute.knot.capsule$`.`$attribute.knot.name$` p
+ON
+    p.`$attribute.knot.identityColumnName$` = c.`$attribute.knotReferenceName$`
+WHERE
+    p.`$attribute.knot.identityColumnName$` IS NULL
+GROUP BY
+    c.`$attribute.knotReferenceName$`
+$/ endif
+;
+-- $attribute.annexName$ integrity ----------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$attribute.capsule$`.`ic_$attribute.annexName$` AS
+SELECT
+    '$attribute.annexName$' AS `Construct`,
+    'no row in $attribute.positName$ for $attribute.identityColumnName$' AS `Violation`,
+    CAST(json_object('$attribute.identityColumnName$', CAST(c.`$attribute.identityColumnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    COUNT(*) AS `Occurrences`
+FROM
+    `$attribute.capsule$`.`$attribute.annexName$` c
+LEFT JOIN
+    `$attribute.capsule$`.`$attribute.positName$` p
+ON
+    p.`$attribute.identityColumnName$` = c.`$attribute.identityColumnName$`
+WHERE
+    p.`$attribute.identityColumnName$` IS NULL
+GROUP BY
+    c.`$attribute.identityColumnName$`
+;
+-- $attribute.name$ integrity ---------------------------------------------------------------------------------------
+-- What the posit and the annex say together, which no key can hold.
+CREATE OR REPLACE VIEW `$attribute.capsule$`.`ic_$attribute.name$` AS
+$/ if schema.INTEGRITY and schema.DECISIVENESS
+-- entity integrity, the unique key that the assembled view has in SQL Server (the key is the max() of what is the same in a
+-- group, so that a filter on it is not pushed below the GROUP BY: StarRocks 4.1 fails on that with table pruning on)
+SELECT
+    '$attribute.name$' AS `Construct`,
+    'temporal duplicate' AS `Violation`,
+    max(CAST(json_object(
+        '$attribute.assertionColumnName$', CAST(`$attribute.assertionColumnName$` AS VARCHAR),
+        '$attribute.entityReferenceName$', CAST(`$attribute.entityReferenceName$` AS VARCHAR),
+$/ if attribute.isHistorized
+        '$attribute.changingColumnName$', CAST(`$attribute.changingColumnName$` AS VARCHAR),
+$/ endif
+        '$attribute.positingColumnName$', CAST(`$attribute.positingColumnName$` AS VARCHAR),
+        '$attribute.positorColumnName$', CAST(`$attribute.positorColumnName$` AS VARCHAR)
+    ) AS VARCHAR)) AS `ViolationKey`,
+    COUNT(*) AS `Occurrences`
+FROM
+    `$attribute.capsule$`.`$attribute.name$`
+GROUP BY
+    `$attribute.assertionColumnName$`,
+    `$attribute.entityReferenceName$`,
+$/ if attribute.isHistorized
+    `$attribute.changingColumnName$`,
+$/ endif
+    `$attribute.positingColumnName$`,
+    `$attribute.positorColumnName$`
+HAVING
+    COUNT(*) > 1
+UNION ALL
+$/ endif
+-- what a positor asserts at one time for the same entity and changing time: a posit is asserted from its annex row until the
+-- next annex row of its own, so what is asserted at a positing time is the running sum of the changes up to it
+SELECT
+    '$attribute.name$' AS `Construct`,
+$/ if schema.DECISIVENESS
+    'more than one assertion at a time' AS `Violation`,
+$/ else
+    'assertions that contradict at a time' AS `Violation`,
+$/ endif
+    CAST(json_object(
+        '$attribute.positorColumnName$', CAST(s.`$attribute.positorColumnName$` AS VARCHAR),
+        '$attribute.entityReferenceName$', CAST(s.`$attribute.entityReferenceName$` AS VARCHAR),
+$/ if attribute.isHistorized
+        '$attribute.changingColumnName$', CAST(s.`$attribute.changingColumnName$` AS VARCHAR),
+$/ endif
+$/ if not schema.DECISIVENESS
+        'Weight', CAST(s.`weight` AS VARCHAR),
+$/ endif
+        '$attribute.positingColumnName$', CAST(s.`$attribute.positingColumnName$` AS VARCHAR)
+    ) AS VARCHAR) AS `ViolationKey`,
+    s.`asserted` AS `Occurrences`
+FROM (
+    SELECT
+        c.`$attribute.positorColumnName$`,
+        c.`$attribute.entityReferenceName$`,
+$/ if attribute.isHistorized
+        c.`$attribute.changingColumnName$`,
+$/ endif
+        c.`$attribute.positingColumnName$`,
+        SUM(c.`asserted_change`) OVER (
+            PARTITION BY
+                c.`$attribute.positorColumnName$`,
+                c.`$attribute.entityReferenceName$`$/ if attribute.isHistorized ,$/ endif
+$/ if attribute.isHistorized
+                c.`$attribute.changingColumnName$`
+$/ endif
+            ORDER BY
+                c.`$attribute.positingColumnName$`
+            RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS `asserted`,
+        SUM(c.`weight_change`) OVER (
+            PARTITION BY
+                c.`$attribute.positorColumnName$`,
+                c.`$attribute.entityReferenceName$`$/ if attribute.isHistorized ,$/ endif
+$/ if attribute.isHistorized
+                c.`$attribute.changingColumnName$`
+$/ endif
+            ORDER BY
+                c.`$attribute.positingColumnName$`
+            RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS `weight`
+    FROM (
+        SELECT
+            a.`$attribute.positorColumnName$`,
+            a.`$attribute.entityReferenceName$`,
+$/ if attribute.isHistorized
+            a.`$attribute.changingColumnName$`,
+$/ endif
+            a.`$attribute.positingColumnName$`,
+            a.`is_asserted` - COALESCE(LAG(a.`is_asserted`) OVER (
+                PARTITION BY a.`$attribute.identityColumnName$`, a.`$attribute.positorColumnName$` ORDER BY a.`$attribute.positingColumnName$`
+            ), 0) AS `asserted_change`,
+            a.`weight_of` - COALESCE(LAG(a.`weight_of`) OVER (
+                PARTITION BY a.`$attribute.identityColumnName$`, a.`$attribute.positorColumnName$` ORDER BY a.`$attribute.positingColumnName$`
+            ), 0) AS `weight_change`
+        FROM (
+            SELECT
+                `$attribute.identityColumnName$`,
+                `$attribute.positorColumnName$`,
+                `$attribute.entityReferenceName$`,
+$/ if attribute.isHistorized
+                `$attribute.changingColumnName$`,
+$/ endif
+                `$attribute.positingColumnName$`,
+                IF(`$attribute.assertionColumnName$` <> '?', 1, 0) AS `is_asserted`,
+                CASE `$attribute.assertionColumnName$`
+                    WHEN '+' THEN `$attribute.reliabilityColumnName$`
+                    WHEN '-' THEN 1 + `$attribute.reliabilityColumnName$`
+                    ELSE 0
+                END AS `weight_of`
+            FROM
+                `$attribute.capsule$`.`$attribute.name$`
+        ) a
+    ) c
+) s
+WHERE
+$/ if schema.DECISIVENESS
+    s.`asserted` > 1
+$/ else
+    s.`weight` > 1
+$/ endif
+GROUP BY
+    s.`$attribute.positorColumnName$`,
+    s.`$attribute.entityReferenceName$`,
+$/ if attribute.isHistorized
+    s.`$attribute.changingColumnName$`,
+$/ endif
+$/ if not schema.DECISIVENESS
+    s.`weight`,
+$/ endif
+    s.`$attribute.positingColumnName$`,
+    s.`asserted`
+$/ if attribute.isHistorized and not attribute.isRestatable and attribute.isComparable
+UNION ALL
+-- restatement in what is in effect: the latest annex row of each posit of a positor, when it asserts the posit
+SELECT
+    '$attribute.name$',
+    'restatement',
+    CAST(json_object(
+        '$attribute.positorColumnName$', CAST(v.`$attribute.positorColumnName$` AS VARCHAR),
+        '$attribute.entityReferenceName$', CAST(v.`$attribute.entityReferenceName$` AS VARCHAR),
+        '$attribute.changingColumnName$', CAST(v.`$attribute.changingColumnName$` AS VARCHAR)
+    ) AS VARCHAR),
+    1
+FROM (
+    SELECT
+        e.`$attribute.positorColumnName$`,
+        e.`$attribute.entityReferenceName$`,
+        e.`$attribute.changingColumnName$`,
+        e.`$attribute.comparedColumnName$` AS `compared`,
+        LAG(e.`$attribute.comparedColumnName$`) OVER (
+            PARTITION BY e.`$attribute.positorColumnName$`, e.`$attribute.entityReferenceName$`
+            ORDER BY e.`$attribute.changingColumnName$`, e.`$attribute.identityColumnName$`
+        ) AS `previous`,
+        LAG(e.`$attribute.changingColumnName$`) OVER (
+            PARTITION BY e.`$attribute.positorColumnName$`, e.`$attribute.entityReferenceName$`
+            ORDER BY e.`$attribute.changingColumnName$`, e.`$attribute.identityColumnName$`
+        ) AS `previous_changing`
+    FROM (
+        SELECT
+            l.`$attribute.identityColumnName$`,
+            l.`$attribute.positorColumnName$`,
+            l.`$attribute.entityReferenceName$`,
+            l.`$attribute.changingColumnName$`,
+            l.`$attribute.comparedColumnName$`,
+            l.`$attribute.assertionColumnName$`,
+            row_number() OVER (
+                PARTITION BY l.`$attribute.identityColumnName$`, l.`$attribute.positorColumnName$`
+                ORDER BY l.`$attribute.positingColumnName$` DESC
+            ) AS `latest`
+        FROM
+            `$attribute.capsule$`.`$attribute.name$` l
+    ) e
+    WHERE
+        e.`latest` = 1
+    AND
+        e.`$attribute.assertionColumnName$` = '+'
+) v
+WHERE
+    v.`compared` = v.`previous`
+AND
+    v.`previous_changing` < v.`$attribute.changingColumnName$`
+$/ endif
+;
+$/ endfor
+$/ foreach tie in schema.ties
+-- $tie.positName$ integrity ----------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$tie.capsule$`.`ic_$tie.positName$` AS
+SELECT
+    '$tie.positName$' AS `Construct`,
+    'duplicate unique key' AS `Violation`,
+    CAST(json_object('$tie.identityColumnName$', CAST(d.`$tie.identityColumnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    d.`occurrences` AS `Occurrences`
+FROM (
+    SELECT
+        `$tie.identityColumnName$`,
+        COUNT(*) OVER (PARTITION BY `$tie.identityColumnName$`) AS `occurrences`,
+        row_number() OVER (PARTITION BY `$tie.identityColumnName$` ORDER BY `$tie.distributionColumnName$`) AS `occurrence`
+    FROM
+        `$tie.capsule$`.`$tie.positName$`
+) d
+WHERE
+    d.`occurrences` > 1
+AND
+    d.`occurrence` = 1
+UNION ALL
+SELECT
+    '$tie.positName$',
+    'duplicate unique key',
+    CAST(json_object(
+$/ foreach role in tie.roles
+        '$role.columnName$', CAST(`$role.columnName$` AS VARCHAR)$/ if not role.last() or tie.isHistorized ,$/ endif
+$/ endfor
+$/ if tie.isHistorized
+        '$tie.changingColumnName$', CAST(`$tie.changingColumnName$` AS VARCHAR)
+$/ endif
+    ) AS VARCHAR),
+    COUNT(*)
+FROM
+    `$tie.capsule$`.`$tie.positName$`
+GROUP BY
+$/ foreach role in tie.roles
+    `$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+$/ endfor
+$/ if tie.isHistorized
+    `$tie.changingColumnName$`
+$/ endif
+HAVING
+    COUNT(*) > 1
+$/ if not tie.identifiers
+$/ foreach role in tie.anchorRoles
+UNION ALL
+SELECT
+    '$tie.positName$',
+    'duplicate unique key ($role.name$)',
+    CAST(json_object(
+        '$role.columnName$', CAST(`$role.columnName$` AS VARCHAR)$/ if tie.isHistorized ,$/ endif
+$/ if tie.isHistorized
+        '$tie.changingColumnName$', CAST(`$tie.changingColumnName$` AS VARCHAR)
+$/ endif
+    ) AS VARCHAR),
+    COUNT(*)
+FROM
+    `$tie.capsule$`.`$tie.positName$`
+GROUP BY
+    `$role.columnName$`$/ if tie.isHistorized ,$/ endif
+$/ if tie.isHistorized
+    `$tie.changingColumnName$`
+$/ endif
+HAVING
+    COUNT(*) > 1
+$/ endfor
+$/ endif
+$/ foreach role in tie.roles
+UNION ALL
+SELECT
+    '$tie.positName$',
+$/ if role.entity
+    'no row in $role.entity.name$ for $role.columnName$',
+$/ else
+    'no row in $role.knot.name$ for $role.columnName$',
+$/ endif
+    CAST(json_object('$role.columnName$', CAST(c.`$role.columnName$` AS VARCHAR)) AS VARCHAR),
+    COUNT(*)
+FROM
+    `$tie.capsule$`.`$tie.positName$` c
+LEFT JOIN
+$/ if role.entity
+    `$role.entity.capsule$`.`$role.entity.name$` p
+ON
+    p.`$role.entity.identityColumnName$` = c.`$role.columnName$`
+WHERE
+    p.`$role.entity.identityColumnName$` IS NULL
+$/ else
+    `$role.knot.capsule$`.`$role.knot.name$` p
+ON
+    p.`$role.knot.identityColumnName$` = c.`$role.columnName$`
+WHERE
+    p.`$role.knot.identityColumnName$` IS NULL
+$/ endif
+GROUP BY
+    c.`$role.columnName$`
+$/ endfor
+;
+-- $tie.annexName$ integrity ----------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$tie.capsule$`.`ic_$tie.annexName$` AS
+SELECT
+    '$tie.annexName$' AS `Construct`,
+    'no row in $tie.positName$ for $tie.identityColumnName$' AS `Violation`,
+    CAST(json_object('$tie.identityColumnName$', CAST(c.`$tie.identityColumnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    COUNT(*) AS `Occurrences`
+FROM
+    `$tie.capsule$`.`$tie.annexName$` c
+LEFT JOIN
+    `$tie.capsule$`.`$tie.positName$` p
+ON
+    p.`$tie.identityColumnName$` = c.`$tie.identityColumnName$`
+WHERE
+    p.`$tie.identityColumnName$` IS NULL
+GROUP BY
+    c.`$tie.identityColumnName$`
+;
+-- $tie.name$ integrity ---------------------------------------------------------------------------------------------
+-- What the posit and the annex say together, which no key can hold.
+CREATE OR REPLACE VIEW `$tie.capsule$`.`ic_$tie.name$` AS
+$/ if schema.INTEGRITY and schema.DECISIVENESS
+-- entity integrity, the unique key that the assembled view has in SQL Server (the key is the max() of what is the same in a
+-- group, so that a filter on it is not pushed below the GROUP BY: StarRocks 4.1 fails on that with table pruning on)
+SELECT
+    '$tie.name$' AS `Construct`,
+    'temporal duplicate' AS `Violation`,
+    max(CAST(json_object(
+        '$tie.assertionColumnName$', CAST(`$tie.assertionColumnName$` AS VARCHAR),
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+        '$role.columnName$', CAST(`$role.columnName$` AS VARCHAR),
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+        '$role.columnName$', CAST(`$role.columnName$` AS VARCHAR),
+$/ endfor
+$/ endif
+$/ if tie.isHistorized
+        '$tie.changingColumnName$', CAST(`$tie.changingColumnName$` AS VARCHAR),
+$/ endif
+        '$tie.positingColumnName$', CAST(`$tie.positingColumnName$` AS VARCHAR),
+        '$tie.positorColumnName$', CAST(`$tie.positorColumnName$` AS VARCHAR)
+    ) AS VARCHAR)) AS `ViolationKey`,
+    COUNT(*) AS `Occurrences`
+FROM
+    `$tie.capsule$`.`$tie.name$`
+GROUP BY
+    `$tie.assertionColumnName$`,
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+    `$role.columnName$`,
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+    `$role.columnName$`,
+$/ endfor
+$/ endif
+$/ if tie.isHistorized
+    `$tie.changingColumnName$`,
+$/ endif
+    `$tie.positingColumnName$`,
+    `$tie.positorColumnName$`
+HAVING
+    COUNT(*) > 1
+UNION ALL
+$/ endif
+-- what a positor asserts at one time for the same identifiers (all the roles, if there are none) and changing time: a posit
+-- is asserted from its annex row until the next annex row of its own, so what is asserted at a positing time is the
+-- running sum of the changes up to it
+SELECT
+    '$tie.name$' AS `Construct`,
+$/ if schema.DECISIVENESS
+    'more than one assertion at a time' AS `Violation`,
+$/ else
+    'assertions that contradict at a time' AS `Violation`,
+$/ endif
+    CAST(json_object(
+        '$tie.positorColumnName$', CAST(s.`$tie.positorColumnName$` AS VARCHAR),
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+        '$role.columnName$', CAST(s.`$role.columnName$` AS VARCHAR),
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+        '$role.columnName$', CAST(s.`$role.columnName$` AS VARCHAR),
+$/ endfor
+$/ endif
+$/ if tie.isHistorized
+        '$tie.changingColumnName$', CAST(s.`$tie.changingColumnName$` AS VARCHAR),
+$/ endif
+$/ if not schema.DECISIVENESS
+        'Weight', CAST(s.`weight` AS VARCHAR),
+$/ endif
+        '$tie.positingColumnName$', CAST(s.`$tie.positingColumnName$` AS VARCHAR)
+    ) AS VARCHAR) AS `ViolationKey`,
+    s.`asserted` AS `Occurrences`
+FROM (
+    SELECT
+        c.`$tie.positorColumnName$`,
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+        c.`$role.columnName$`,
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+        c.`$role.columnName$`,
+$/ endfor
+$/ endif
+$/ if tie.isHistorized
+        c.`$tie.changingColumnName$`,
+$/ endif
+        c.`$tie.positingColumnName$`,
+        SUM(c.`asserted_change`) OVER (
+            PARTITION BY
+                c.`$tie.positorColumnName$`,
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+                c.`$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+                c.`$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+$/ endfor
+$/ endif
+$/ if tie.isHistorized
+                c.`$tie.changingColumnName$`
+$/ endif
+            ORDER BY
+                c.`$tie.positingColumnName$`
+            RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS `asserted`,
+        SUM(c.`weight_change`) OVER (
+            PARTITION BY
+                c.`$tie.positorColumnName$`,
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+                c.`$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+                c.`$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+$/ endfor
+$/ endif
+$/ if tie.isHistorized
+                c.`$tie.changingColumnName$`
+$/ endif
+            ORDER BY
+                c.`$tie.positingColumnName$`
+            RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS `weight`
+    FROM (
+        SELECT
+            a.`$tie.positorColumnName$`,
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+            a.`$role.columnName$`,
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+            a.`$role.columnName$`,
+$/ endfor
+$/ endif
+$/ if tie.isHistorized
+            a.`$tie.changingColumnName$`,
+$/ endif
+            a.`$tie.positingColumnName$`,
+            a.`is_asserted` - COALESCE(LAG(a.`is_asserted`) OVER (
+                PARTITION BY a.`$tie.identityColumnName$`, a.`$tie.positorColumnName$` ORDER BY a.`$tie.positingColumnName$`
+            ), 0) AS `asserted_change`,
+            a.`weight_of` - COALESCE(LAG(a.`weight_of`) OVER (
+                PARTITION BY a.`$tie.identityColumnName$`, a.`$tie.positorColumnName$` ORDER BY a.`$tie.positingColumnName$`
+            ), 0) AS `weight_change`
+        FROM (
+            SELECT
+                `$tie.identityColumnName$`,
+                `$tie.positorColumnName$`,
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+                `$role.columnName$`,
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+                `$role.columnName$`,
+$/ endfor
+$/ endif
+$/ if tie.isHistorized
+                `$tie.changingColumnName$`,
+$/ endif
+                `$tie.positingColumnName$`,
+                IF(`$tie.assertionColumnName$` <> '?', 1, 0) AS `is_asserted`,
+                CASE `$tie.assertionColumnName$`
+                    WHEN '+' THEN `$tie.reliabilityColumnName$`
+                    WHEN '-' THEN 1 + `$tie.reliabilityColumnName$`
+                    ELSE 0
+                END AS `weight_of`
+            FROM
+                `$tie.capsule$`.`$tie.name$`
+        ) a
+    ) c
+) s
+WHERE
+$/ if schema.DECISIVENESS
+    s.`asserted` > 1
+$/ else
+    s.`weight` > 1
+$/ endif
+GROUP BY
+    s.`$tie.positorColumnName$`,
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+    s.`$role.columnName$`,
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+    s.`$role.columnName$`,
+$/ endfor
+$/ endif
+$/ if tie.isHistorized
+    s.`$tie.changingColumnName$`,
+$/ endif
+$/ if not schema.DECISIVENESS
+    s.`weight`,
+$/ endif
+    s.`$tie.positingColumnName$`,
+    s.`asserted`
+$/ if tie.isHistorized and tie.identifiers and tie.values and not tie.isRestatable
+UNION ALL
+-- restatement in what is in effect: the latest annex row of each posit of a positor, when it asserts the posit
+SELECT
+    '$tie.name$',
+    'restatement',
+    CAST(json_object(
+        '$tie.positorColumnName$', CAST(v.`$tie.positorColumnName$` AS VARCHAR),
+$/ foreach role in tie.identifiers
+        '$role.columnName$', CAST(v.`$role.columnName$` AS VARCHAR),
+$/ endfor
+        '$tie.changingColumnName$', CAST(v.`$tie.changingColumnName$` AS VARCHAR)
+    ) AS VARCHAR),
+    1
+FROM (
+    SELECT
+        e.`$tie.positorColumnName$`,
+$/ foreach role in tie.identifiers
+        e.`$role.columnName$`,
+$/ endfor
+        e.`$tie.changingColumnName$`,
+$/ foreach role in tie.values
+        e.`$role.columnName$`,
+        LAG(e.`$role.columnName$`) OVER (
+            PARTITION BY
+                e.`$tie.positorColumnName$`,
+$/ foreach identifier in tie.identifiers
+                e.`$identifier.columnName$`$/ if not identifier.last() ,$/ endif
+$/ endfor
+            ORDER BY
+                e.`$tie.changingColumnName$`, e.`$tie.identityColumnName$`
+        ) AS `previous_$role.columnName$`,
+$/ endfor
+        LAG(e.`$tie.changingColumnName$`) OVER (
+            PARTITION BY
+                e.`$tie.positorColumnName$`,
+$/ foreach identifier in tie.identifiers
+                e.`$identifier.columnName$`$/ if not identifier.last() ,$/ endif
+$/ endfor
+            ORDER BY
+                e.`$tie.changingColumnName$`, e.`$tie.identityColumnName$`
+        ) AS `previous_changing`
+    FROM (
+        SELECT
+            l.`$tie.identityColumnName$`,
+            l.`$tie.positorColumnName$`,
+$/ foreach role in tie.roles
+            l.`$role.columnName$`,
+$/ endfor
+            l.`$tie.changingColumnName$`,
+            l.`$tie.assertionColumnName$`,
+            row_number() OVER (
+                PARTITION BY l.`$tie.identityColumnName$`, l.`$tie.positorColumnName$`
+                ORDER BY l.`$tie.positingColumnName$` DESC
+            ) AS `latest`
+        FROM
+            `$tie.capsule$`.`$tie.name$` l
+    ) e
+    WHERE
+        e.`latest` = 1
+    AND
+        e.`$tie.assertionColumnName$` = '+'
+) v
+WHERE
+$/ foreach role in tie.values
+    v.`$role.columnName$` = v.`previous_$role.columnName$`
+AND
+$/ endfor
+    v.`previous_changing` < v.`$tie.changingColumnName$`
+$/ endif
+;
+$/ endfor
+-- IntegrityViolations ------------------------------------------------------------------------------------------------
+-- Every integrity check of the model, in one view.
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$schema.metadata.encapsulation$`.`IntegrityViolations` AS
+SELECT
+    CAST(NULL AS VARCHAR(65533)) AS `Construct`,
+    CAST(NULL AS VARCHAR(65533)) AS `Violation`,
+    CAST(NULL AS VARCHAR(65533)) AS `ViolationKey`,
+    CAST(NULL AS BIGINT) AS `Occurrences`
+WHERE
+    false
+$/ foreach knot in schema.knots
+UNION ALL SELECT * FROM `$knot.capsule$`.`ic_$knot.name$`
+$/ endfor
+$/ foreach nexus in schema.nexuses where nexus.roles
+UNION ALL SELECT * FROM `$nexus.capsule$`.`ic_$nexus.name$`
+$/ endfor
+$/ foreach attribute in schema.attributes
+UNION ALL SELECT * FROM `$attribute.capsule$`.`ic_$attribute.positName$`
+UNION ALL SELECT * FROM `$attribute.capsule$`.`ic_$attribute.annexName$`
+UNION ALL SELECT * FROM `$attribute.capsule$`.`ic_$attribute.name$`
+$/ endfor
+$/ foreach tie in schema.ties
+UNION ALL SELECT * FROM `$tie.capsule$`.`ic_$tie.positName$`
+UNION ALL SELECT * FROM `$tie.capsule$`.`ic_$tie.annexName$`
+UNION ALL SELECT * FROM `$tie.capsule$`.`ic_$tie.name$`
+$/ endfor
+$/ foreach key in schema.naturalKeys where key.usable
+UNION ALL SELECT * FROM `$key.capsule$`.`$key.checkName$`
+$/ endfor
+;

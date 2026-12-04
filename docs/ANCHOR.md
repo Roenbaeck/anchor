@@ -397,7 +397,7 @@ attributes and knots into one row:
 | Perspective | Prefix | Shows |
 |---|---|---|
 | Latest | `l` | The most recent value of everything, for example `lAC_Actor` |
-| Point-in-time | `p` | Values as they were at a given time (a function taking the time) |
+| Point-in-time | `p` | Values as they were at a given time (a function taking the time; in StarRocks a view, see below) |
 | Now | `n` | Values as of the current time |
 | Difference | `d` | Every change between two times |
 
@@ -420,6 +420,49 @@ it cannot evaluate everything that SQL Server can:
   positor has to be in the table of positors (`_Positor`) for anything of its to show.
 - Snowflake has no encryption groups (see *What each database implements*): an attribute in one keeps its own type,
   and its values are stored as they are loaded.
+
+### Perspectives in StarRocks
+
+StarRocks has no function that returns a table, so every perspective is a view. A perspective that takes a time reads it
+from a user variable, which a view reads from the session that queries it, when it is queried:
+
+```sql
+SET @changingTimepoint = '2024-06-01 00:00:00';
+SELECT * FROM pAC_Actor;                          -- point in time; also rAC_NAM_Actor_Name and pkey_...
+
+SET @intervalStart = '2024-01-01', @intervalEnd = '2024-12-31';
+SET @selection = 'NAM PLV';                       -- the attributes whose changes to show; NULL for all
+SELECT * FROM dAC_Actor;                          -- difference
+```
+
+The variables have the names of Snowflake's arguments. One that is not set is NULL. A point-in-time perspective then
+has no value of a historized attribute, and a difference perspective has no row, as with a NULL time on other databases.
+
+In bi and crt the time-traveling perspective (`t`) and the rewinders also read `@positingTimepoint`, what was known
+then; the latest, point-in-time and now perspectives show what is known now. In crt `t` shows the view of one positor,
+`@positor` (nothing when it is not set), and the assertions of one kind, `@assertion` (`'+'`, `'-'` or `'?'`, all of them
+when it is not set); the latest, point-in-time and now perspectives show the positive assertions of every positor in the
+table of positors (`_Positor`, which has positor 0 from the start). A rewinder shows the posits of `@positor`, or of
+every positor when it is not set.
+
+```sql
+SET @positor = 0, @changingTimepoint = '2024-06-01', @positingTimepoint = '2024-07-01', @assertion = '+';
+SELECT * FROM tAC_Actor;
+```
+
+In bi and crt an attribute or a tie is a posit table, hashed on the anchor's identity in the anchor's colocation group,
+and an annex table, hashed on the posit's identity. The identity of a posit is given by the load, as every identity is.
+
+StarRocks leaves out the joins that a query of a perspective does not use (table pruning) only when two session
+variables are set, for each session or for all:
+
+```sql
+SET GLOBAL enable_rbo_table_prune = true;
+SET GLOBAL enable_cbo_table_prune = true;
+```
+
+The keys of a knot's value, and of a one-to-one tie, are declared but not enforced. StarRocks trusts them when it plans
+a query, so a value stored twice gives wrong results; the integrity checks (`IntegrityViolations`) find it.
 
 ## Temporalization
 

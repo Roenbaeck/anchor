@@ -1,0 +1,139 @@
+-- ATTRIBUTE REWINDERS AND FORWARDERS ---------------------------------------------------------------------------------
+--
+-- A rewinder rewinds an attribute to a changing and a positing time: r<posit table> has the posits up to
+-- @changingTimepoint, r<annex table> the annex rows up to @positingTimepoint, and r<attribute> each posit up to
+-- @changingTimepoint with the latest of its annex rows up to @positingTimepoint, which says whether it was asserted or
+-- retracted then. A forwarder (f) has the posits after @changingTimepoint instead. They are views that read the times
+-- from the session that queries them, since StarRocks has no function that returns a table:
+--
+--   SET @changingTimepoint = '2024-06-01', @positingTimepoint = '2024-07-01';
+--   SELECT * FROM rAC_NAM_Actor_Name;
+--
+-- A static attribute has no changing time, so its r<attribute> reads only @positingTimepoint, and it has no forwarder.
+-- The latest annex row of a posit is found with a GROUP BY of the posit and max_by() of the positing time.
+--
+$/ foreach attribute in schema.attributes
+$/ if attribute.isHistorized
+CREATE OR REPLACE VIEW `$attribute.capsule$`.`r$attribute.positName$` AS
+SELECT
+    `$attribute.identityColumnName$`,
+    `$attribute.entityReferenceName$`,
+$/ if attribute.hasChecksum and not attribute.isKnotted
+    `$attribute.checksumColumnName$`,
+$/ endif
+    `$attribute.valueColumnName$`,
+    `$attribute.changingColumnName$`
+FROM
+    `$attribute.capsule$`.`$attribute.positName$`
+WHERE
+    `$attribute.changingColumnName$` <= CAST(@changingTimepoint AS $attribute.timeRange$)
+;
+CREATE OR REPLACE VIEW `$attribute.capsule$`.`f$attribute.positName$` AS
+SELECT
+    `$attribute.identityColumnName$`,
+    `$attribute.entityReferenceName$`,
+$/ if attribute.hasChecksum and not attribute.isKnotted
+    `$attribute.checksumColumnName$`,
+$/ endif
+    `$attribute.valueColumnName$`,
+    `$attribute.changingColumnName$`
+FROM
+    `$attribute.capsule$`.`$attribute.positName$`
+WHERE
+    `$attribute.changingColumnName$` > CAST(@changingTimepoint AS $attribute.timeRange$)
+;
+$/ endif
+CREATE OR REPLACE VIEW `$attribute.capsule$`.`r$attribute.annexName$` AS
+SELECT
+$/ if schema.METADATA
+    `$attribute.metadataColumnName$`,
+$/ endif
+    `$attribute.identityColumnName$`,
+    `$attribute.positingColumnName$`,
+    `$attribute.reliabilityColumnName$`
+FROM
+    `$attribute.capsule$`.`$attribute.annexName$`
+WHERE
+    `$attribute.positingColumnName$` <= CAST(@positingTimepoint AS $schema.metadata.positingRange$)
+;
+CREATE OR REPLACE VIEW `$attribute.capsule$`.`r$attribute.name$` AS
+SELECT
+$/ if schema.METADATA
+    a.`$attribute.metadataColumnName$`,
+$/ endif
+    p.`$attribute.identityColumnName$`,
+    a.`$attribute.positingColumnName$`,
+    a.`$attribute.reliabilityColumnName$`,
+    p.`$attribute.entityReferenceName$`,
+$/ if attribute.hasChecksum and not attribute.isKnotted
+    p.`$attribute.checksumColumnName$`,
+$/ endif
+    p.`$attribute.valueColumnName$`$/ if attribute.isHistorized ,$/ endif
+$/ if attribute.isHistorized
+    p.`$attribute.changingColumnName$`
+$/ endif
+FROM
+    `$attribute.capsule$`.`$attribute.positName$` p
+JOIN (
+    -- the latest annex row of each posit up to the positing time
+    SELECT
+        `$attribute.identityColumnName$`,
+        max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
+$/ if schema.METADATA
+        max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+        max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`
+    FROM
+        `$attribute.capsule$`.`$attribute.annexName$`
+    WHERE
+        `$attribute.positingColumnName$` <= CAST(@positingTimepoint AS $schema.metadata.positingRange$)
+    GROUP BY
+        `$attribute.identityColumnName$`
+) a
+ON
+    a.`$attribute.identityColumnName$` = p.`$attribute.identityColumnName$`
+$/ if attribute.isHistorized
+WHERE
+    p.`$attribute.changingColumnName$` <= CAST(@changingTimepoint AS $attribute.timeRange$)
+$/ endif
+;
+$/ if attribute.isHistorized
+CREATE OR REPLACE VIEW `$attribute.capsule$`.`f$attribute.name$` AS
+SELECT
+$/ if schema.METADATA
+    a.`$attribute.metadataColumnName$`,
+$/ endif
+    p.`$attribute.identityColumnName$`,
+    a.`$attribute.positingColumnName$`,
+    a.`$attribute.reliabilityColumnName$`,
+    p.`$attribute.entityReferenceName$`,
+$/ if attribute.hasChecksum and not attribute.isKnotted
+    p.`$attribute.checksumColumnName$`,
+$/ endif
+    p.`$attribute.valueColumnName$`,
+    p.`$attribute.changingColumnName$`
+FROM
+    `$attribute.capsule$`.`$attribute.positName$` p
+JOIN (
+    -- the latest annex row of each posit up to the positing time
+    SELECT
+        `$attribute.identityColumnName$`,
+        max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
+$/ if schema.METADATA
+        max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+        max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`
+    FROM
+        `$attribute.capsule$`.`$attribute.annexName$`
+    WHERE
+        `$attribute.positingColumnName$` <= CAST(@positingTimepoint AS $schema.metadata.positingRange$)
+    GROUP BY
+        `$attribute.identityColumnName$`
+) a
+ON
+    a.`$attribute.identityColumnName$` = p.`$attribute.identityColumnName$`
+WHERE
+    p.`$attribute.changingColumnName$` > CAST(@changingTimepoint AS $attribute.timeRange$)
+;
+$/ endif
+$/ endfor

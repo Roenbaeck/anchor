@@ -1,0 +1,375 @@
+-- ANCHOR TEMPORAL PERSPECTIVES ----------------------------------------------------------------------------------------
+--
+-- Bitemporal anchor perspectives: time traveling (t), latest (l), point-in-time (p), now (n) and difference (d), all
+-- views. StarRocks has no function that returns a table, so a perspective that takes a time reads it from a user variable,
+-- which a view reads from the session that queries it, when it is queried:
+--
+--   SET @changingTimepoint = '2024-06-01', @positingTimepoint = '2024-07-01';
+--   SELECT * FROM tAC_Actor;                              what was known at the positing time about the changing time
+--   SELECT * FROM pAC_Actor;                              what is known now about the changing time
+--
+--   SET @intervalStart = '2024-01-01', @intervalEnd = '2024-12-31';
+--   SET @selection = 'NAM PLV';                           the mnemonics of the attributes whose changes to show (NULL: all)
+--   SELECT * FROM dAC_Actor;
+--
+-- A variable that is not set is NULL, and then a perspective that reads it has no value of a historized attribute (and of
+-- any attribute, for an unset @positingTimepoint), and a difference perspective no row. For each attribute a perspective
+-- shows the posit that is asserted (its latest annex row, up to the positing time, has the reliability 1) with the latest
+-- changing time (up to the changing time), and of those at that changing time, the one posited last. The latest, the
+-- point-in-time and the now perspective show what is known now: the latest up to no changing time, @changingTimepoint, or
+-- now. The difference perspective shows, for each change in the interval of a selected attribute, the anchor with what is
+-- known now to be in effect then.
+--
+-- The posit of an attribute is found with GROUP BYs and max_by(), the last of them on the anchor's identity, and its knot
+-- is joined inside it. StarRocks then knows that there is one row for each anchor, and leaves the join out of a query that
+-- does not use the attribute (table pruning, off by default: see the beginning of the script).
+--
+$/ foreach anchor in schema.anchors
+$/ if anchor.attributes
+$/ foreach perspective in anchor.perspectives
+CREATE OR REPLACE VIEW `$anchor.capsule$`.`$perspective.name$` AS
+SELECT
+$/ if not perspective.isTraveling
+    CAST(NULL AS $schema.metadata.reliabilityRange$) AS `$schema.metadata.reliabilitySuffix$`,
+$/ endif
+    `$anchor.mnemonic$`.`$anchor.identityColumnName$`,
+$/ if schema.METADATA
+    `$anchor.mnemonic$`.`$anchor.metadataColumnName$`,
+$/ endif
+$/ foreach attribute in anchor.attributes
+$/ if schema.IMPROVED
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$`,
+$/ endif
+$/ if schema.METADATA
+    `$attribute.mnemonic$`.`$attribute.metadataColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.identityColumnName$`,
+$/ if attribute.isHistorized
+    `$attribute.mnemonic$`.`$attribute.changingColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.positingColumnName$`,
+    `$attribute.mnemonic$`.`$attribute.reliabilityColumnName$`,
+$/ if attribute.isKnotted
+$/ if attribute.knot.hasChecksum
+    `$attribute.mnemonic$`.`$attribute.knotChecksumColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.knotValueColumnName$`,
+$/ if schema.METADATA
+    `$attribute.mnemonic$`.`$attribute.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum and not attribute.isKnotted
+    `$attribute.mnemonic$`.`$attribute.checksumColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.valueColumnName$`$/ if not attribute.last() ,$/ endif
+$/ endfor
+FROM
+    `$anchor.capsule$`.`$anchor.name$` `$anchor.mnemonic$`
+$/ foreach attribute in anchor.attributes
+LEFT JOIN (
+    -- the posit for each anchor, one row for each, so that a query that does not use it does not read it
+    SELECT
+$/ if attribute.isHistorized
+        v.`$attribute.entityReferenceName$`,
+$/ if schema.METADATA
+        max_by(v.`$attribute.metadataColumnName$`, v.`$attribute.changingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+        max_by(v.`$attribute.identityColumnName$`, v.`$attribute.changingColumnName$`) AS `$attribute.identityColumnName$`,
+        max(v.`$attribute.changingColumnName$`) AS `$attribute.changingColumnName$`,
+        max_by(v.`$attribute.positingColumnName$`, v.`$attribute.changingColumnName$`) AS `$attribute.positingColumnName$`,
+        max_by(v.`$attribute.reliabilityColumnName$`, v.`$attribute.changingColumnName$`) AS `$attribute.reliabilityColumnName$`,
+$/ if attribute.isKnotted
+$/ if attribute.knot.hasChecksum
+        max_by(k.`$attribute.knot.checksumColumnName$`, v.`$attribute.changingColumnName$`) AS `$attribute.knotChecksumColumnName$`,
+$/ endif
+        max_by(k.`$attribute.knot.valueColumnName$`, v.`$attribute.changingColumnName$`) AS `$attribute.knotValueColumnName$`,
+$/ if schema.METADATA
+        max_by(k.`$attribute.knot.metadataColumnName$`, v.`$attribute.changingColumnName$`) AS `$attribute.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum and not attribute.isKnotted
+        max_by(v.`$attribute.checksumColumnName$`, v.`$attribute.changingColumnName$`) AS `$attribute.checksumColumnName$`,
+$/ endif
+        max_by(v.`$attribute.valueColumnName$`, v.`$attribute.changingColumnName$`) AS `$attribute.valueColumnName$`
+    FROM (
+        -- of the posits that are asserted, the one posited last at each changing time
+        SELECT
+            p.`$attribute.entityReferenceName$`,
+            p.`$attribute.changingColumnName$`,
+$/ if schema.METADATA
+            max_by(a.`$attribute.metadataColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+            max_by(p.`$attribute.identityColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.identityColumnName$`,
+            max(a.`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
+            max_by(a.`$attribute.reliabilityColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`,
+$/ if attribute.hasChecksum and not attribute.isKnotted
+            max_by(p.`$attribute.checksumColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.checksumColumnName$`,
+$/ endif
+            max_by(p.`$attribute.valueColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.valueColumnName$`
+        FROM
+            `$attribute.capsule$`.`$attribute.positName$` p
+        JOIN (
+            -- the latest annex row of each posit
+            SELECT
+                `$attribute.identityColumnName$`,
+                max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
+$/ if schema.METADATA
+                max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+                max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`
+            FROM
+                `$attribute.capsule$`.`$attribute.annexName$`
+$/ if perspective.positingTimepoint
+            WHERE
+                `$attribute.positingColumnName$` <= CAST($perspective.positingTimepoint$ AS $schema.metadata.positingRange$)
+$/ endif
+            GROUP BY
+                `$attribute.identityColumnName$`
+        ) a
+        ON
+            a.`$attribute.identityColumnName$` = p.`$attribute.identityColumnName$`
+        WHERE
+            a.`$attribute.reliabilityColumnName$` = 1
+$/ if perspective.timepoint
+        AND
+            p.`$attribute.changingColumnName$` <= CAST($perspective.timepoint$ AS $attribute.timeRange$)
+$/ endif
+        GROUP BY
+            p.`$attribute.entityReferenceName$`,
+            p.`$attribute.changingColumnName$`
+    ) v
+$/ if attribute.isKnotted
+    LEFT JOIN
+        `$attribute.knot.capsule$`.`$attribute.knot.name$` k
+    ON
+        k.`$attribute.knot.identityColumnName$` = v.`$attribute.knotReferenceName$`
+$/ endif
+    GROUP BY
+        v.`$attribute.entityReferenceName$`
+$/ else
+        p.`$attribute.entityReferenceName$`,
+$/ if schema.METADATA
+        max_by(a.`$attribute.metadataColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+        max_by(p.`$attribute.identityColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.identityColumnName$`,
+        max(a.`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
+        max_by(a.`$attribute.reliabilityColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`,
+$/ if attribute.isKnotted
+$/ if attribute.knot.hasChecksum
+        max_by(k.`$attribute.knot.checksumColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.knotChecksumColumnName$`,
+$/ endif
+        max_by(k.`$attribute.knot.valueColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.knotValueColumnName$`,
+$/ if schema.METADATA
+        max_by(k.`$attribute.knot.metadataColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum and not attribute.isKnotted
+        max_by(p.`$attribute.checksumColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.checksumColumnName$`,
+$/ endif
+        max_by(p.`$attribute.valueColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.valueColumnName$`
+    FROM
+        `$attribute.capsule$`.`$attribute.positName$` p
+    JOIN (
+        -- the latest annex row of each posit
+        SELECT
+            `$attribute.identityColumnName$`,
+            max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
+$/ if schema.METADATA
+            max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+            max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`
+        FROM
+            `$attribute.capsule$`.`$attribute.annexName$`
+$/ if perspective.positingTimepoint
+        WHERE
+            `$attribute.positingColumnName$` <= CAST($perspective.positingTimepoint$ AS $schema.metadata.positingRange$)
+$/ endif
+        GROUP BY
+            `$attribute.identityColumnName$`
+    ) a
+    ON
+        a.`$attribute.identityColumnName$` = p.`$attribute.identityColumnName$`
+$/ if attribute.isKnotted
+    LEFT JOIN
+        `$attribute.knot.capsule$`.`$attribute.knot.name$` k
+    ON
+        k.`$attribute.knot.identityColumnName$` = p.`$attribute.knotReferenceName$`
+$/ endif
+    WHERE
+        a.`$attribute.reliabilityColumnName$` = 1
+    GROUP BY
+        p.`$attribute.entityReferenceName$`
+$/ endif
+) `$attribute.mnemonic$`
+ON
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$` = `$anchor.mnemonic$`.`$anchor.identityColumnName$`
+$/ endfor
+;
+$/ endfor
+$/ if anchor.historizedAttributes
+-- the difference perspective: each change in the interval, with what is known now to be in effect then, every posit
+-- joined with the changing time until which it holds, when the next one does
+CREATE OR REPLACE VIEW `$anchor.capsule$`.`d$anchor.name$` AS
+SELECT
+    timepoints.`inspectedTimepoint`,
+    timepoints.`mnemonic`,
+    `$anchor.mnemonic$`.`$anchor.identityColumnName$`,
+$/ if schema.METADATA
+    `$anchor.mnemonic$`.`$anchor.metadataColumnName$`,
+$/ endif
+$/ foreach attribute in anchor.attributes
+$/ if schema.IMPROVED
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$`,
+$/ endif
+$/ if schema.METADATA
+    `$attribute.mnemonic$`.`$attribute.metadataColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.identityColumnName$`,
+$/ if attribute.isHistorized
+    `$attribute.mnemonic$`.`$attribute.changingColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.positingColumnName$`,
+    `$attribute.mnemonic$`.`$attribute.reliabilityColumnName$`,
+$/ if attribute.isKnotted
+$/ if attribute.knot.hasChecksum
+    `k$attribute.mnemonic$`.`$attribute.knot.checksumColumnName$` AS `$attribute.knotChecksumColumnName$`,
+$/ endif
+    `k$attribute.mnemonic$`.`$attribute.knot.valueColumnName$` AS `$attribute.knotValueColumnName$`,
+$/ if schema.METADATA
+    `k$attribute.mnemonic$`.`$attribute.knot.metadataColumnName$` AS `$attribute.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum and not attribute.isKnotted
+    `$attribute.mnemonic$`.`$attribute.checksumColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.valueColumnName$`$/ if not attribute.last() ,$/ endif
+$/ endfor
+FROM (
+$/ foreach historized in anchor.historizedAttributes
+    SELECT DISTINCT
+        h.`$historized.entityReferenceName$` AS `$anchor.identityColumnName$`,
+        CAST(h.`$historized.changingColumnName$` AS $schema.metadata.chronon$) AS `inspectedTimepoint`,
+        '$historized.mnemonic$' AS `mnemonic`
+    FROM
+        `$historized.capsule$`.`$historized.positName$` h
+    WHERE
+        (@selection IS NULL OR @selection LIKE '%$historized.mnemonic$%')
+    AND
+        h.`$historized.changingColumnName$` BETWEEN CAST(@intervalStart AS $historized.timeRange$) AND CAST(@intervalEnd AS $historized.timeRange$)
+$/ if not historized.last()
+    UNION
+$/ endif
+$/ endfor
+) timepoints
+JOIN
+    `$anchor.capsule$`.`$anchor.name$` `$anchor.mnemonic$`
+ON
+    `$anchor.mnemonic$`.`$anchor.identityColumnName$` = timepoints.`$anchor.identityColumnName$`
+$/ foreach attribute in anchor.attributes
+LEFT JOIN (
+$/ if attribute.isHistorized
+    SELECT
+        v.*,
+        lead(v.`$attribute.changingColumnName$`) OVER (
+            PARTITION BY v.`$attribute.entityReferenceName$`
+            ORDER BY v.`$attribute.changingColumnName$`
+        ) AS `until`
+    FROM (
+        -- of the posits that are asserted, the one posited last at each changing time
+        SELECT
+            p.`$attribute.entityReferenceName$`,
+            p.`$attribute.changingColumnName$`,
+$/ if schema.METADATA
+            max_by(a.`$attribute.metadataColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+            max_by(p.`$attribute.identityColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.identityColumnName$`,
+            max(a.`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
+            max_by(a.`$attribute.reliabilityColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`,
+$/ if attribute.hasChecksum and not attribute.isKnotted
+            max_by(p.`$attribute.checksumColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.checksumColumnName$`,
+$/ endif
+            max_by(p.`$attribute.valueColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.valueColumnName$`
+        FROM
+            `$attribute.capsule$`.`$attribute.positName$` p
+        JOIN (
+            -- the latest annex row of each posit
+            SELECT
+                `$attribute.identityColumnName$`,
+                max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
+$/ if schema.METADATA
+                max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+                max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`
+            FROM
+                `$attribute.capsule$`.`$attribute.annexName$`
+            GROUP BY
+                `$attribute.identityColumnName$`
+        ) a
+        ON
+            a.`$attribute.identityColumnName$` = p.`$attribute.identityColumnName$`
+        WHERE
+            a.`$attribute.reliabilityColumnName$` = 1
+        GROUP BY
+            p.`$attribute.entityReferenceName$`,
+            p.`$attribute.changingColumnName$`
+    ) v
+$/ else
+    -- the posit asserted for each anchor, the one posited last
+    SELECT
+        p.`$attribute.entityReferenceName$`,
+$/ if schema.METADATA
+        max_by(a.`$attribute.metadataColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+        max_by(p.`$attribute.identityColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.identityColumnName$`,
+        max(a.`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
+        max_by(a.`$attribute.reliabilityColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`,
+$/ if attribute.hasChecksum and not attribute.isKnotted
+        max_by(p.`$attribute.checksumColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.checksumColumnName$`,
+$/ endif
+        max_by(p.`$attribute.valueColumnName$`, a.`$attribute.positingColumnName$`) AS `$attribute.valueColumnName$`
+    FROM
+        `$attribute.capsule$`.`$attribute.positName$` p
+    JOIN (
+        -- the latest annex row of each posit
+        SELECT
+            `$attribute.identityColumnName$`,
+            max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
+$/ if schema.METADATA
+            max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+            max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`
+        FROM
+            `$attribute.capsule$`.`$attribute.annexName$`
+        GROUP BY
+            `$attribute.identityColumnName$`
+    ) a
+    ON
+        a.`$attribute.identityColumnName$` = p.`$attribute.identityColumnName$`
+    WHERE
+        a.`$attribute.reliabilityColumnName$` = 1
+    GROUP BY
+        p.`$attribute.entityReferenceName$`
+$/ endif
+) `$attribute.mnemonic$`
+ON
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$` = `$anchor.mnemonic$`.`$anchor.identityColumnName$`
+$/ if attribute.isHistorized
+AND
+    `$attribute.mnemonic$`.`$attribute.changingColumnName$` <= CAST(timepoints.`inspectedTimepoint` AS $attribute.timeRange$)
+AND (
+    `$attribute.mnemonic$`.`until` IS NULL
+OR
+    `$attribute.mnemonic$`.`until` > CAST(timepoints.`inspectedTimepoint` AS $attribute.timeRange$)
+)
+$/ endif
+$/ if attribute.isKnotted
+LEFT JOIN
+    `$attribute.knot.capsule$`.`$attribute.knot.name$` `k$attribute.mnemonic$`
+ON
+    `k$attribute.mnemonic$`.`$attribute.knot.identityColumnName$` = `$attribute.mnemonic$`.`$attribute.knotReferenceName$`
+$/ endif
+$/ endfor
+;
+$/ endif
+$/ endif
+$/ endfor

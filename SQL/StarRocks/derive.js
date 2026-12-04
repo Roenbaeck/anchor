@@ -90,17 +90,31 @@ while (schemaOwner = schema.nextAttribute()) addCapsule(schemaOwner.capsule);
 while (schemaOwner = schema.nextTie()) addCapsule(schemaOwner.capsule);
 schema.capsules = capsules.map(function(name) { return { name: name }; });
 
-// StarRocks has no function that returns a table, so the perspectives that take a time are not made; the latest and the now
-// perspectives are views, and a view is written once for each of them. Each anchor, nexus and tie lists them.
+// StarRocks has no function that returns a table. Every perspective is a view, and one that takes a time reads it from a
+// user variable of the session that queries it, which a view reads when it is queried: the point-in-time perspective
+// reads @changingTimepoint. The latest, point-in-time and now perspectives differ only in the time they look up to, so
+// a view is written once for each of them. Each anchor, nexus and tie lists them.
 //
-//   perspectives    the views of an anchor, nexus or tie: name (l or n before the name of the construct), and whether the
-//                   view looks only at what has changed by now
+// In bi and crt there is also the time-traveling perspective, which reads @positingTimepoint as well: it shows what was
+// known then. The others show what is known now. In crt the time-traveling perspective shows the view of one positor,
+// @positor, and the assertions of one kind, @assertion ('+', '-' or '?', and all of them when it is NULL); the others
+// show the views of every positor in the table of positors, and the positive assertions.
+//
+//   perspectives    the views of an anchor, nexus or tie: name (t, l, p or n before the name of the construct), timepoint,
+//                   the changing time that the view looks up to, as SQL (none for the latest), positingTimepoint, the
+//                   positing time that it looks up to (only the time-traveling perspective has one), assertion, the
+//                   assertion it shows, as SQL (crt), and isTraveling
 var perspectiveOwner;
 var perspectivesOf = function(construct) {
-    construct.perspectives = [
-        { name: 'l' + construct.name, filtered: false },
-        { name: 'n' + construct.name, filtered: true }
-    ];
+    construct.perspectives = [];
+    if (!schema.UNI) {
+        construct.perspectives.push({ name: 't' + construct.name, timepoint: '@changingTimepoint', positingTimepoint: '@positingTimepoint', assertion: '@assertion', isTraveling: true });
+    }
+    construct.perspectives.push(
+        { name: 'l' + construct.name, timepoint: null, positingTimepoint: null, assertion: "'+'", isTraveling: false },
+        { name: 'p' + construct.name, timepoint: '@changingTimepoint', positingTimepoint: null, assertion: "'+'", isTraveling: false },
+        { name: 'n' + construct.name, timepoint: schema.metadata.now, positingTimepoint: null, assertion: "'+'", isTraveling: false }
+    );
 };
 while (perspectiveOwner = schema.nextAnchor()) perspectivesOf(perspectiveOwner);
 while (perspectiveOwner = schema.nextNexus()) perspectivesOf(perspectiveOwner);
@@ -194,10 +208,13 @@ while (attribute = schema.nextAttribute()) {
     if (attribute.isKnotted()) references.push(reference(attribute, attribute.knotReferenceName, attribute.knot));
     addProperty(attribute, 'foreign_key_constraints', references);
 }
-var roleReferences = function(owner) {
+// the references of the roles of a nexus or tie, with the keys left out noted on owner (the construct itself, or one of
+// the tables of a tie in bi and crt)
+var roleReferences = function(owner, construct) {
+    construct = construct || owner;
     var references = [];
-    for (var r = 0; owner.roles && r < owner.roles.length; r++) {
-        var ownRole = owner.role[owner.roles[r]];
+    for (var r = 0; construct.roles && r < construct.roles.length; r++) {
+        var ownRole = construct.role[construct.roles[r]];
         references.push(reference(owner, ownRole.columnName, ownRole.entity || ownRole.knot));
     }
     return references;
@@ -219,6 +236,61 @@ while (tie = schema.nextTie()) {
     }
     addProperty(tie, 'unique_constraints', uniques);
     addProperty(tie, 'foreign_key_constraints', roleReferences(tie));
+}
+
+// Bitemporal and concurrent-reliance-temporal models (bi and crt) keep an attribute or a tie in two tables. The posit table
+// holds what is said (the value, at a changing time) under an identity of its own, the posit's; the annex table holds when
+// it was said and how reliable it is (and by which positor, in crt), for the posit's identity. The posit table is hashed on
+// what the table of uni is hashed on (the anchor's or nexus's identity; a tie's placing role), in that group. A Primary Key
+// table is distributed by key columns, so its key is that column and then the posit's identity, which is unique alone and
+// is declared so, since the annex refers to it. Nothing else is hashed on the posit's identity, so the annex table is in no
+// group, and a join of an annex to its posits moves rows, as it does in Vertica.
+//
+//   positProperties, positKeyNotes      the properties of the posit table, and the keys left out of them
+//   annexProperties, annexKeyNotes      the same for the annex table
+//   isPlacing                           whether a role of a tie is the one its posit table is hashed on (its column is the
+//                                       first of the key)
+//   isLastOther                         whether a role of a tie is the last of the others, which follow the posit's
+//                                       identity in the posit table
+function referenceTo(owner, column, capsule, name, referred) {
+    if (!allPlain([column, capsule, name, referred])) {
+        leaveOut(owner, 'the reference of ' + column + ' to ' + name);
+        return null;
+    }
+    return '(' + column + ') REFERENCES ' + capsule + '.' + name + '(' + referred + ')';
+}
+function positAndAnnex(owner, references) {
+    var posit = { colocationGroup: owner.colocationGroup };
+    startProperties(posit);
+    if (isPlain(owner.identityColumnName)) addProperty(posit, 'unique_constraints', [owner.identityColumnName]);
+    else leaveOut(posit, 'that ' + owner.identityColumnName + ' is unique');
+    addProperty(posit, 'foreign_key_constraints', references(posit));
+    owner.positProperties = posit.properties;
+    owner.positKeyNotes = posit.keyNotes;
+    var annex = { colocationGroup: null };
+    startProperties(annex);
+    addProperty(annex, 'foreign_key_constraints', [referenceTo(annex, owner.identityColumnName, owner.capsule, owner.positName, owner.identityColumnName)]);
+    owner.annexProperties = annex.properties;
+    owner.annexKeyNotes = annex.keyNotes;
+}
+if (!schema.UNI) {
+    while (attribute = schema.nextAttribute()) {
+        positAndAnnex(attribute, function(posit) {
+            var references = [reference(posit, attribute.entityReferenceName, attribute.parent)];
+            if (attribute.isKnotted()) references.push(reference(posit, attribute.knotReferenceName, attribute.knot));
+            return references;
+        });
+    }
+    while (tie = schema.nextTie()) {
+        positAndAnnex(tie, function(posit) { return roleReferences(posit, tie); });
+        var lastOther = null;
+        while (role = tie.nextRole()) {
+            role.isPlacing = role.columnName === tie.distributionColumnName;
+            role.isLastOther = false;
+            if (!role.isPlacing) lastOther = role;
+        }
+        if (lastOther) lastOther.isLastOther = true;
+    }
 }
 
 // Natural keys: the routes of every anchor and nexus, from naturalKeys() in Helpers.js. A checksum is xx_hash3_64() of the

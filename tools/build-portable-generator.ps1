@@ -24,7 +24,7 @@
       AnchorGenerator.version                 where it was built from
 
     SQL Server, Snowflake, PostgreSQL, Vertica, BigQuery, Oracle and StarRocks can be built. A temporalization that a
-    database does not support (its directive lists SQL/Unsupported.sisula: StarRocks bi and crt, for now) is left out.
+    database does not support (its directive lists SQL/Unsupported.sisula) is left out.
 
     Usage:
       build-portable-generator.ps1 [-Output <directory>] [-Target SQLServer,Snowflake,PostgreSQL,Vertica,BigQuery,Oracle,StarRocks] [-Anchor <checkout>]

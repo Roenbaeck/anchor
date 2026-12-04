@@ -4,7 +4,8 @@
 # modeler builds (Generate > JSON bindings). The scripts first in the list prepare the schema that the
 # bindings are made from; they run once, before the templates. A line starting with # is not run.
 #
-# StarRocks has no function that returns a table, so only the latest and the now perspectives are made. It has no
+# StarRocks has no function that returns a table, so the rewinders and the perspectives that take a time are views that
+# read it from user variables of the session (@changingTimepoint, @intervalStart, @intervalEnd, @selection). It has no
 # sequences, triggers or procedures either, and no equivalence (the table says so in SQL/Helpers.js).
 SQL/Helpers.js
 SQL/NamingConvention.js
@@ -16,6 +17,7 @@ SQL/StarRocks/uni/CreateAnchors.sisula
 SQL/StarRocks/uni/CreateNexuses.sisula
 SQL/StarRocks/uni/CreateAttributes.sisula
 SQL/StarRocks/uni/CreateTies.sisula
+SQL/StarRocks/uni/CreateAttributeRewinders.sisula
 SQL/StarRocks/uni/CreateAnchorPerspectives.sisula
 SQL/StarRocks/uni/CreateNexusPerspectives.sisula
 SQL/StarRocks/uni/CreateTiePerspectives.sisula
