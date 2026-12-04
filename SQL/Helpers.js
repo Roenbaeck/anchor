@@ -278,6 +278,8 @@ while (nexus = schema.nextNexus()) {
         nxAttribute.parentIdentityRange = nexus.identity;
         nxAttribute.parentIdentityColumnName = nexus.identityColumnName;
         nxAttribute.parent = nexus;
+        // the type of the identity of its posits in bi and crt, as for the attributes of anchors
+        if(!nxAttribute.identity && schema.metadata.temporalization !== 'uni') nxAttribute.identity = schema.metadata.positIdentity;
         // add to global collection
         schema.allAttributes.push(nxAttribute);
     }
@@ -452,6 +454,9 @@ while (anchor = schema.nextAnchor()) {
         attribute.parentIdentityRange = anchor.identity;
         attribute.parentIdentityColumnName = anchor.identityColumnName;
         attribute.parent = anchor;
+        // the type of the identity of its posits in bi and crt: the model's positIdentity when it has none, as the modeler
+        // gives it when it loads a model (app/Attribute.js), so that a model written by hand gets a typed column
+        if(!attribute.identity && schema.metadata.temporalization !== 'uni') attribute.identity = schema.metadata.positIdentity;
         // add to global collection
         schema.allAttributes.push(attribute);
     }
@@ -518,6 +523,9 @@ schema.isFirstTie = function() {
 schema.historizedTies = [];
 var tie;
 while(tie = schema.nextTie()) {
+    // the type of the identity of its posits in bi and crt: the model's positIdentity when it has none, as the modeler gives
+    // it when it loads a model (app/Tie.js)
+    if(!tie.identity && schema.metadata.temporalization !== 'uni') tie.identity = schema.metadata.positIdentity;
     tie.identifiers = [];
     tie.values = [];
     tie.knotRoles = [];
