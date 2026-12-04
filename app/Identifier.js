@@ -181,7 +181,7 @@ Identifier.prototype = {
         identifier.positIdentity = identity;
         identifier.positGenerator = generator;
         if(changingRange) identifier.changingRange = changingRange;
-        Model.addComponent(new Role(identifier, entity, true));
+        Model.addComponent(new Role(identifier, entity, true, element));
         identifier.updateName();
         return identifier;
     },
@@ -214,6 +214,7 @@ Identifier.prototype = {
         // Removed restatable for identifiers: historization is derived and identifier restatability is not user-controlled.
         identifierEl.appendChild(metadata);
         this.addLayoutXML(identifierEl, schema);
+        for(const e of this.node.edges) Role.writeBend(e, identifierEl, schema);
         this.addDescriptionXML(identifierEl, schema, this.description);
         element.appendChild(identifierEl);
     },

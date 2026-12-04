@@ -275,7 +275,7 @@ Tie.prototype = {
                         // Cannot resolve target component; skip this role gracefully.
                         break;
                     }
-                    role = new Role(tie, referred, (identifier === "true"));
+                    role = new Role(tie, referred, (identifier === "true"), roles[i]);
                     role.role = roleName;
                     role.setColoring(coloring);
                     Model.addComponent(role);
@@ -341,6 +341,7 @@ Tie.prototype = {
                     roleElement.appendChild(key);
                 }
             }
+            Role.writeBend(edges[i], roleElement, schema);
             tie.appendChild(roleElement);
         }
 

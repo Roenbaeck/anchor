@@ -104,7 +104,7 @@ export var Gestures = {
             component.node.yPosition = point.y;
             component.node.start();
             component.setFixed(true);
-            DrawingEngine.start(true);
+            DrawingEngine.start(true, component.node);
         }
         else if(Gestures.mode === 'pinch' && Gestures.count() === 2) {
             var now = Gestures.measure(), before = Gestures.pinch;
@@ -141,8 +141,10 @@ export var Gestures = {
     },
     // a construct that was being moved is let go of
     letGo: function() {
-        if(Gestures.mode === 'drag' && Gestures.start && Gestures.start.component)
+        if(Gestures.mode === 'drag' && Gestures.start && Gestures.start.component) {
             Gestures.start.component.node.setUnstoppable(false);
+            DrawingEngine.start(false);
+        }
     },
     measure: function() {
         var ids = Object.keys(Gestures.pointers), a = Gestures.pointers[ids[0]], b = Gestures.pointers[ids[1]];

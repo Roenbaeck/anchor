@@ -187,6 +187,8 @@ export var EventHandler = {
         }
         else if(EventHandler.getInteraction() === 'whileDragging') {
             EventHandler.setInteraction('completeDragging');
+            for(const component of EventHandler.interactedComponents) component.node.setUnstoppable(false);
+            DrawingEngine.start(false);
             // Keep fixation state as already set during dragging; end interaction soon after click fires
         }
     },
@@ -204,7 +206,7 @@ export var EventHandler = {
                         component.node.start();
                         component.setFixed(true);
                         component.node.setUnstoppable(true);
-                        DrawingEngine.start(true);
+                        DrawingEngine.start(true, component.node);
                     }
                     else if(EventHandler.getInteraction() === "prepareDragging") {
                         // Determine drag start purely on screen-space pixel movement.

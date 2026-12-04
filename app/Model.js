@@ -44,6 +44,14 @@ export var Model = {
             branch: key.branch, // the branch this stop belongs to
             key: key // this is the key as represented in the component
         };
+        this.routes[hash].orderedStops = null;
+    },
+    orderedRouteStops: function(route) {
+        if(!route.orderedStops)
+            route.orderedStops = Object.values(route.stops).sort(function(a, b) {
+                return Number(a.branch || 1) - Number(b.branch || 1) || Number(a.key.stop) - Number(b.key.stop);
+            });
+        return route.orderedStops;
     },
     changeRouteName: function(route, name) {
         var oldHash = route.start.mnemonic + '|' + route.name;
@@ -781,7 +789,8 @@ export var Model = {
                         component: component,
                         branch: key.branch, 
                         key: key // this is the key as represented in the component
-                    }
+                    };
+                    route.orderedStops = null;
                 }
             }
             this.recordState();
@@ -803,6 +812,7 @@ export var Model = {
                         var keyIndex = component.keys.indexOf(route.stops[stopNumber].key);
                         component.keys.splice(keyIndex, 1);
                         delete route.stops[stopNumber];
+                        route.orderedStops = null;
                         deletesHaveBeenMade = true;
                     }
                 }

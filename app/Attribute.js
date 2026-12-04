@@ -264,7 +264,7 @@ Attribute.prototype = {
         var anchor = anchorLookup[parent.getAttribute("mnemonic")];
         // Only create role if anchor exists (skip attributes belonging to nexus)
         if(anchor) {
-            Model.addComponent(new Role(attribute, anchor, true));
+            Model.addComponent(new Role(attribute, anchor, true, element));
         }
         if(knotted) {
             var grandparent = parent.parentNode;
@@ -272,7 +272,7 @@ Attribute.prototype = {
             for(i = 0; i < knots.length; i++) {
                 if(knots[i].getAttribute("mnemonic") === knotRange) {
                     var knot = knotLookup[knots[i].getAttribute("mnemonic")];
-                    Model.addComponent(new Role(attribute, knot, false));
+                    Model.addComponent(new Role(attribute, knot, false, element));
                     break; // only one should match
                 }
             }
@@ -343,6 +343,7 @@ Attribute.prototype = {
             }
         }
         this.addLayoutXML(attribute, schema);
+        for(const e of this.node.edges) Role.writeBend(e, attribute, schema);
         this.addDescriptionXML(attribute, schema, this.description);
         element.appendChild(attribute);
     },
