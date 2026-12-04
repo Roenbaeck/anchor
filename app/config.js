@@ -1,5 +1,5 @@
 // config: the settings of the page: version, release flag, theme, namespaces, and the parameters in the address.
-export var VERSION = '1.0.8';
+export var VERSION = '1.0.9';
 
 // change to false in beta
 export var RELEASE = false;
