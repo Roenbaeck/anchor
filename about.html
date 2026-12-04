@@ -18,7 +18,7 @@
     </p>
     <h3>VERSION</h3>
     <p>
-        You are currently running version 1.0.7 <em>test</em> (release: Friday the 4th, December 2026).
+        You are currently running version 1.0.8 <em>test</em> (release: Friday the 4th, December 2026).
     </p>
     <p>
         A change log describing the releases can be found here:
@@ -95,14 +95,14 @@
         about 25 seconds is cooled down until it freezes.
     </p>
     <p>
-        A model opened without positions, or one you randomize, gets a compacting pass when the springs settle.
-        The modeler shortens free ends along their existing curves and closes empty gaps between groups. If there
-        is no room without covering something, it leaves that part alone. Opening a saved drawing keeps its layout.
+        A model opened without positions, or one you randomize, is a new layout. It starts with springs of normal strength,
+        so that it can untangle. Once it has, about a third of the way to rest, the springs grow to twice their strength over
+        about as many steps again, which draws the graph together. They stay that strong, so laying out the drawing again
+        (Play, a drag, a new construct) does not make it swell. Opening a saved drawing keeps its layout.
     </p>
     <p>
-        Choose <b>Layout &gt; Compact layout</b> to try this on your current drawing. Fixed constructs stay put;
-        the result is paused and can be undone. Dragging a construct with a mouse, pen or finger moves it where
-        you put it and lets its neighbors adjust, without rearranging the rest. Use Play to relax the whole model again.
+        Dragging a construct with a mouse, pen or finger moves it where you put it and lets its neighbors adjust, without
+        rearranging the rest. Use Play to relax the whole model again.
     </p>
     <p>
         An anchor with a great many attributes (around a hundred) has no room for all of them around it, and some are pushed
