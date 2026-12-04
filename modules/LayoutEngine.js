@@ -257,12 +257,12 @@ var LayoutEngine = {
     square: function(value) {
         return value * value;
     },
-    euclideanDistance: function(node, otherNode, active) {
+    euclideanDistance: function(node, otherNode) {
         var d = Math.sqrt(this.square(otherNode.xPosition - node.xPosition) +
                 this.square(otherNode.yPosition - node.yPosition));
         if(d !== 0) return d;
-        // Keep the existing symmetry break for coincident free particles, but never nudge a pin or the drag boundary.
-        if(!node.fixed && (!active || active.has(node))) node.xPosition += 1;
+        // two particles on top of each other: a free one is moved a pixel aside, a fixed one never
+        if(!node.fixed) node.xPosition += 1;
         return 1;
     },
 
@@ -291,24 +291,13 @@ var LayoutEngine = {
                 otherNode.yPosition <= square.yMax;
     },
 
-    // For a drag, relax direct neighbors and nearby constructs, including their incident controls. Everything outside
-    // still exerts forces, but is not integrated and does not have to be temporarily pinned.
-    neighborhood: function(nodes, focus) {
-        var area = this.createSquare(focus, 3 * this.normalDistance), near = new Set([focus]);
-        for(const e of focus.edges) if(e.visible) near.add(e.node === focus ? e.otherNode : e.node);
-        for(const n of nodes) if(this.withinSquare(n, area)) near.add(n);
-        var active = new Set(near);
-        for(const n of near) if(n.type !== NodeType.EDGE)
-            for(const e of n.edges) if(e.visible) active.add(e);
-        return active;
-    },
-    layout: function(nodes, active) {
+    layout: function(nodes) {
         this.equilibrium = false;
 
         var i, j, k, node, otherNode, edge, curvature, speed;
         // the strength of the springs in this step
         var attraction = this.attractionConstant * (1 + (this.tightening - 1) * this.tightness);
-        var numberOfNodes = active ? active.size : nodes.length;
+        var numberOfNodes = nodes.length;
         var numberOfStoppedNodes = 0, numberOfFixedNodes = 0;
         // the speed limit of this step, which shrinks once the layout has cooled for long enough
         this.unsettledSteps++;
@@ -338,11 +327,8 @@ var LayoutEngine = {
             else {
                 partition.addNode(node);
             }
-            if(!active || active.has(node)) {
-                partition.active = true;
-                if(!node.moving || node.fixed) numberOfStoppedNodes++;
-                if(node.fixed) numberOfFixedNodes++;
-            }
+            if(!node.moving || node.fixed) numberOfStoppedNodes++;
+            if(node.fixed) numberOfFixedNodes++;
         }
         var keys = Object.keys(this.partitions);
         // calculate the velocity of the partitions: the push that partition A gets from B is the charge of B, and each node in
@@ -353,7 +339,6 @@ var LayoutEngine = {
         while(k--) {
             key = keys[k];
             partition = this.partitions[key];
-            if(!partition.active) continue;
             j = keys.length;
             while(j--) {
                 otherKey = keys[j];
@@ -370,11 +355,9 @@ var LayoutEngine = {
         while(k--) {
             key = keys[k];
             partition = this.partitions[key];
-            if(!partition.active) continue;
             i = partition.nodes.length;
             while(i--) {
                 node = partition.nodes[i];
-                if(active && !active.has(node)) continue;
                 // a node that stands still has no velocity to build on: what it gets in this step decides whether it starts
                 if(this.staticFriction && !node.moving)
                     node.xVelocity = node.yVelocity = 0;
@@ -387,7 +370,7 @@ var LayoutEngine = {
                         otherNode = partition.nodes[j];
                         // for nodes in the same partition add the repelling velocity
                         var dx = node.xPosition - otherNode.xPosition, dy = node.yPosition - otherNode.yPosition;
-                        d2 = this.square(this.euclideanDistance(node, otherNode, active));
+                        d2 = this.square(this.euclideanDistance(node, otherNode));
                         var charge = (node.getCharge() + otherNode.getCharge()) / 2;
                         node.xVelocity += charge * dx / d2;
                         node.yVelocity += charge * dy / d2;
@@ -401,7 +384,7 @@ var LayoutEngine = {
                     node.controlPoint.yPosition = 2 * node.yPosition -
                             node.node.yPosition / 2 - node.otherNode.yPosition / 2;
                     // curvature is higher for a very bent edge (nodes close together)
-                    curvature = this.stiffness / this.euclideanDistance(node.node, node.otherNode, active);
+                    curvature = this.stiffness / this.euclideanDistance(node.node, node.otherNode);
                     // attract the edge mid point to the control point
                     node.xVelocity -= this.xStiffness(node, node.controlPoint, curvature);
                     node.yVelocity -= this.yStiffness(node, node.controlPoint, curvature);
@@ -413,7 +396,7 @@ var LayoutEngine = {
                     if (edge.visible) {
                         var pull = (node.getMass() + edge.getMass()) / 2 * attraction;
                         dx = edge.xPosition - node.xPosition;
-                        var distance = this.euclideanDistance(node, edge, active);
+                        var distance = this.euclideanDistance(node, edge);
                         node.xVelocity += pull * dx * distance / node.edges.length;
                         node.yVelocity += pull * (edge.yPosition - node.yPosition) * distance / node.edges.length;
                     }

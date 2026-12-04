@@ -84,8 +84,8 @@ export var DrawingEngine = {
     // until the button is pressed again or something asks for the model to be laid out (start(true): a load, a new construct,
     // a drag, Randomize)
     paused: false,
+    // the construct that is dragged: while it is held, the layout that settles is not recorded (the drag is, when it is let go)
     focusNode: null,
-    patch: null,
     pause: function() {
         this.paused = true;
         this.stop();
@@ -96,7 +96,6 @@ export var DrawingEngine = {
             this.paused = false;
             LayoutEngine.reheat();
             this.focusNode = focusNode || null;
-            this.patch = null;
         }
         if(this.initialized) {
             this.layout = this.layout || layoutModel;
@@ -118,7 +117,7 @@ export var DrawingEngine = {
         this.drawId = id;
     },
     stop: function() {
-        this.focusNode = this.patch = null;
+        this.focusNode = null;
         this.layout = false;
         if(this.running) {
             if(this.drawId !== null) window.cancelAnimationFrame(this.drawId);
@@ -130,11 +129,9 @@ export var DrawingEngine = {
     engine: function() {
         if(!DrawingEngine.running) return;
         var dragging = DrawingEngine.focusNode && DrawingEngine.focusNode.unstoppable;
-        // layout nodes, unless the layout is paused
+        // layout nodes, unless the layout is paused; a drag lays out the whole graph, so that the rest of it follows
         if(!DrawingEngine.paused && (DrawingEngine.layout || !LayoutEngine.equilibrium)) {
-            if(DrawingEngine.focusNode && !DrawingEngine.patch)
-                DrawingEngine.patch = LayoutEngine.neighborhood(Model.visibleNodes, DrawingEngine.focusNode);
-            LayoutEngine.layout(Model.visibleNodes, DrawingEngine.patch);
+            LayoutEngine.layout(Model.visibleNodes);
             DrawingEngine.layout = !LayoutEngine.equilibrium;
             DrawingEngine.newState = true;
         }
@@ -149,7 +146,7 @@ export var DrawingEngine = {
         // check if all nodes have stopped moving and that we may stop
         if(LayoutEngine.equilibrium) {
             DrawingEngine.stop();
-            // A small drag neighborhood can settle between pointer moves. Record the gesture on release, not every pixel.
+            // the graph can settle between the moves of a drag: the drag is recorded when it is let go, not at every pixel
             if(DrawingEngine.newState && !dragging) {
                 DrawingEngine.newState = false;
                 // the layout that settles after an undo or a redo is not a change: recording it would replace the
