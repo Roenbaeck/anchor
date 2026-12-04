@@ -1,0 +1,289 @@
+-- INTEGRITY CHECKS ---------------------------------------------------------------------------------------------------
+--
+-- Every table is a Primary Key table, so a key is never stored twice: a row with a key that is there already replaces
+-- it. StarRocks does not enforce the unique and foreign keys that the tables declare in their properties, which only tell
+-- the optimizer what it may assume. A violation is therefore not an error, but wrong results. A table that declares
+-- something that can be broken has a view, ic_<table>, that returns the rows that break it:
+--
+--   duplicate unique key                          the value of a knot, or the anchor of a tie that is one to one,
+--                                                 more than once
+--   no row in <table> for <column>                a reference to a row that does not exist
+--   restatement                                   in an attribute or a tie that may not store them, a value
+--                                                 that is the same as the one before it in changing time
+--
+-- A view that returns nothing has nothing wrong. IntegrityViolations is all of them together; it reads every table.
+-- It also has the checks of the natural keys, ic_key_<anchor or nexus>_<route>, which are made with the keys: a key
+-- that more than one identity has (duplicate natural key), and an identity with more than one key (more than one
+-- natural key).
+--
+--   Construct     the table
+--   Violation     what is wrong
+--   ViolationKey  the key of the rows, as a JSON object of column and value (as text: a date or time cannot be a JSON value)
+--   Occurrences   how many rows
+--
+-- The orphan checks join to the table that is referred to and look for the rows without a match. They use a
+-- column of the referred table in the WHERE clause, so a foreign key cannot make the optimizer drop the join.
+--
+-- The checks of a unique key count with a window, not with a GROUP BY. The optimizer takes a declared unique key to be
+-- true, so a GROUP BY of it is one row for each group, and COUNT(*) is 1: the check would find nothing, whatever is
+-- stored. A window is not changed so, and of each group that is there more than once, the first row is shown.
+--
+$/ foreach knot in schema.knots
+-- $knot.name$ integrity --------------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$knot.capsule$`.`ic_$knot.name$` AS
+SELECT
+    '$knot.name$' AS `Construct`,
+    'duplicate unique key' AS `Violation`,
+    CAST(json_object('$knot.uniqueColumnName$', CAST(d.`$knot.uniqueColumnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    d.`occurrences` AS `Occurrences`
+FROM (
+    SELECT
+        `$knot.uniqueColumnName$`,
+        COUNT(*) OVER (PARTITION BY `$knot.uniqueColumnName$`) AS `occurrences`,
+        row_number() OVER (PARTITION BY `$knot.uniqueColumnName$` ORDER BY `$knot.identityColumnName$`) AS `occurrence`
+    FROM
+        `$knot.capsule$`.`$knot.name$`
+) d
+WHERE
+    d.`occurrences` > 1
+AND
+    d.`occurrence` = 1;
+$/ endfor
+$/ foreach nexus in schema.nexuses
+$/ if nexus.roles
+-- $nexus.name$ integrity -------------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$nexus.capsule$`.`ic_$nexus.name$` AS
+$/ foreach role in nexus.roles
+$/ if not role.first()
+UNION ALL
+$/ endif
+SELECT
+    '$nexus.name$' AS `Construct`,
+$/ if role.entity
+    'no row in $role.entity.name$ for $role.columnName$' AS `Violation`,
+$/ else
+    'no row in $role.knot.name$ for $role.columnName$' AS `Violation`,
+$/ endif
+    CAST(json_object('$role.columnName$', CAST(c.`$role.columnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    COUNT(*) AS `Occurrences`
+FROM
+    `$nexus.capsule$`.`$nexus.name$` c
+LEFT JOIN
+$/ if role.entity
+    `$role.entity.capsule$`.`$role.entity.name$` p
+ON
+    p.`$role.entity.identityColumnName$` = c.`$role.columnName$`
+WHERE
+    p.`$role.entity.identityColumnName$` IS NULL
+$/ else
+    `$role.knot.capsule$`.`$role.knot.name$` p
+ON
+    p.`$role.knot.identityColumnName$` = c.`$role.columnName$`
+WHERE
+    p.`$role.knot.identityColumnName$` IS NULL
+$/ endif
+GROUP BY
+    c.`$role.columnName$`
+$/ endfor
+;
+$/ endif
+$/ endfor
+$/ foreach attribute in schema.attributes
+-- $attribute.name$ integrity ---------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$attribute.capsule$`.`ic_$attribute.name$` AS
+SELECT
+    '$attribute.name$' AS `Construct`,
+    'no row in $attribute.parent.name$ for $attribute.entityReferenceName$' AS `Violation`,
+    CAST(json_object('$attribute.entityReferenceName$', CAST(c.`$attribute.entityReferenceName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    COUNT(*) AS `Occurrences`
+FROM
+    `$attribute.capsule$`.`$attribute.name$` c
+LEFT JOIN
+    `$attribute.parent.capsule$`.`$attribute.parent.name$` p
+ON
+    p.`$attribute.parent.identityColumnName$` = c.`$attribute.entityReferenceName$`
+WHERE
+    p.`$attribute.parent.identityColumnName$` IS NULL
+GROUP BY
+    c.`$attribute.entityReferenceName$`
+$/ if attribute.isKnotted
+UNION ALL
+SELECT
+    '$attribute.name$',
+    'no row in $attribute.knot.name$ for $attribute.knotReferenceName$',
+    CAST(json_object('$attribute.knotReferenceName$', CAST(c.`$attribute.knotReferenceName$` AS VARCHAR)) AS VARCHAR),
+    COUNT(*)
+FROM
+    `$attribute.capsule$`.`$attribute.name$` c
+LEFT JOIN
+    `$attribute.knot.capsule$`.`$attribute.knot.name$` p
+ON
+    p.`$attribute.knot.identityColumnName$` = c.`$attribute.knotReferenceName$`
+WHERE
+    p.`$attribute.knot.identityColumnName$` IS NULL
+GROUP BY
+    c.`$attribute.knotReferenceName$`
+$/ endif
+$/ if attribute.isHistorized and not attribute.isRestatable and attribute.isComparable
+UNION ALL
+SELECT
+    '$attribute.name$',
+    'restatement',
+    CAST(json_object(
+        '$attribute.entityReferenceName$', CAST(`$attribute.entityReferenceName$` AS VARCHAR),
+        '$attribute.changingColumnName$', CAST(`$attribute.changingColumnName$` AS VARCHAR)
+    ) AS VARCHAR),
+    1
+FROM (
+    SELECT
+        `$attribute.entityReferenceName$`,
+        `$attribute.changingColumnName$`,
+        `$attribute.comparedColumnName$` AS `compared`,
+        LAG(`$attribute.comparedColumnName$`) OVER (
+            PARTITION BY
+                `$attribute.entityReferenceName$`
+            ORDER BY
+                `$attribute.changingColumnName$`
+        ) AS `previous`
+    FROM
+        `$attribute.capsule$`.`$attribute.name$`
+) v
+WHERE
+    v.`compared` = v.`previous`
+$/ endif
+;
+$/ endfor
+$/ foreach tie in schema.ties
+-- $tie.name$ integrity ---------------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$tie.capsule$`.`ic_$tie.name$` AS
+$/ foreach role in tie.roles
+$/ if not role.first()
+UNION ALL
+$/ endif
+SELECT
+    '$tie.name$' AS `Construct`,
+$/ if role.entity
+    'no row in $role.entity.name$ for $role.columnName$' AS `Violation`,
+$/ else
+    'no row in $role.knot.name$ for $role.columnName$' AS `Violation`,
+$/ endif
+    CAST(json_object('$role.columnName$', CAST(c.`$role.columnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    COUNT(*) AS `Occurrences`
+FROM
+    `$tie.capsule$`.`$tie.name$` c
+LEFT JOIN
+$/ if role.entity
+    `$role.entity.capsule$`.`$role.entity.name$` p
+ON
+    p.`$role.entity.identityColumnName$` = c.`$role.columnName$`
+WHERE
+    p.`$role.entity.identityColumnName$` IS NULL
+$/ else
+    `$role.knot.capsule$`.`$role.knot.name$` p
+ON
+    p.`$role.knot.identityColumnName$` = c.`$role.columnName$`
+WHERE
+    p.`$role.knot.identityColumnName$` IS NULL
+$/ endif
+GROUP BY
+    c.`$role.columnName$`
+$/ endfor
+$/ if not tie.identifiers
+$/ foreach role in tie.roles where role.isAnchorRole
+UNION ALL
+SELECT
+    '$tie.name$',
+    'duplicate unique key ($role.name$)',
+    CAST(json_object(
+        '$role.columnName$', CAST(d.`$role.columnName$` AS VARCHAR)$/ if tie.isHistorized ,$/ endif
+$/ if tie.isHistorized
+        '$tie.changingColumnName$', CAST(d.`$tie.changingColumnName$` AS VARCHAR)
+$/ endif
+    ) AS VARCHAR),
+    d.`occurrences`
+FROM (
+    SELECT
+        `$role.columnName$`,
+$/ if tie.isHistorized
+        `$tie.changingColumnName$`,
+$/ endif
+        COUNT(*) OVER (PARTITION BY `$role.columnName$`$/ if tie.isHistorized , `$tie.changingColumnName$`$/ endif) AS `occurrences`,
+        row_number() OVER (PARTITION BY `$role.columnName$`$/ if tie.isHistorized , `$tie.changingColumnName$`$/ endif ORDER BY `$role.columnName$`) AS `occurrence`
+    FROM
+        `$tie.capsule$`.`$tie.name$`
+) d
+WHERE
+    d.`occurrences` > 1
+AND
+    d.`occurrence` = 1
+$/ endfor
+$/ endif
+$/ if tie.isHistorized and tie.identifiers and tie.values and not tie.isRestatable
+UNION ALL
+SELECT
+    '$tie.name$',
+    'restatement',
+    CAST(json_object(
+$/ foreach role in tie.identifiers
+        '$role.columnName$', CAST(`$role.columnName$` AS VARCHAR),
+$/ endfor
+        '$tie.changingColumnName$', CAST(`$tie.changingColumnName$` AS VARCHAR)
+    ) AS VARCHAR),
+    1
+FROM (
+    SELECT
+$/ foreach role in tie.identifiers
+        `$role.columnName$`,
+$/ endfor
+$/ foreach role in tie.values
+        `$role.columnName$`,
+        LAG(`$role.columnName$`) OVER (
+            PARTITION BY
+$/ foreach identifier in tie.identifiers
+                `$identifier.columnName$`$/ if not identifier.last() ,$/ endif
+$/ endfor
+            ORDER BY
+                `$tie.changingColumnName$`
+        ) AS `previous_$role.columnName$`,
+$/ endfor
+        `$tie.changingColumnName$`
+    FROM
+        `$tie.capsule$`.`$tie.name$`
+) v
+WHERE
+$/ foreach role in tie.values
+$/ if not role.first()
+AND
+$/ endif
+    v.`$role.columnName$` = v.`previous_$role.columnName$`
+$/ endfor
+$/ endif
+;
+$/ endfor
+-- IntegrityViolations ------------------------------------------------------------------------------------------------
+-- Every integrity check of the model, in one view.
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$schema.metadata.encapsulation$`.`IntegrityViolations` AS
+SELECT
+    CAST(NULL AS VARCHAR(65533)) AS `Construct`,
+    CAST(NULL AS VARCHAR(65533)) AS `Violation`,
+    CAST(NULL AS VARCHAR(65533)) AS `ViolationKey`,
+    CAST(NULL AS BIGINT) AS `Occurrences`
+WHERE
+    false
+$/ foreach knot in schema.knots
+UNION ALL SELECT * FROM `$knot.capsule$`.`ic_$knot.name$`
+$/ endfor
+$/ foreach nexus in schema.nexuses where nexus.roles
+UNION ALL SELECT * FROM `$nexus.capsule$`.`ic_$nexus.name$`
+$/ endfor
+$/ foreach attribute in schema.attributes
+UNION ALL SELECT * FROM `$attribute.capsule$`.`ic_$attribute.name$`
+$/ endfor
+$/ foreach tie in schema.ties
+UNION ALL SELECT * FROM `$tie.capsule$`.`ic_$tie.name$`
+$/ endfor
+$/ foreach key in schema.naturalKeys where key.usable
+UNION ALL SELECT * FROM `$key.capsule$`.`$key.checkName$`
+$/ endfor
+;

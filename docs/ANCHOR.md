@@ -439,10 +439,10 @@ perspectives differ.
 
 Some features are implemented only for some databases and temporalizations:
 
-| Feature | SQL Server uni | SQL Server bi, crt | Snowflake uni | Snowflake bi, crt | PostgreSQL uni | PostgreSQL bi, crt | Vertica | BigQuery | Oracle |
-|---|---|---|---|---|---|---|---|---|---|
-| Equivalence | yes | no | yes | no | yes | no | no | no | no |
-| Encryption groups | yes | no | no | no | no | no | no | no | no |
+| Feature | SQL Server uni | SQL Server bi, crt | Snowflake uni | Snowflake bi, crt | PostgreSQL uni | PostgreSQL bi, crt | Vertica | BigQuery | Oracle | StarRocks |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Equivalence | yes | no | yes | no | yes | no | no | no | no | no |
+| Encryption groups | yes | no | no | no | no | no | no | no | no | no |
 
 Where a feature is not implemented, the generator ignores it, as if the model did not have it:
 - No knot or attribute is equivalent.

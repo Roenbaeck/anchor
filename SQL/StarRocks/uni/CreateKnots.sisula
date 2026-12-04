@@ -1,0 +1,48 @@
+-- KNOTS --------------------------------------------------------------------------------------------------------------
+--
+-- Knots are used to store finite sets of values, normally used to describe states
+-- of entities (through knotted attributes) or relationships (through knotted ties).
+-- Knots have their own surrogate identities and are therefore immutable.
+-- Values can be added to the set over time though.
+-- Knots should have values that are mutually exclusive and exhaustive.
+--
+-- StarRocks has no sequences: an identity is given by the load. A knot is a Primary Key table, so an identity is stored once
+-- (a row with an identity that is there already replaces it). That a value is there once is declared, which tells the
+-- optimizer, but not enforced: the load adds only values that are not there, and ic_<knot> finds a value stored twice.
+-- A knot is small, so it has one bucket, and the optimizer sends it whole to each backend that joins it. A checksum is
+-- computed from the value (a generated column, which StarRocks makes nullable).
+--
+$/ foreach knot in schema.knots
+-- Knot table ---------------------------------------------------------------------------------------------------------
+-- $knot.name$ table
+-----------------------------------------------------------------------------------------------------------------------
+$/ foreach note in knot.keyNotes
+-- Note: $|note.text|$
+$/ endfor
+CREATE TABLE IF NOT EXISTS `$knot.capsule$`.`$knot.name$` (
+    `$knot.identityColumnName$` $knot.identity$ NOT NULL,
+$/ if schema.METADATA
+    `$knot.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL,
+$/ endif
+$/ if knot.hasComment
+    `$knot.valueColumnName$` $knot.dataRange$ NOT NULL COMMENT '$knot.comment$'$/ if knot.hasChecksum ,$/ endif
+$/ else
+    `$knot.valueColumnName$` $knot.dataRange$ NOT NULL$/ if knot.hasChecksum ,$/ endif
+$/ endif
+$/ if knot.hasChecksum
+    `$knot.checksumColumnName$` bigint AS xx_hash3_64(CAST(`$knot.valueColumnName$` AS VARCHAR))
+$/ endif
+)
+PRIMARY KEY (`$knot.identityColumnName$`)
+$/ if knot.hasComment
+COMMENT '$knot.comment$'
+$/ endif
+DISTRIBUTED BY HASH(`$knot.identityColumnName$`) BUCKETS 1$/ if not knot.properties ;$/ endif
+$/ if knot.properties
+PROPERTIES (
+$/ foreach property in knot.properties
+    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+$/ endfor
+);
+$/ endif
+$/ endfor

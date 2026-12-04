@@ -1,0 +1,32 @@
+-- ANCHORS ------------------------------------------------------------------------------------------------------------
+--
+-- Anchors are used to store the identities of entities.
+-- Anchors are immutable.
+--
+-- StarRocks has no sequences: the load gives an identity to every new entity. An anchor is hashed on its identity into
+-- buckets, and its attributes, and the ties placed with it, are in its colocation group: the same identity is in the same
+-- bucket, on the same backend, in all of them, so they are joined where they are.
+--
+$/ foreach anchor in schema.anchors
+-- Anchor table -------------------------------------------------------------------------------------------------------
+-- $anchor.name$ table (with $anchor.attributeCount$ attributes)
+-----------------------------------------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `$anchor.capsule$`.`$anchor.name$` (
+    `$anchor.identityColumnName$` $anchor.identity$ NOT NULL$/ if schema.METADATA ,$/ endif
+$/ if schema.METADATA
+    `$anchor.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL
+$/ endif
+)
+PRIMARY KEY (`$anchor.identityColumnName$`)
+$/ if anchor.hasComment
+COMMENT '$anchor.comment$'
+$/ endif
+DISTRIBUTED BY HASH(`$anchor.distributionColumnName$`) BUCKETS $schema.buckets$$/ if not anchor.properties ;$/ endif
+$/ if anchor.properties
+PROPERTIES (
+$/ foreach property in anchor.properties
+    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+$/ endfor
+);
+$/ endif
+$/ endfor

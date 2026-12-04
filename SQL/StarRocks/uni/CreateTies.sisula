@@ -1,0 +1,94 @@
+-- TIES ---------------------------------------------------------------------------------------------------------------
+--
+-- Ties are used to represent relationships between entities.
+-- They come in four flavors: static, historized, knotted static, and knotted historized.
+-- Ties have cardinality, constraining how members may participate in the relationship.
+-- Every entity that is a member in a tie has a specified role in the relationship.
+-- Ties must have at least two anchor roles and zero or more knot roles.
+--
+-- A tie is a Primary Key table, on its identifiers (or all its roles, if it has none) and the changing time if it is
+-- historized. Its key columns come first, as StarRocks requires. A table is distributed by one column only, so a tie is
+-- hashed on the first role of its key that is an anchor or a nexus, and is in that one's colocation group: a join on that
+-- role is made where the rows are, and a join on another role moves the rows of one side. A tie without identifiers is one
+-- to one: each anchor is there once (at a changing time), which is declared and not enforced, and so are its references;
+-- ic_<tie> finds what breaks them.
+--
+$/ foreach tie in schema.ties
+$/ if tie.isHistorized and tie.isKnotted
+-- Knotted historized tie table ---------------------------------------------------------------------------------------
+$/ endif
+$/ if tie.isHistorized and not tie.isKnotted
+-- Historized tie table -----------------------------------------------------------------------------------------------
+$/ endif
+$/ if not tie.isHistorized and tie.isKnotted
+-- Knotted static tie table -------------------------------------------------------------------------------------------
+$/ endif
+$/ if not tie.isHistorized and not tie.isKnotted
+-- Static tie table ---------------------------------------------------------------------------------------------------
+$/ endif
+-- $tie.name$ table (having $tie.roleCount$ roles)
+-----------------------------------------------------------------------------------------------------------------------
+$/ foreach note in tie.keyNotes
+-- Note: $|note.text|$
+$/ endfor
+CREATE TABLE IF NOT EXISTS `$tie.capsule$`.`$tie.name$` (
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+$/ if role.hasComment
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'$/ if not role.last() or tie.isHistorized or tie.values or schema.METADATA ,$/ endif
+$/ else
+    `$role.columnName$` $role.columnType$ NOT NULL$/ if not role.last() or tie.isHistorized or tie.values or schema.METADATA ,$/ endif
+$/ endif
+$/ endfor
+$/ if tie.isHistorized
+    `$tie.changingColumnName$` $tie.timeRange$ NOT NULL$/ if tie.values or schema.METADATA ,$/ endif
+$/ endif
+$/ foreach role in tie.values
+$/ if role.hasComment
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'$/ if not role.last() or schema.METADATA ,$/ endif
+$/ else
+    `$role.columnName$` $role.columnType$ NOT NULL$/ if not role.last() or schema.METADATA ,$/ endif
+$/ endif
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+$/ if role.hasComment
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'$/ if not role.last() or tie.isHistorized or schema.METADATA ,$/ endif
+$/ else
+    `$role.columnName$` $role.columnType$ NOT NULL$/ if not role.last() or tie.isHistorized or schema.METADATA ,$/ endif
+$/ endif
+$/ endfor
+$/ if tie.isHistorized
+    `$tie.changingColumnName$` $tie.timeRange$ NOT NULL$/ if schema.METADATA ,$/ endif
+$/ endif
+$/ endif
+$/ if schema.METADATA
+    `$tie.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL
+$/ endif
+)
+PRIMARY KEY (
+$/ if tie.identifiers
+$/ foreach role in tie.identifiers
+    `$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+$/ endfor
+$/ else
+$/ foreach role in tie.roles
+    `$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+$/ endfor
+$/ endif
+$/ if tie.isHistorized
+    `$tie.changingColumnName$`
+$/ endif
+)
+$/ if tie.hasComment
+COMMENT '$tie.comment$'
+$/ endif
+DISTRIBUTED BY HASH(`$tie.distributionColumnName$`) BUCKETS $schema.buckets$$/ if not tie.properties ;$/ endif
+$/ if tie.properties
+PROPERTIES (
+$/ foreach property in tie.properties
+    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+$/ endfor
+);
+$/ endif
+$/ endfor
