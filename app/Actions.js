@@ -453,9 +453,12 @@ export var Actions = {
         if(placed > 0) Actions.fitModel(); // placed by Placement, which can make it larger than the window
         else Actions.centerModel();
         DrawingEngine.taint();
+        // a model without places is a new layout, which untangles before its springs tighten; one with places was laid out
+        // with them tightened
+        if(fresh && placed > 0) LayoutEngine.loosen();
+        else LayoutEngine.tighten();
         // what was placed (not by the modeler) is polished by the layout
         DrawingEngine.start(layout || placed > 0);
-        if(fresh && placed) DrawingEngine.requestCompact();
         this.hideLoading();
     },
     loadFromURL: function (url, layout) {
@@ -599,13 +602,9 @@ export var Actions = {
                 Model.visibleNodes[i].yPosition = Math.random() * window.innerHeight;
             }
         }
+        // a new layout: it untangles, then tightens
+        LayoutEngine.loosen();
         DrawingEngine.start(true);
-        DrawingEngine.requestCompact();
-    },
-    compactLayout: function() {
-        DrawingEngine.requestCompact(function(count) {
-            Actions.announce(count ? 'Layout compacted' : 'No safe space to remove');
-        });
     },
     toggleFixation: function () {
         for(var i = 0; i < Model.components.length; i++)

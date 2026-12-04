@@ -4,7 +4,6 @@ import { Model } from './Model.js';
 import { EventHandler } from './EventHandler.js';
 import { ControlButtons } from './ControlButtons.js';
 import { init } from './init.js';
-import { compactLayout } from './CompactLayout.js';
 export var DrawingEngine = {
     // holds the "thread" id when the drawing engine is running
     drawId: null,
@@ -58,9 +57,7 @@ export var DrawingEngine = {
         this.viewport.setAttributeNS(null, 'width', SVG.viewBox.baseVal.width);
         this.viewport.setAttributeNS(null, 'height', SVG.viewBox.baseVal.height);
         this.viewport.setAttributeNS(null, 'style', 'stroke: red; stroke-width: 1px; fill: none; vector-effect: non-scaling-stroke;');
-        window.addEventListener('pointerdown', () => this.cancelCompact(), true);
-        window.addEventListener('keydown', () => this.cancelCompact(), true);
-        Model.on('changed', () => { this.newState = false; this.cancelCompact(); });
+        Model.on('changed', () => { this.newState = false; });
         this.initialized = true;
     },
     taint: function() {
@@ -87,20 +84,13 @@ export var DrawingEngine = {
     // until the button is pressed again or something asks for the model to be laid out (start(true): a load, a new construct,
     // a drag, Randomize)
     paused: false,
-    compactRequested: false,
-    compactJob: null,
     focusNode: null,
     patch: null,
     pause: function() {
         this.paused = true;
         this.stop();
     },
-    cancelCompact: function() {
-        this.compactRequested = false;
-        this.compactJob = null;
-    },
     start: function(layoutModel, focusNode) {
-        this.cancelCompact();
         if(layoutModel) {
             this.restoring = false;
             this.paused = false;
@@ -127,13 +117,7 @@ export var DrawingEngine = {
         }, SVG);
         this.drawId = id;
     },
-    requestCompact: function(onFinish) {
-        if(onFinish) this.pause();
-        this.start(false);
-        this.compactRequested = onFinish || true;
-    },
     stop: function() {
-        this.cancelCompact();
         this.focusNode = this.patch = null;
         this.layout = false;
         if(this.running) {
@@ -147,39 +131,15 @@ export var DrawingEngine = {
         if(!DrawingEngine.running) return;
         var dragging = DrawingEngine.focusNode && DrawingEngine.focusNode.unstoppable;
         // layout nodes, unless the layout is paused
-        if(!DrawingEngine.compactJob && !DrawingEngine.paused && (DrawingEngine.layout || !LayoutEngine.equilibrium)) {
+        if(!DrawingEngine.paused && (DrawingEngine.layout || !LayoutEngine.equilibrium)) {
             if(DrawingEngine.focusNode && !DrawingEngine.patch)
                 DrawingEngine.patch = LayoutEngine.neighborhood(Model.visibleNodes, DrawingEngine.focusNode);
             LayoutEngine.layout(Model.visibleNodes, DrawingEngine.patch);
             DrawingEngine.layout = !LayoutEngine.equilibrium;
             DrawingEngine.newState = true;
         }
-        if(!DrawingEngine.compactJob) {
-            if(DrawingEngine.paused || (LayoutEngine.equilibrium && !dragging)) DrawingEngine.invalidateMiniature();
-            DrawingEngine.draw();
-        }
-        if(DrawingEngine.compactRequested && (LayoutEngine.equilibrium || DrawingEngine.paused)) {
-            if(!DrawingEngine.compactJob) DrawingEngine.compactJob = compactLayout(Model, SVGLayer);
-            var until = performance.now() + 4, step;
-            do { step = DrawingEngine.compactJob.next(); } while(!step.done && performance.now() < until);
-            if(!step.done) { DrawingEngine.queueFrame(); return; }
-            var finish = DrawingEngine.compactRequested, moves = step.value;
-            DrawingEngine.compactJob = null;
-            DrawingEngine.compactRequested = false;
-            if(moves.length) {
-                if(typeof finish === 'function' && (Model.version < 0 || DrawingEngine.newState) && !DrawingEngine.restoring)
-                    Model.recordState();
-                for(const move of moves) {
-                    move.node.xPosition = move.position.x;
-                    move.node.yPosition = move.position.y;
-                    move.node.velocity = move.node.xVelocity = move.node.yVelocity = 0;
-                }
-                DrawingEngine.invalidateMiniature();
-                DrawingEngine.draw();
-                if(typeof finish === 'function') Model.recordState();
-            }
-            if(typeof finish === 'function') finish(moves.length);
-        }
+        if(DrawingEngine.paused || (LayoutEngine.equilibrium && !dragging)) DrawingEngine.invalidateMiniature();
+        DrawingEngine.draw();
         // paused: what moved (the view, a change) is drawn once, and the engine stops again
         if(DrawingEngine.paused) {
             DrawingEngine.stop();

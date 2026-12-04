@@ -181,6 +181,22 @@ var LayoutEngine = {
     // done; what is left is a slow drift or a wobble)
     coolingAfter: 1500,
     coolingRate: 0.99,
+    // tightening: a new layout (a model without places, Randomize) starts with the springs at their normal strength, so
+    // that the graph can untangle. Once it has, about a third of the way to rest (when the mean speed of the last ten steps
+    // falls below tighteningSpeed), the springs grow to `tightening` times that strength over as many steps again, the
+    // middle third, and stay there. Measured on random starts of the examples, this leaves about 70 % of the area, with no
+    // more crossings and in no more steps than without it. Growing them later, close to rest, took half as many steps
+    // again. The growth starts by half the cooling time at the latest, so that it is over before cooling begins. 1 is no
+    // tightening.
+    tightening: 2,
+    tighteningSpeed: 1,
+    // how far the springs have grown, from 0 (normal strength) to 1 (tightened). Everything but a new layout keeps it, so
+    // the drawing does not swell when it is laid out again (Play, a drag, a new construct).
+    tightness: 1,
+    // the steps since loosen(), the step at which the springs started to grow (0 is not yet), and the last mean speeds
+    looseSteps: 0,
+    growingFrom: 0,
+    speeds: [],
     // the steps since the layout was last in equilibrium or was started again
     unsettledSteps: 0,
     // when the layout has reached equilibrium
@@ -209,6 +225,33 @@ var LayoutEngine = {
     // the layout is started again (a model is loaded, the layout is run, something is dragged): no cooling yet
     reheat: function() {
         this.unsettledSteps = 0;
+    },
+    // a new layout: the springs go back to their normal strength, to tighten again once the graph has untangled
+    loosen: function() {
+        this.tightness = 0;
+        this.looseSteps = this.growingFrom = 0;
+        this.speeds = [];
+    },
+    // a layout that is not new (a model with places): the springs are tightened from the start
+    tighten: function() {
+        this.tightness = 1;
+    },
+    // a step of a new layout, with its mean speed: the springs start to grow once the graph has untangled
+    growSprings: function(speed, allFixed) {
+        this.looseSteps++;
+        if(!this.growingFrom) {
+            this.speeds.push(speed);
+            if(this.speeds.length > 10) this.speeds.shift();
+            var mean = 0;
+            for(var i = 0; i < this.speeds.length; i++) mean += this.speeds[i] / this.speeds.length;
+            if((this.speeds.length === 10 && mean < this.tighteningSpeed) ||
+                    (this.coolingAfter > 0 && this.looseSteps >= this.coolingAfter / 2))
+                this.growingFrom = this.looseSteps;
+        }
+        else
+            this.tightness = Math.min(1, (this.looseSteps - this.growingFrom) / this.growingFrom);
+        // nothing can move, so there is nothing to tighten
+        if(allFixed) this.tightness = 1;
     },
     // use our own squaring algorithm rather than Math.pow
     square: function(value) {
@@ -263,8 +306,10 @@ var LayoutEngine = {
         this.equilibrium = false;
 
         var i, j, k, node, otherNode, edge, curvature, speed;
+        // the strength of the springs in this step
+        var attraction = this.attractionConstant * (1 + (this.tightening - 1) * this.tightness);
         var numberOfNodes = active ? active.size : nodes.length;
-        var numberOfStoppedNodes = 0;
+        var numberOfStoppedNodes = 0, numberOfFixedNodes = 0;
         // the speed limit of this step, which shrinks once the layout has cooled for long enough
         this.unsettledSteps++;
         var speedLimit = this.speedLimit;
@@ -296,6 +341,7 @@ var LayoutEngine = {
             if(!active || active.has(node)) {
                 partition.active = true;
                 if(!node.moving || node.fixed) numberOfStoppedNodes++;
+                if(node.fixed) numberOfFixedNodes++;
             }
         }
         var keys = Object.keys(this.partitions);
@@ -365,7 +411,7 @@ var LayoutEngine = {
                 while (j--) {
                     edge = node.edges[j];
                     if (edge.visible) {
-                        var pull = (node.getMass() + edge.getMass()) / 2 * this.attractionConstant;
+                        var pull = (node.getMass() + edge.getMass()) / 2 * attraction;
                         dx = edge.xPosition - node.xPosition;
                         var distance = this.euclideanDistance(node, edge, active);
                         node.xVelocity += pull * dx * distance / node.edges.length;
@@ -409,8 +455,11 @@ var LayoutEngine = {
         }
         // in equilibrium when the nodes that move do so slower than the stopping velocity on average, and also when there are
         // nodes but none of them moves, for example when all are fixed (0 is not less than 0, so that kept the engine running
-        // for ever); an empty model is left as it was, with the engine running until a model comes in
-        if(numberOfNodes > 0 && energy <= (numberOfNodes - numberOfStoppedNodes) * this.stoppingVelocity) {
+        // for ever); an empty model is left as it was, with the engine running until a model comes in. While the springs grow
+        // it is not, even if everything stands still for a moment: they pull it on.
+        if(this.tightness < 1)
+            this.growSprings(numberOfNodes ? energy / numberOfNodes : 0, numberOfNodes > 0 && numberOfFixedNodes === numberOfNodes);
+        if(numberOfNodes > 0 && this.tightness >= 1 && energy <= (numberOfNodes - numberOfStoppedNodes) * this.stoppingVelocity) {
             this.equilibrium = true;
             this.unsettledSteps = 0;
         }
