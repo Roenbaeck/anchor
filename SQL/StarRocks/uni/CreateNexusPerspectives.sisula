@@ -1,9 +1,10 @@
 -- NEXUS TEMPORAL PERSPECTIVES ----------------------------------------------------------------------------------------
 --
--- Uni-temporal nexus perspectives: latest (l) and now (n). StarRocks has no function that returns a table, so the
--- perspectives that take a time (point-in-time and difference) are not made; the latest and the now perspectives take
--- none, and are views. The latest version of a historized attribute is found as in the anchor perspectives, with one
--- GROUP BY and max_by() and not with a window, so that a query that does not use the attribute does not read it.
+-- Uni-temporal nexus perspectives: latest (l), point-in-time (p), now (n) and difference (d), all views. They are made
+-- as the anchor perspectives are: the point-in-time perspective reads @changingTimepoint and the difference perspective
+-- @intervalStart, @intervalEnd and @selection, from the session that queries them, and the latest version of a
+-- historized attribute is found with one GROUP BY and max_by() and not with a window, so that a query that does not use
+-- the attribute does not read it.
 --
 $/ foreach nexus in schema.nexuses
 $/ if nexus.attributes
@@ -98,9 +99,9 @@ $/ if attribute.isKnotted
     ON
         k.`$attribute.knot.identityColumnName$` = h.`$attribute.knotReferenceName$`
 $/ endif
-$/ if perspective.filtered
+$/ if perspective.timepoint
     WHERE
-        h.`$attribute.changingColumnName$` <= CAST($schema.metadata.now$ AS $attribute.timeRange$)
+        h.`$attribute.changingColumnName$` <= CAST($perspective.timepoint$ AS $attribute.timeRange$)
 $/ endif
     GROUP BY
         h.`$attribute.entityReferenceName$`
@@ -120,5 +121,115 @@ $/ endif
 $/ endfor
 ;
 $/ endfor
+$/ if nexus.historizedAttributes
+-- the difference perspective: each change in the interval, with the values in effect then, every version joined with the
+-- time until which it holds, when the next one does
+CREATE OR REPLACE VIEW `$nexus.capsule$`.`d$nexus.name$` AS
+SELECT
+    timepoints.`inspectedTimepoint`,
+    timepoints.`mnemonic`,
+    `$nexus.mnemonic$`.`$nexus.identityColumnName$`,
+$/ if schema.METADATA
+    `$nexus.mnemonic$`.`$nexus.metadataColumnName$`,
+$/ endif
+$/ foreach role in nexus.roles
+$/ if role.knot
+$/ if role.knot.hasChecksum
+    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,
+$/ endif
+    `k$role.name$`.`$role.knot.valueColumnName$` AS `$role.knotValueColumnName$`,
+$/ if schema.METADATA
+    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+    `$nexus.mnemonic$`.`$role.columnName$`,
+$/ endfor
+$/ foreach attribute in nexus.attributes
+$/ if schema.IMPROVED
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$`,
+$/ endif
+$/ if schema.METADATA
+    `$attribute.mnemonic$`.`$attribute.metadataColumnName$`,
+$/ endif
+$/ if attribute.isHistorized
+    `$attribute.mnemonic$`.`$attribute.changingColumnName$`,
+$/ endif
+$/ if attribute.isKnotted
+$/ if attribute.knot.hasChecksum
+    `k$attribute.mnemonic$`.`$attribute.knot.checksumColumnName$` AS `$attribute.knotChecksumColumnName$`,
+$/ endif
+    `k$attribute.mnemonic$`.`$attribute.knot.valueColumnName$` AS `$attribute.knotValueColumnName$`,
+$/ if schema.METADATA
+    `k$attribute.mnemonic$`.`$attribute.knot.metadataColumnName$` AS `$attribute.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum and not attribute.isKnotted
+    `$attribute.mnemonic$`.`$attribute.checksumColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.valueColumnName$`$/ if not attribute.last() ,$/ endif
+$/ endfor
+FROM (
+$/ foreach historized in nexus.historizedAttributes
+    SELECT DISTINCT
+        h.`$historized.entityReferenceName$` AS `$nexus.identityColumnName$`,
+        CAST(h.`$historized.changingColumnName$` AS $schema.metadata.chronon$) AS `inspectedTimepoint`,
+        '$historized.mnemonic$' AS `mnemonic`
+    FROM
+        `$historized.capsule$`.`$historized.name$` h
+    WHERE
+        (@selection IS NULL OR @selection LIKE '%$historized.mnemonic$%')
+    AND
+        h.`$historized.changingColumnName$` BETWEEN CAST(@intervalStart AS $historized.timeRange$) AND CAST(@intervalEnd AS $historized.timeRange$)
+$/ if not historized.last()
+    UNION
+$/ endif
+$/ endfor
+) timepoints
+JOIN
+    `$nexus.capsule$`.`$nexus.name$` `$nexus.mnemonic$`
+ON
+    `$nexus.mnemonic$`.`$nexus.identityColumnName$` = timepoints.`$nexus.identityColumnName$`
+$/ foreach role in nexus.knotRoles
+LEFT JOIN
+    `$role.knot.capsule$`.`$role.knot.name$` `k$role.name$`
+ON
+    `k$role.name$`.`$role.knot.identityColumnName$` = `$nexus.mnemonic$`.`$role.columnName$`
+$/ endfor
+$/ foreach attribute in nexus.attributes
+$/ if attribute.isHistorized
+LEFT JOIN (
+    SELECT
+        h.*,
+        lead(h.`$attribute.changingColumnName$`) OVER (
+            PARTITION BY h.`$attribute.entityReferenceName$`
+            ORDER BY h.`$attribute.changingColumnName$`
+        ) AS `until`
+    FROM
+        `$attribute.capsule$`.`$attribute.name$` h
+) `$attribute.mnemonic$`
+ON
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$` = `$nexus.mnemonic$`.`$nexus.identityColumnName$`
+AND
+    `$attribute.mnemonic$`.`$attribute.changingColumnName$` <= CAST(timepoints.`inspectedTimepoint` AS $attribute.timeRange$)
+AND (
+    `$attribute.mnemonic$`.`until` IS NULL
+OR
+    `$attribute.mnemonic$`.`until` > CAST(timepoints.`inspectedTimepoint` AS $attribute.timeRange$)
+)
+$/ else
+LEFT JOIN
+    `$attribute.capsule$`.`$attribute.name$` `$attribute.mnemonic$`
+ON
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$` = `$nexus.mnemonic$`.`$nexus.identityColumnName$`
+$/ endif
+$/ if attribute.isKnotted
+LEFT JOIN
+    `$attribute.knot.capsule$`.`$attribute.knot.name$` `k$attribute.mnemonic$`
+ON
+    `k$attribute.mnemonic$`.`$attribute.knot.identityColumnName$` = `$attribute.mnemonic$`.`$attribute.knotReferenceName$`
+$/ endif
+$/ endfor
+;
+$/ endif
 $/ endif
 $/ endfor

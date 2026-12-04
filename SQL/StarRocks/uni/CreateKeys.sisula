@@ -8,12 +8,13 @@ $/ if schema.naturalKeys
 --   key_<anchor or nexus>_<route>          the key of every identity, from the latest values, with one column for
 --                                          each value; a value with a checksum is followed by the checksum, which is
 --                                          what it is matched on
+--   pkey_<anchor or nexus>_<route>         the key of every identity at @changingTimepoint, from the point-in-time
+--                                          perspectives, for a route that passes something historized, since its key
+--                                          can change (on other databases a function that takes the time)
 --   ic_key_<anchor or nexus>_<route>       the keys that more than one identity has, and the identities that have
 --                                          more than one key; part of IntegrityViolations
 --
--- The key of every identity at a changing time (pkey_ on other databases) takes a time, and StarRocks has no function
--- that returns a table, so it is not made. Nothing makes a key unique, so a lookup through a key view can find more than
--- one identity when ic_key_ is not empty.
+-- Nothing makes a key unique, so a lookup through a key view can find more than one identity when ic_key_ is not empty.
 $/ if schema.CRT
 -- Every key is per positor, as the perspectives are.
 $/ endif
@@ -68,6 +69,53 @@ $/ endif
 $/ endif
 $/ endfor
 ;
+$/ if key.historized
+-- Point-in-time key --------------------------------------------------------------------------------------------------
+-- $key.route$ key of $key.entityName$ at @changingTimepoint
+-----------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `$key.capsule$`.`$key.pointInTimeName$` AS
+SELECT
+$/ if schema.CRT
+$/ if key.perspective
+    `$key.of$`.`$schema.metadata.positorSuffix$` AS `$schema.metadata.positorSuffix$`,
+$/ else
+    p.`$schema.metadata.positorSuffix$` AS `$schema.metadata.positorSuffix$`,
+$/ endif
+$/ endif
+    `$key.of$`.`$key.identityColumnName$` AS `$key.identityColumnName$`,
+$/ foreach column in key.columns
+    `$column.alias$`.`$column.source$` AS `$column.name$`$/ if not column.last() ,$/ endif
+$/ endfor
+FROM
+$/ if key.perspective
+    `$key.capsule$`.`p$key.entityName$` `$key.of$`
+$/ else
+$/ if schema.CRT
+    `$schema.metadata.encapsulation$`.`_$schema.metadata.positorSuffix$` p
+CROSS JOIN
+$/ endif
+    `$key.capsule$`.`$key.entityName$` `$key.of$`
+$/ endif
+$/ foreach join in key.joins
+LEFT JOIN
+$/ if join.perspective
+    `$join.capsule$`.`p$join.name$` `$join.alias$`
+$/ else
+    `$join.capsule$`.`$join.name$` `$join.alias$`
+$/ endif
+ON
+    `$join.alias$`.`$join.column$` = `$join.fromAlias$`.`$join.fromColumn$`
+$/ if schema.CRT and join.perspective
+AND
+$/ if key.perspective
+    `$join.alias$`.`$schema.metadata.positorSuffix$` = `$key.of$`.`$schema.metadata.positorSuffix$`
+$/ else
+    `$join.alias$`.`$schema.metadata.positorSuffix$` = p.`$schema.metadata.positorSuffix$`
+$/ endif
+$/ endif
+$/ endfor
+;
+$/ endif
 -- Key integrity ------------------------------------------------------------------------------------------------------
 -- $key.route$ key of $key.entityName$
 -----------------------------------------------------------------------------------------------------------------------

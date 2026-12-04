@@ -106,7 +106,9 @@ This is how the model maps to StarRocks. The spike (2.4, step 1) confirms or cha
   - knots, anchors, nexuses and static attributes: the identity;
   - historized attributes: the identity and the changing time;
   - ties: the identifier roles (or all roles), plus the changing time;
-  - posits and annexes: as in Vertica's bi and crt.
+  - posits (bi and crt): the column the table is hashed on (the anchor's or nexus's identity, a tie's placing role), then the
+    posit's identity, which is declared unique alone in `unique_constraints`;
+  - annexes: the posit's identity, the positor (crt) and the positing time.
 
   Key columns come first in the column list, which puts the columns in a different order than on the other targets. Storage
   keeps the keys unique, so the uniqueness that pruning relies on cannot be false. A duplicate in a load replaces a row without
@@ -119,6 +121,9 @@ This is how the model maps to StarRocks. The spike (2.4, step 1) confirms or cha
     `broadcast_row_limit`); one bucket does not decide it.
   - `<n>` is one number for the whole model (decision C). `replication_num` is not written, so the cluster's default applies to
     every table and the groups stay consistent.
+  - In bi and crt the posit table is hashed and grouped as the table of uni is. The annex is hashed on the posit's identity, in
+    no group, as in Vertica, so joining an annex to its posits moves rows. Putting the anchor's identity in the annex as
+    well would colocate it, but the load would then have to fill it; that is for later, if it is measured to matter.
 - **Foreign keys** are written in `foreign_key_constraints` on attributes, nexuses and ties, and the unique keys that are not
   primary keys (a knot's value, each anchor of a one-to-one tie) in `unique_constraints`. A Primary Key table is unique on
   its key without a property. StarRocks reads the names in these properties with a pattern of letters A-Z, digits and `_`,
@@ -130,16 +135,26 @@ This is how the model maps to StarRocks. The spike (2.4, step 1) confirms or cha
   StarRocks makes a generated column nullable.
 - **Descriptions** are `COMMENT`s inside `CREATE TABLE`, on the table and its columns.
 - **Perspectives:**
-  - Latest (`l`) and now (`n`) perspectives are views. Rewinders (`r`) are views of what is known now, as in Vertica. There are
-    no point-in-time, difference or time-traveling perspectives, since those need table functions.
+  - Every perspective is a view: latest (`l`), point-in-time (`p`), now (`n`) and difference (`d`), and the rewinders (`r`).
+    StarRocks has no table functions, so a view that takes a time reads it from a user variable. A view reads it from
+    the session that queries it, when it is queried. The variables are `@changingTimepoint`, `@intervalStart`,
+    `@intervalEnd` and `@selection`, the names of Snowflake's arguments. An unset variable is NULL, as a NULL argument is
+    there. A point-in-time perspective then has no historized value, and a difference perspective no row. The
+    variable becomes a constant in the plan, so a point-in-time perspective is pruned as the latest one is.
   - A historized attribute is joined through its latest version: one `GROUP BY` of the identity, with `max(<changing>)` and
     `max_by(<column>, <changing>)` for every other column, never a window. The knot of a knotted historized attribute is
     joined inside that `GROUP BY` and its columns are taken with `max_by` too. Joined after it, the knot kept the attribute in
     every plan, even when the knot itself was pruned. A static attribute and its knot are joined directly.
+  - In bi and crt there is also the time-traveling perspective (`t`), which reads `@positingTimepoint`, and in crt
+    `@positor` and `@assertion`; the others show what is known now, and in crt the positive assertions of every positor in
+    `_Positor`. The posit shown is picked by `GROUP BY`s and `max_by` (bi) or by windows (crt), always below a last
+    `GROUP BY` of the identity (and the positor), so that the joined side is unique and pruned. Tie perspectives are not
+    joined into others, and use windows. There are forwarders (`f`) as on Snowflake; the scalar functions `pre` and `fol`
+    are left out, since no view uses them.
   - Pruning needs both `enable_rbo_table_prune` and `enable_cbo_table_prune` on the session or the cluster (`SET GLOBAL`). The
     first prunes a historized attribute, a static attribute without a knot, and a knot. The second also prunes a static
     attribute that has a knot. A view cannot set them, so the script's header and `docs/ANCHOR.md` say so.
-- **Natural keys** get `key_` and `ic_key_` views, as on Snowflake. There is no `pkey_`, because it takes a time.
+- **Natural keys** get `key_`, `pkey_` (over the point-in-time perspectives) and `ic_key_` views, as on Snowflake.
 - **Integrity checks** get `ic_<table>` views and `IntegrityViolations`, as on Snowflake and BigQuery: orphans, restatements,
   and duplicates of the declared unique keys, which are not enforced. A duplicate primary key cannot occur. The optimizer
   takes a declared unique key to be true and turns a `GROUP BY` of it with `HAVING COUNT(*) > 1` into an empty set, so these
@@ -240,17 +255,47 @@ On 2026-12-03 and 2026-12-04, on the branch `starrocks` in this repository and i
   - **What ran:** each model on an empty server deploys without an error and every view it makes can be queried, except
     `starrocks-plain`. That model's original naming gives the stage two columns of the same name. Every target does this,
     and it is known from PostgreSQL.
-  - **Still to do:** `tools/starrocks-tests.ps1` with tests of what the perspectives, keys and checks show.
+  - **The tests** of what the perspectives, keys and checks show are below, with those of bi and crt.
 - **The facts the templates rest on** were read on 2026-12-03 from the 4.1 documentation and source (branch-4.1 at `afe298f`):
   the clause order of `CREATE TABLE`, the key column types (no `DECIMAL` or `CHAR` in a primary key, which the data type
   converter avoids), distribution by key columns only, generated columns, the property syntax, colocation groups across
   databases, string escaping, `json_object` (no `DATE` or `DATETIME` values, so the integrity checks write values as text),
   and the pruning rule.
-- **An open question, larger than the plan assumed.** Since a view reads a user variable when it is queried (step 1),
-  point-in-time and difference perspectives can be views that read `@changingTimepoint` (and `@intervalStart`,
-  `@intervalEnd`), set before the query. The rewinders of bi and crt could read `@positingTimepoint`. That would bring
-  StarRocks close to Snowflake, which has these as functions. It needs a decision: what a perspective shows when the
-  variable is not set (nothing, or now), and the names of the variables.
+- **Point-in-time and difference perspectives** (2026-12-04, after 1.0.6). Since a view reads a user variable when it is
+  queried (step 1), uni has them, with the rewinders and `pkey_`, as 2.3 says. On the server:
+  - each model deploys and every view can be queried;
+  - the point-in-time perspective shows the version at the time;
+  - it is pruned as the latest one is;
+  - at now it equals the now perspective, and `pkey_` equals `key_`;
+  - the difference perspective shows each change in the interval with the values in effect then, for the attributes
+    selected.
+
+- **Step 4: bi and crt** (2026-12-04), from Snowflake's bi and crt, which have the perspectives that take a time:
+  - **What is written:** the templates in `SQL/StarRocks/bi` and `crt`, with uni's knots, anchors, nexuses and keys;
+    fourteen more models (`starrocks-*-bi`, `-crt`) and their golden files; the lint is clean.
+  - **What ran:**
+    - each model deploys on an empty server and every view can be queried, `starrocks-plain-bi` and `-crt` aside, as
+      in uni;
+    - by hand, over a few rows of corrections, retractions and two positors, what the perspectives show is what
+      Snowflake's would show:
+      - the time-traveling perspective before and after a correction;
+      - the latest after a retraction;
+      - a negative assertion that hides what came before it;
+      - the rewinders per positor;
+      - the difference perspectives;
+      - the checks of more than one assertion at a time;
+    - pruning reads the posit and annex of the columns used, and the table of positors.
+- **The tests** (2026-12-04): `tools/starrocks-tests.ps1` in sisula runs `starrocks-tests/run.sh` in the codespace. They are
+  the suites of the Snowflake tests with the same rows and expectations: perspectives, keys, integrity and decisiveness in
+  uni, bi and crt, and every model deployed. All 154 checks pass. Writing them found two things:
+  - **A crt difference perspective of a tie without identifiers** showed a posit after another one had replaced it for
+    one of the tie's anchors. Snowflake's keeps the latest for each anchor at each time, and so does StarRocks's now.
+  - **A StarRocks bug** (4.1.8, with `enable_rbo_table_prune` on): a filter on an expression of columns of both the
+    posit and the annex, above a `GROUP BY` or a window that groups on them, fails in the optimizer
+    (`CastOperator cannot be cast to ColumnRefOperator`). A filter on the `ViolationKey` of a temporal duplicate did
+    that, so its key is made with `max()`, which is the same in a group and keeps the filter above the `GROUP BY`. A
+    query a user writes over an assembled view can still meet it; it is worth reporting upstream.
+- **Still to do:** the release (step 5), and the bucket count in the modeler (step 2).
 
 ## 3. After StarRocks: Teradata, Citus, Redshift and DuckDB
 

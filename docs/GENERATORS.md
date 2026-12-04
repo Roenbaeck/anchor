@@ -197,7 +197,7 @@ This is the path that PostgreSQL, Vertica, BigQuery and Oracle took:
 | Vertica | all three | no: linted only |
 | BigQuery | all three | no: linted only |
 | Oracle | all three (bi since 2026-11-26) | no: parsed and linted only; written for 19.7 or later |
-| StarRocks | uni (bi and crt are not written yet; see `PLAN.md`) | yes, StarRocks 4.1.8 in a codespace: deploy, every view queried, the plans of `starrocks-tests/spike.sql` (December 2026); no tests yet of what the perspectives show |
+| StarRocks | all three (since 2026-12-04; see `PLAN.md`) | yes, StarRocks 4.1.8 in a codespace: deploy, every view queried, and the suites of the Snowflake tests (perspectives, keys, integrity, decisiveness, in uni, bi and crt), 154 checks (`tools/starrocks-tests.ps1` in sisula, December 2026) |
 
 ## Known limits and open items
 

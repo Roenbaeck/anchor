@@ -1,0 +1,29 @@
+-- ATTRIBUTE REWINDERS ------------------------------------------------------------------------------------------------
+--
+-- A rewinder, r<attribute>, shows a historized attribute as it was at @changingTimepoint: every row that had come into
+-- effect by then, without picking a version (the point-in-time perspective picks the latest of them). It is a view that
+-- reads the time from the session that queries it, since StarRocks has no function that returns a table:
+--
+--   SET @changingTimepoint = '2024-06-01 00:00:00';
+--   SELECT * FROM rAC_NAM_Actor_Name;
+--
+$/ foreach attribute in schema.attributes
+$/ if attribute.isHistorized
+CREATE OR REPLACE VIEW `$attribute.capsule$`.`r$attribute.name$` AS
+SELECT
+$/ if schema.METADATA
+    `$attribute.metadataColumnName$`,
+$/ endif
+    `$attribute.entityReferenceName$`,
+$/ if attribute.hasChecksum and not attribute.isKnotted
+    `$attribute.checksumColumnName$`,
+$/ endif
+    `$attribute.valueColumnName$`,
+    `$attribute.changingColumnName$`
+FROM
+    `$attribute.capsule$`.`$attribute.name$`
+WHERE
+    `$attribute.changingColumnName$` <= CAST(@changingTimepoint AS $attribute.timeRange$)
+;
+$/ endif
+$/ endfor

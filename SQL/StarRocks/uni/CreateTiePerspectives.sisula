@@ -1,10 +1,11 @@
 -- TIE TEMPORAL PERSPECTIVES ------------------------------------------------------------------------------------------
 --
--- Uni-temporal tie perspectives: latest (l) and now (n). StarRocks has no function that returns a table, so the
--- perspectives that take a time (point-in-time and difference) are not made; the latest and the now perspectives take
--- none, and are views. The latest shows the version with the latest changing time of every historized tie, which may be in
--- the future; the now shows the latest that is not. A tie perspective is not joined into another view, so the latest
--- version is picked with a window here.
+-- Uni-temporal tie perspectives: latest (l), point-in-time (p), now (n) and difference (d), all views. They read the
+-- same variables as the anchor perspectives: @changingTimepoint, and @intervalStart and @intervalEnd. The latest shows
+-- the version with the latest changing time of every historized tie, which may be in the future; the now and
+-- point-in-time perspectives show the latest that is not after now, or after @changingTimepoint. The difference
+-- perspective of a historized tie shows its versions with a changing time in the interval. A tie perspective is not
+-- joined into another view, so the latest version is picked with a window here.
 --
 $/ foreach tie in schema.ties
 $/ foreach perspective in tie.perspectives
@@ -56,9 +57,9 @@ $/ endfor
 $/ endif
     FROM
         `$tie.capsule$`.`$tie.name$` r
-$/ if perspective.filtered
+$/ if perspective.timepoint
     WHERE
-        r.`$tie.changingColumnName$` <= CAST($schema.metadata.now$ AS $tie.timeRange$)
+        r.`$tie.changingColumnName$` <= CAST($perspective.timepoint$ AS $tie.timeRange$)
 $/ endif
 ) t
 $/ else
@@ -85,4 +86,35 @@ $/ endif
 $/ endif
 ;
 $/ endfor
+$/ if tie.isHistorized
+CREATE OR REPLACE VIEW `$tie.capsule$`.`d$tie.name$` AS
+SELECT
+$/ if schema.METADATA
+    t.`$tie.metadataColumnName$`,
+$/ endif
+    t.`$tie.changingColumnName$`,
+$/ foreach role in tie.roles
+$/ if role.knot
+$/ if role.knot.hasChecksum
+    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,
+$/ endif
+    `k$role.name$`.`$role.knot.valueColumnName$` AS `$role.knotValueColumnName$`,
+$/ if schema.METADATA
+    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+    t.`$role.columnName$`$/ if not role.last() ,$/ endif
+$/ endfor
+FROM
+    `$tie.capsule$`.`$tie.name$` t
+$/ foreach role in tie.knotRoles
+LEFT JOIN
+    `$role.knot.capsule$`.`$role.knot.name$` `k$role.name$`
+ON
+    `k$role.name$`.`$role.knot.identityColumnName$` = t.`$role.columnName$`
+$/ endfor
+WHERE
+    t.`$tie.changingColumnName$` BETWEEN CAST(@intervalStart AS $tie.timeRange$) AND CAST(@intervalEnd AS $tie.timeRange$)
+;
+$/ endif
 $/ endfor

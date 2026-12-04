@@ -1,0 +1,135 @@
+-- TIE TEMPORAL PERSPECTIVES ------------------------------------------------------------------------------------------
+--
+-- Bitemporal tie perspectives: time traveling (t), latest (l), point-in-time (p), now (n) and difference (d), all views.
+-- They read the same variables as the anchor perspectives: @changingTimepoint and @positingTimepoint, and @intervalStart
+-- and @intervalEnd. Of the posits that are asserted (the latest annex row, up to the positing time, has the reliability
+-- 1), a perspective shows for the identifiers of the tie the one with the latest changing time (up to the changing time),
+-- and of those at that changing time, the one posited last; a tie without identifiers is one to one, and it shows that
+-- for each of its anchors. The difference perspective of a historized tie shows the rows of the latest perspective with
+-- a changing time in the interval. A tie perspective is not joined into another view, so the posit is picked with a
+-- window here.
+--
+$/ foreach tie in schema.ties
+$/ foreach perspective in tie.perspectives
+CREATE OR REPLACE VIEW `$tie.capsule$`.`$perspective.name$` AS
+SELECT
+    t.`$tie.identityColumnName$`,
+$/ if schema.METADATA
+    t.`$tie.metadataColumnName$`,
+$/ endif
+$/ if tie.isHistorized
+    t.`$tie.changingColumnName$`,
+$/ endif
+    t.`$tie.positingColumnName$`,
+    t.`$tie.reliabilityColumnName$`,
+$/ foreach role in tie.roles
+$/ if role.knot
+$/ if role.knot.hasChecksum
+    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,
+$/ endif
+    `k$role.name$`.`$role.knot.valueColumnName$` AS `$role.knotValueColumnName$`,
+$/ if schema.METADATA
+    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+    t.`$role.columnName$`$/ if not role.last() ,$/ endif
+$/ endfor
+FROM (
+    -- the posit with the latest changing time, and of those, the one posited last, picked by a window and kept by the
+    -- filter outside it
+    SELECT
+        x.*,
+$/ if tie.identifiers
+        -- for the identifiers
+        row_number() OVER (
+            PARTITION BY
+$/ foreach role in tie.identifiers
+                x.`$role.columnName$`$/ if not role.last() ,$/ endif
+$/ endfor
+            ORDER BY
+$/ if tie.isHistorized
+                x.`$tie.changingColumnName$` DESC,
+$/ endif
+                x.`$tie.positingColumnName$` DESC
+        ) AS `latest`
+$/ else
+        -- a tie without identifiers is one to one: for each of its anchors
+$/ foreach role in tie.anchorRoles
+        row_number() OVER (
+            PARTITION BY x.`$role.columnName$`
+            ORDER BY
+$/ if tie.isHistorized
+                x.`$tie.changingColumnName$` DESC,
+$/ endif
+                x.`$tie.positingColumnName$` DESC
+        ) AS `latest$role.columnName$`$/ if not role.last() ,$/ endif
+$/ endfor
+$/ endif
+    FROM (
+        -- the posits that are asserted, each with its latest annex row
+        SELECT
+            p.*,
+$/ if schema.METADATA
+            a.`$tie.metadataColumnName$`,
+$/ endif
+            a.`$tie.positingColumnName$`,
+            a.`$tie.reliabilityColumnName$`
+        FROM
+            `$tie.capsule$`.`$tie.positName$` p
+        JOIN (
+            SELECT
+                `$tie.identityColumnName$`,
+                max(`$tie.positingColumnName$`) AS `$tie.positingColumnName$`,
+$/ if schema.METADATA
+                max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,
+$/ endif
+                max_by(`$tie.reliabilityColumnName$`, `$tie.positingColumnName$`) AS `$tie.reliabilityColumnName$`
+            FROM
+                `$tie.capsule$`.`$tie.annexName$`
+$/ if perspective.positingTimepoint
+            WHERE
+                `$tie.positingColumnName$` <= CAST($perspective.positingTimepoint$ AS $schema.metadata.positingRange$)
+$/ endif
+            GROUP BY
+                `$tie.identityColumnName$`
+        ) a
+        ON
+            a.`$tie.identityColumnName$` = p.`$tie.identityColumnName$`
+        WHERE
+            a.`$tie.reliabilityColumnName$` = 1
+$/ if tie.isHistorized and perspective.timepoint
+        AND
+            p.`$tie.changingColumnName$` <= CAST($perspective.timepoint$ AS $tie.timeRange$)
+$/ endif
+    ) x
+) t
+$/ foreach role in tie.knotRoles
+LEFT JOIN
+    `$role.knot.capsule$`.`$role.knot.name$` `k$role.name$`
+ON
+    `k$role.name$`.`$role.knot.identityColumnName$` = t.`$role.columnName$`
+$/ endfor
+WHERE
+$/ if tie.identifiers
+    t.`latest` = 1
+$/ else
+$/ foreach role in tie.anchorRoles
+    t.`latest$role.columnName$` = 1
+$/ if not role.last()
+AND
+$/ endif
+$/ endfor
+$/ endif
+;
+$/ endfor
+$/ if tie.isHistorized
+CREATE OR REPLACE VIEW `$tie.capsule$`.`d$tie.name$` AS
+SELECT
+    l.*
+FROM
+    `$tie.capsule$`.`l$tie.name$` l
+WHERE
+    l.`$tie.changingColumnName$` BETWEEN CAST(@intervalStart AS $tie.timeRange$) AND CAST(@intervalEnd AS $tie.timeRange$)
+;
+$/ endif
+$/ endfor
