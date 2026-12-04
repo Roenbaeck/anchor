@@ -138,8 +138,8 @@ export function init(window) {
     else
         Actions.loadFromURL('example.xml');
 
-    // start the engine and let's go
-    DrawingEngine.start(true);
+    // A fresh file requests a layout when it arrives. A saved drawing already has its positions.
+    DrawingEngine.start(false);
 }
 
 // Persist model/settings before navigation while still allowing a confirmation

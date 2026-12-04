@@ -4,6 +4,7 @@ import { Model } from './Model.js';
 import { EventHandler } from './EventHandler.js';
 import { ControlButtons } from './ControlButtons.js';
 import { init } from './init.js';
+import { compactLayout } from './CompactLayout.js';
 export var DrawingEngine = {
     // holds the "thread" id when the drawing engine is running
     drawId: null,
@@ -37,15 +38,16 @@ export var DrawingEngine = {
                 return setTimeout(callback, 10);
             };
         }
-        var cancelRequestAnimationFrame =
+        var cancelAnimationFrame =
+                window.cancelAnimationFrame ||
                 window.cancelRequestAnimationFrame ||
                 window.webkitCancelRequestAnimationFrame ||
                 window.mozCancelRequestAnimationFrame ||
                 window.msCancelRequestAnimationFrame ||
                 window.oCancelRequestAnimationFrame;
-        window.cancelRequestAnimationFrame = cancelRequestAnimationFrame;
-        if(!window.cancelRequestAnimationFrame) {
-            window.cancelRequestAnimationFrame = function(id) {
+        window.cancelAnimationFrame = cancelAnimationFrame;
+        if(!window.cancelAnimationFrame) {
+            window.cancelAnimationFrame = function(id) {
                 return clearTimeout(id);
             };
         }
@@ -56,6 +58,9 @@ export var DrawingEngine = {
         this.viewport.setAttributeNS(null, 'width', SVG.viewBox.baseVal.width);
         this.viewport.setAttributeNS(null, 'height', SVG.viewBox.baseVal.height);
         this.viewport.setAttributeNS(null, 'style', 'stroke: red; stroke-width: 1px; fill: none; vector-effect: non-scaling-stroke;');
+        window.addEventListener('pointerdown', () => this.cancelCompact(), true);
+        window.addEventListener('keydown', () => this.cancelCompact(), true);
+        Model.on('changed', () => { this.newState = false; this.cancelCompact(); });
         this.initialized = true;
     },
     taint: function() {
@@ -82,40 +87,99 @@ export var DrawingEngine = {
     // until the button is pressed again or something asks for the model to be laid out (start(true): a load, a new construct,
     // a drag, Randomize)
     paused: false,
+    compactRequested: false,
+    compactJob: null,
+    focusNode: null,
+    patch: null,
     pause: function() {
         this.paused = true;
         this.stop();
     },
-    start: function(layoutModel) {
+    cancelCompact: function() {
+        this.compactRequested = false;
+        this.compactJob = null;
+    },
+    start: function(layoutModel, focusNode) {
+        this.cancelCompact();
         if(layoutModel) {
             this.restoring = false;
             this.paused = false;
             LayoutEngine.reheat();
+            this.focusNode = focusNode || null;
+            this.patch = null;
         }
         if(this.initialized) {
-            this.layout = layoutModel;
+            this.layout = this.layout || layoutModel;
             if(!this.running) {
                 this.running = true;
-                this.drawId = window.requestAnimationFrame(DrawingEngine.engine, SVG);
+                this.queueFrame();
             }
             if(this.layout)
                 ControlButtons.setPauseState();
         }
     },
+    queueFrame: function() {
+        if(this.drawId !== null) return;
+        var id = window.requestAnimationFrame(function() {
+            if(DrawingEngine.drawId !== id) return;
+            DrawingEngine.drawId = null;
+            DrawingEngine.engine();
+        }, SVG);
+        this.drawId = id;
+    },
+    requestCompact: function(onFinish) {
+        if(onFinish) this.pause();
+        this.start(false);
+        this.compactRequested = onFinish || true;
+    },
     stop: function() {
+        this.cancelCompact();
+        this.focusNode = this.patch = null;
+        this.layout = false;
         if(this.running) {
-            window.cancelRequestAnimationFrame(this.drawId);
+            if(this.drawId !== null) window.cancelAnimationFrame(this.drawId);
+            this.drawId = null;
             this.running = false;
             ControlButtons.setPlayState();
         }
     },
     engine: function() {
+        if(!DrawingEngine.running) return;
+        var dragging = DrawingEngine.focusNode && DrawingEngine.focusNode.unstoppable;
         // layout nodes, unless the layout is paused
-        if(!DrawingEngine.paused && (DrawingEngine.layout || !LayoutEngine.equilibrium)) {
-            LayoutEngine.layout(Model.visibleNodes);
+        if(!DrawingEngine.compactJob && !DrawingEngine.paused && (DrawingEngine.layout || !LayoutEngine.equilibrium)) {
+            if(DrawingEngine.focusNode && !DrawingEngine.patch)
+                DrawingEngine.patch = LayoutEngine.neighborhood(Model.visibleNodes, DrawingEngine.focusNode);
+            LayoutEngine.layout(Model.visibleNodes, DrawingEngine.patch);
+            DrawingEngine.layout = !LayoutEngine.equilibrium;
             DrawingEngine.newState = true;
         }
-        DrawingEngine.draw();
+        if(!DrawingEngine.compactJob) {
+            if(DrawingEngine.paused || (LayoutEngine.equilibrium && !dragging)) DrawingEngine.invalidateMiniature();
+            DrawingEngine.draw();
+        }
+        if(DrawingEngine.compactRequested && (LayoutEngine.equilibrium || DrawingEngine.paused)) {
+            if(!DrawingEngine.compactJob) DrawingEngine.compactJob = compactLayout(Model, SVGLayer);
+            var until = performance.now() + 4, step;
+            do { step = DrawingEngine.compactJob.next(); } while(!step.done && performance.now() < until);
+            if(!step.done) { DrawingEngine.queueFrame(); return; }
+            var finish = DrawingEngine.compactRequested, moves = step.value;
+            DrawingEngine.compactJob = null;
+            DrawingEngine.compactRequested = false;
+            if(moves.length) {
+                if(typeof finish === 'function' && (Model.version < 0 || DrawingEngine.newState) && !DrawingEngine.restoring)
+                    Model.recordState();
+                for(const move of moves) {
+                    move.node.xPosition = move.position.x;
+                    move.node.yPosition = move.position.y;
+                    move.node.velocity = move.node.xVelocity = move.node.yVelocity = 0;
+                }
+                DrawingEngine.invalidateMiniature();
+                DrawingEngine.draw();
+                if(typeof finish === 'function') Model.recordState();
+            }
+            if(typeof finish === 'function') finish(moves.length);
+        }
         // paused: what moved (the view, a change) is drawn once, and the engine stops again
         if(DrawingEngine.paused) {
             DrawingEngine.stop();
@@ -125,8 +189,8 @@ export var DrawingEngine = {
         // check if all nodes have stopped moving and that we may stop
         if(LayoutEngine.equilibrium) {
             DrawingEngine.stop();
-            DrawingEngine.invalidateMiniature();
-            if(DrawingEngine.newState) {
+            // A small drag neighborhood can settle between pointer moves. Record the gesture on release, not every pixel.
+            if(DrawingEngine.newState && !dragging) {
                 DrawingEngine.newState = false;
                 // the layout that settles after an undo or a redo is not a change: recording it would replace the
                 // newest state and end what could be redone
@@ -137,7 +201,7 @@ export var DrawingEngine = {
             ControlButtons.setPlayState();
         }
         else if(DrawingEngine.running) {
-            window.requestAnimationFrame(DrawingEngine.engine, SVG);
+            DrawingEngine.queueFrame();
         }
     },
     invalidateMiniature: function() {
@@ -404,14 +468,7 @@ export var DrawingEngine = {
                 continue; // Skip routes with invalid start components
             }
             var stops = route.start.node.xPosition.toFixed(2) + ',' + route.start.node.yPosition.toFixed(2);
-            // Collect and deterministically order stops by branch then numeric stop number
-            var orderedStops = Object.keys(route.stops).map(function(k){ return route.stops[k]; });
-            orderedStops.sort(function(a,b){
-                var ba = parseInt(a.branch || '1'), bb = parseInt(b.branch || '1');
-                if(ba !== bb) return ba - bb;
-                var sa = parseInt(a.key.stop || '0'), sb = parseInt(b.key.stop || '0');
-                return sa - sb;
-            });
+            var orderedStops = Model.orderedRouteStops(route);
             var stop, currentBranch; 
             for(var os = 0; os < orderedStops.length; os++) {
                 stop = orderedStops[os];
@@ -422,7 +479,10 @@ export var DrawingEngine = {
                 }
                 stops += ' ' + stop.component.node.xPosition.toFixed(2) + ',' + stop.component.node.yPosition.toFixed(2);
             }
-            route.svgKeyRoute.setAttributeNS(null, 'd', 'M' + stops);
+            if(stops !== route.drawnStops) {
+                route.svgKeyRoute.setAttributeNS(null, 'd', 'M' + stops);
+                route.drawnStops = stops;
+            }
         }
     },
     draw: function() {
@@ -438,8 +498,7 @@ export var DrawingEngine = {
             component = Model.components[i];
             node = component.node;
             if(node.visible) {
-                if(node.moving || node.type === NodeType.EDGE)
-                    component.view.draw(component.view.svg);
+                component.view.draw(component.view.svg);
                 if(DEBUG)
                     component.view.drawForce(component.view.svg);
                 if(this.miniCounter === 1)

@@ -118,6 +118,7 @@ Nexus.prototype = {
                     }
                 }
                 this.addDescriptionXML(roleElement, schema, r.description);
+                Role.writeBend(edge, roleElement, schema);
                 nexus.appendChild(roleElement);
             }
         }
@@ -172,7 +173,7 @@ Nexus.prototype = {
         for(i = 0; i < attributes.length; i++) {
             var attribute = Attribute.prototype.fromXML(attributes[i]);
             Model.addComponent(attribute);
-            Model.addComponent(new Role(attribute, nexus, true));
+            Model.addComponent(new Role(attribute, nexus, true, attributes[i]));
         }
         
         // Parse roles (unified or legacy)
@@ -230,7 +231,7 @@ Nexus.prototype = {
                 if(refs[j].getAttribute("mnemonic") === type) {
                     referred = lookup[refs[j].getAttribute("mnemonic")];
                     if(referred) {
-                        role = new Role(nexus, referred, (identifier === "true"));
+                        role = new Role(nexus, referred, (identifier === "true"), roles[i]);
                         role.role = roleName;
                         role.setColoring(coloring);
                         Model.addComponent(role);

@@ -85,18 +85,12 @@ Object.assign(ComponentView.prototype, {
         if(component.visible && svg.nameElement) {
             var node = component.node;
             this.updateName();
-            var i, xAverage = 0, closestEdge = node.edges[0] || node;
-            i = node.edges.length;
+            var xAverage = 0, i = node.edges.length;
             while(i--) {
                 xAverage += node.edges[i].xPosition;
-                if(LayoutEngine.manhattanDistance(node, node.edges[i]) <
-                        LayoutEngine.manhattanDistance(node, closestEdge)) {
-                    closestEdge = node.edges[i];
-                }
             }
             xAverage /= node.edges.length;
-            var quarter = svg.yOffset + svg.boundingBox.height / 4;
-            var nameYOffset = svg.yPosition < closestEdge.yPosition ? -quarter : quarter;
+            var nameYOffset = svg.yOffset + svg.boundingBox.height / 4;
             var nameXOffset = svg.xOffset + svg.boundingBox.width / 2;
             if(node.xPosition < xAverage) {
                 if(!this.end) {
@@ -123,8 +117,10 @@ Object.assign(ComponentView.prototype, {
                 }
                 this.bad = false;
             }
-            svg.nameControl.x.value = x + nameXOffset;
-            svg.nameControl.y.value = y + nameYOffset;
+            x += nameXOffset;
+            y += nameYOffset;
+            if(x !== this.drawnNameX) { svg.nameControl.x.value = x; this.drawnNameX = x; }
+            if(y !== this.drawnNameY) { svg.nameControl.y.value = y; this.drawnNameY = y; }
         }
     },
     // this is how a construct draws itself on the visible context (the graph or the miniature), subclasses say how

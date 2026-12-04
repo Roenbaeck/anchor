@@ -2,13 +2,24 @@
 import { UniqueIdentity } from './UniqueIdentity.js';
 import { Editables } from './Editables.js';
 import { Component } from './Component.js';
-export function Role(component, otherComponent, identifier) {
+import { Placement } from './Placement.js';
+export function Role(component, otherComponent, identifier, element) {
     this.id = UniqueIdentity.nextId();
     var node = component.node;
     var otherNode = otherComponent.node;
     // call the parent constructor
     Component.call(this, new Edge(this.id, node, otherNode));
-    var controlPoint = this.node.controlPoint;
+    const layout = element && Placement.layoutOf(element);
+    const bend = layout && layout.getAttribute(bendField(element, this.node));
+    if(bend != null) {
+        const pair = bend.trim().split(/\s+/).map(Number);
+        const x = this.node.xPosition + pair[0], y = this.node.yPosition + pair[1];
+        if(pair.length === 2 && Number.isFinite(x) && Number.isFinite(y)) {
+            this.node.xPosition = this.node.controlPoint.xPosition = x;
+            this.node.yPosition = this.node.controlPoint.yPosition = y;
+        }
+        else console.warn('[Role] Ignored invalid layout bend:', bend);
+    }
     this.role = '?' + this.id;
     this.component = component;
     this.otherComponent = otherComponent;
@@ -58,6 +69,20 @@ export function Role(component, otherComponent, identifier) {
         this.setNameable(false);
     this.postCreationInitialization();
 }
+// Explicit roles have their own layout; the implicit owner and knot links share their attribute's (or identifier's).
+function bendField(element, edge) {
+    if(element.nodeName === 'attribute' || element.nodeName === 'identifier')
+        return edge.otherNode.type === NodeType.KNOT ? 'knotBend' : 'ownerBend';
+    return 'bend';
+}
+Role.writeBend = function(edge, element, schema) {
+    const dx = +(edge.xPosition - (edge.node.xPosition + edge.otherNode.xPosition) / 2).toFixed(2);
+    const dy = +(edge.yPosition - (edge.node.yPosition + edge.otherNode.yPosition) / 2).toFixed(2);
+    if(dx === 0 && dy === 0) return;
+    let layout = Placement.layoutOf(element);
+    if(!layout) layout = element.appendChild(schema.createElement('layout'));
+    layout.setAttribute(bendField(element, edge), dx + ' ' + dy);
+};
 Role.prototype = {
     role: '',
     component: null,

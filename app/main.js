@@ -49,6 +49,10 @@ Model.surroundings = {
     stopLayout: function() { DrawingEngine.stop(); },
     restoring: function(on) { DrawingEngine.restoring = on; },
     clearDrawing: function() {
+        DrawingEngine.stop();
+        DrawingEngine.paused = false;
+        LayoutEngine.equilibrium = true;
+        DrawingEngine.newState = true;
         SVGLayer.clearAll();
         NAVLayer.clearAll();
     },

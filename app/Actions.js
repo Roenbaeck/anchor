@@ -445,6 +445,7 @@ export var Actions = {
         Model.forgetOrigin();
         Model.clearStates();
         // a model without places (one that was written by hand or by an agent) is placed by what is tied to what, not at random
+        var fresh = !xml.querySelector('layout[x][y]');
         var placed = Placement.seed(xml, {}, { x: window.innerWidth / 2, y: window.innerHeight / 2 });
         Model.fromXML(xml);
         Actions.setModelStatus();
@@ -454,6 +455,7 @@ export var Actions = {
         DrawingEngine.taint();
         // what was placed (not by the modeler) is polished by the layout
         DrawingEngine.start(layout || placed > 0);
+        if(fresh && placed) DrawingEngine.requestCompact();
         this.hideLoading();
     },
     loadFromURL: function (url, layout) {
@@ -598,6 +600,12 @@ export var Actions = {
             }
         }
         DrawingEngine.start(true);
+        DrawingEngine.requestCompact();
+    },
+    compactLayout: function() {
+        DrawingEngine.requestCompact(function(count) {
+            Actions.announce(count ? 'Layout compacted' : 'No safe space to remove');
+        });
     },
     toggleFixation: function () {
         for(var i = 0; i < Model.components.length; i++)

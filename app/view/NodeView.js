@@ -50,8 +50,11 @@ export function NodeView(component) {
 Object.assign(NodeView.prototype, {
     look: null,
     draw: function(image) {
-        var component = this.component;
-        image.control.setTranslate(component.node.xPosition, component.node.yPosition);
+        var node = this.component.node;
+        if(image.drawnX === node.xPosition && image.drawnY === node.yPosition) return;
+        image.control.setTranslate(node.xPosition, node.yPosition);
+        image.drawnX = node.xPosition;
+        image.drawnY = node.yPosition;
     },
     // an anchor or a nexus changes its shape when it is imploded, at once (only what moves is drawn again, so the drawing cannot do it)
     setImploded: function(imploded) {

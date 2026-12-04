@@ -85,17 +85,25 @@ Object.assign(RoleView.prototype, {
     },
     // the name of the role is placed from the point of the curve that the bubble is on, whatever it is asked
     drawName: function(x, y) {
+        if(!this.svg.nameElement) return;
         var point = this.component.curvePoint();
         ComponentView.prototype.drawName.call(this, point.x, point.y);
     },
     draw: function(image) {
         var role = this.component;
-        // Sync controlPoint with the laid out Edge position
-        role.node.controlPoint.xPosition = role.node.xPosition;
-        role.node.controlPoint.yPosition = role.node.yPosition;
         var node = role.node.node;
         var otherNode = role.node.otherNode;
-        var controlPoint = role.node.controlPoint;
+        var controlPoint = role.node;
+        if(role.chronicable && image.textElement) {
+            var text = String(role.component.chronicle || '');
+            if(image.drawnChronicle !== text) { image.textElement.textContent = text; image.drawnChronicle = text; }
+        }
+        if(image.drawnX === controlPoint.xPosition && image.drawnY === controlPoint.yPosition &&
+            image.startX === node.xPosition && image.startY === node.yPosition &&
+            image.endX === otherNode.xPosition && image.endY === otherNode.yPosition) return;
+        image.drawnX = controlPoint.xPosition; image.drawnY = controlPoint.yPosition;
+        image.startX = node.xPosition; image.startY = node.yPosition;
+        image.endX = otherNode.xPosition; image.endY = otherNode.yPosition;
         if (image.pathElement.setPathData) {
             var pathData = image.pathElement.getPathData();
             pathData[0].values[0] = node.xPosition;
@@ -109,9 +117,6 @@ Object.assign(RoleView.prototype, {
             image.pathElement.setAttributeNS(null, 'd', 'M' + node.xPosition.toFixed(2) + ',' + node.yPosition.toFixed(2) +
                 ' Q' + controlPoint.xPosition.toFixed(2) + ',' + controlPoint.yPosition.toFixed(2) +
                 ' ' + otherNode.xPosition.toFixed(2) + ',' + otherNode.yPosition.toFixed(2));
-        }
-        if(role.chronicable && image.textElement) {
-            image.textElement.textContent = role.component.chronicle || '';
         }
         if((role.tied || role.chronicable) && image.control) {
             var point = role.curvePoint();
