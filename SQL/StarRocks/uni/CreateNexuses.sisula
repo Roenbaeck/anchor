@@ -1,0 +1,42 @@
+-- NEXUSES ------------------------------------------------------------------------------------------------------------
+--
+-- Nexuses are used to store identities for event-like entities.
+-- Nexuses are immutable.
+--
+-- StarRocks has no sequences: the load gives an identity to every new event. A nexus is hashed on its identity, and its
+-- attributes are in its colocation group, as an anchor's are. The references of its roles are declared, not enforced:
+-- ic_<nexus> finds a role that refers to nothing.
+--
+$/ foreach nexus in schema.nexuses
+-- Nexus table --------------------------------------------------------------------------------------------------------
+-- $nexus.name$ table (with $nexus.attributeCount$ attributes and $nexus.roleCount$ roles)
+-----------------------------------------------------------------------------------------------------------------------
+$/ foreach note in nexus.keyNotes
+-- Note: $|note.text|$
+$/ endfor
+CREATE TABLE IF NOT EXISTS `$nexus.capsule$`.`$nexus.name$` (
+    `$nexus.identityColumnName$` $nexus.identity$ NOT NULL$/ if nexus.roles or schema.METADATA ,$/ endif
+$/ foreach role in nexus.roles
+$/ if role.hasComment
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'$/ if not role.last() or schema.METADATA ,$/ endif
+$/ else
+    `$role.columnName$` $role.columnType$ NOT NULL$/ if not role.last() or schema.METADATA ,$/ endif
+$/ endif
+$/ endfor
+$/ if schema.METADATA
+    `$nexus.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL
+$/ endif
+)
+PRIMARY KEY (`$nexus.identityColumnName$`)
+$/ if nexus.hasComment
+COMMENT '$nexus.comment$'
+$/ endif
+DISTRIBUTED BY HASH(`$nexus.distributionColumnName$`) BUCKETS $schema.buckets$$/ if not nexus.properties ;$/ endif
+$/ if nexus.properties
+PROPERTIES (
+$/ foreach property in nexus.properties
+    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+$/ endfor
+);
+$/ endif
+$/ endfor

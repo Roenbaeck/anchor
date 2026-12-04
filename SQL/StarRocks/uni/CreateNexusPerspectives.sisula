@@ -1,0 +1,124 @@
+-- NEXUS TEMPORAL PERSPECTIVES ----------------------------------------------------------------------------------------
+--
+-- Uni-temporal nexus perspectives: latest (l) and now (n). StarRocks has no function that returns a table, so the
+-- perspectives that take a time (point-in-time and difference) are not made; the latest and the now perspectives take
+-- none, and are views. The latest version of a historized attribute is found as in the anchor perspectives, with one
+-- GROUP BY and max_by() and not with a window, so that a query that does not use the attribute does not read it.
+--
+$/ foreach nexus in schema.nexuses
+$/ if nexus.attributes
+$/ foreach perspective in nexus.perspectives
+CREATE OR REPLACE VIEW `$nexus.capsule$`.`$perspective.name$` AS
+SELECT
+    `$nexus.mnemonic$`.`$nexus.identityColumnName$`,
+$/ if schema.METADATA
+    `$nexus.mnemonic$`.`$nexus.metadataColumnName$`,
+$/ endif
+$/ foreach role in nexus.roles
+$/ if role.knot
+$/ if role.knot.hasChecksum
+    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,
+$/ endif
+    `k$role.name$`.`$role.knot.valueColumnName$` AS `$role.knotValueColumnName$`,
+$/ if schema.METADATA
+    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+    `$nexus.mnemonic$`.`$role.columnName$`,
+$/ endfor
+$/ foreach attribute in nexus.attributes
+$/ if schema.IMPROVED
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$`,
+$/ endif
+$/ if schema.METADATA
+    `$attribute.mnemonic$`.`$attribute.metadataColumnName$`,
+$/ endif
+$/ if attribute.isHistorized
+    `$attribute.mnemonic$`.`$attribute.changingColumnName$`,
+$/ endif
+$/ if attribute.isKnotted and attribute.isHistorized
+$/ if attribute.knot.hasChecksum
+    `$attribute.mnemonic$`.`$attribute.knotChecksumColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.knotValueColumnName$`,
+$/ if schema.METADATA
+    `$attribute.mnemonic$`.`$attribute.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+$/ if attribute.isKnotted and not attribute.isHistorized
+$/ if attribute.knot.hasChecksum
+    `k$attribute.mnemonic$`.`$attribute.knot.checksumColumnName$` AS `$attribute.knotChecksumColumnName$`,
+$/ endif
+    `k$attribute.mnemonic$`.`$attribute.knot.valueColumnName$` AS `$attribute.knotValueColumnName$`,
+$/ if schema.METADATA
+    `k$attribute.mnemonic$`.`$attribute.knot.metadataColumnName$` AS `$attribute.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum and not attribute.isKnotted
+    `$attribute.mnemonic$`.`$attribute.checksumColumnName$`,
+$/ endif
+    `$attribute.mnemonic$`.`$attribute.valueColumnName$`$/ if not attribute.last() ,$/ endif
+$/ endfor
+FROM
+    `$nexus.capsule$`.`$nexus.name$` `$nexus.mnemonic$`
+$/ foreach role in nexus.knotRoles
+LEFT JOIN
+    `$role.knot.capsule$`.`$role.knot.name$` `k$role.name$`
+ON
+    `k$role.name$`.`$role.knot.identityColumnName$` = `$nexus.mnemonic$`.`$role.columnName$`
+$/ endfor
+$/ foreach attribute in nexus.attributes
+$/ if attribute.isHistorized
+LEFT JOIN (
+    -- the latest version for each nexus, one row for each, so that a query that does not use it does not read it
+    SELECT
+        h.`$attribute.entityReferenceName$`,
+        max(h.`$attribute.changingColumnName$`) AS `$attribute.changingColumnName$`,
+$/ if schema.METADATA
+        max_by(h.`$attribute.metadataColumnName$`, h.`$attribute.changingColumnName$`) AS `$attribute.metadataColumnName$`,
+$/ endif
+$/ if attribute.isKnotted
+$/ if attribute.knot.hasChecksum
+        max_by(k.`$attribute.knot.checksumColumnName$`, h.`$attribute.changingColumnName$`) AS `$attribute.knotChecksumColumnName$`,
+$/ endif
+        max_by(k.`$attribute.knot.valueColumnName$`, h.`$attribute.changingColumnName$`) AS `$attribute.knotValueColumnName$`,
+$/ if schema.METADATA
+        max_by(k.`$attribute.knot.metadataColumnName$`, h.`$attribute.changingColumnName$`) AS `$attribute.knotMetadataColumnName$`,
+$/ endif
+$/ endif
+$/ if attribute.hasChecksum and not attribute.isKnotted
+        max_by(h.`$attribute.checksumColumnName$`, h.`$attribute.changingColumnName$`) AS `$attribute.checksumColumnName$`,
+$/ endif
+        max_by(h.`$attribute.valueColumnName$`, h.`$attribute.changingColumnName$`) AS `$attribute.valueColumnName$`
+    FROM
+        `$attribute.capsule$`.`$attribute.name$` h
+$/ if attribute.isKnotted
+    LEFT JOIN
+        `$attribute.knot.capsule$`.`$attribute.knot.name$` k
+    ON
+        k.`$attribute.knot.identityColumnName$` = h.`$attribute.knotReferenceName$`
+$/ endif
+$/ if perspective.filtered
+    WHERE
+        h.`$attribute.changingColumnName$` <= CAST($schema.metadata.now$ AS $attribute.timeRange$)
+$/ endif
+    GROUP BY
+        h.`$attribute.entityReferenceName$`
+) `$attribute.mnemonic$`
+$/ else
+LEFT JOIN
+    `$attribute.capsule$`.`$attribute.name$` `$attribute.mnemonic$`
+$/ endif
+ON
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$` = `$nexus.mnemonic$`.`$nexus.identityColumnName$`
+$/ if attribute.isKnotted and not attribute.isHistorized
+LEFT JOIN
+    `$attribute.knot.capsule$`.`$attribute.knot.name$` `k$attribute.mnemonic$`
+ON
+    `k$attribute.mnemonic$`.`$attribute.knot.identityColumnName$` = `$attribute.mnemonic$`.`$attribute.knotReferenceName$`
+$/ endif
+$/ endfor
+;
+$/ endfor
+$/ endif
+$/ endfor

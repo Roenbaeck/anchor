@@ -1,0 +1,72 @@
+-- ATTRIBUTES ---------------------------------------------------------------------------------------------------------
+--
+-- Attributes are mutable properties on anchors or nexuses.
+-- Attributes have four flavors: static, historized, knotted static, and knotted historized.
+--
+-- An attribute is a Primary Key table, on the identity (and the changing time if it is historized): a row with a key that
+-- is there already replaces it. It is hashed on the identity into the buckets of its anchor or nexus, in the same
+-- colocation group, so that it is joined to it where it is. Its references are declared, not enforced: ic_<attribute>
+-- finds one that refers to nothing. A checksum is computed from the value (a generated column, which StarRocks makes
+-- nullable).
+--
+$/ foreach attribute in schema.attributes
+$/ if attribute.ignoredEncryptionGroup
+-- $attribute.name$ is in the encryption group $attribute.ignoredEncryptionGroup$, which is not used: this database does not encrypt
+-- in this temporalization, so the values are stored as they are
+$/ endif
+$/ if attribute.isHistorized and not attribute.isKnotted
+-- Historized attribute table -----------------------------------------------------------------------------------------
+$/ endif
+$/ if attribute.isHistorized and attribute.isKnotted
+-- Knotted historized attribute table ---------------------------------------------------------------------------------
+$/ endif
+$/ if not attribute.isHistorized and attribute.isKnotted
+-- Knotted static attribute table -------------------------------------------------------------------------------------
+$/ endif
+$/ if not attribute.isHistorized and not attribute.isKnotted
+-- Static attribute table ---------------------------------------------------------------------------------------------
+$/ endif
+-- $attribute.name$ table (on $attribute.parent.name$)
+-----------------------------------------------------------------------------------------------------------------------
+$/ foreach note in attribute.keyNotes
+-- Note: $|note.text|$
+$/ endfor
+CREATE TABLE IF NOT EXISTS `$attribute.capsule$`.`$attribute.name$` (
+    `$attribute.entityReferenceName$` $attribute.parent.identity$ NOT NULL,
+$/ if attribute.isHistorized
+    `$attribute.changingColumnName$` $attribute.timeRange$ NOT NULL,
+$/ endif
+$/ if schema.METADATA
+    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL,
+$/ endif
+$/ if attribute.isKnotted
+$/ if attribute.hasComment
+    `$attribute.knotReferenceName$` $attribute.knot.identity$ NOT NULL COMMENT '$attribute.comment$'
+$/ else
+    `$attribute.knotReferenceName$` $attribute.knot.identity$ NOT NULL
+$/ endif
+$/ else
+$/ if attribute.hasComment
+    `$attribute.valueColumnName$` $attribute.dataRange$ NOT NULL COMMENT '$attribute.comment$'$/ if attribute.hasChecksum ,$/ endif
+$/ else
+    `$attribute.valueColumnName$` $attribute.dataRange$ NOT NULL$/ if attribute.hasChecksum ,$/ endif
+$/ endif
+$/ if attribute.hasChecksum
+    `$attribute.checksumColumnName$` bigint AS xx_hash3_64(CAST(`$attribute.valueColumnName$` AS VARCHAR))
+$/ endif
+$/ endif
+)
+$/ if attribute.isHistorized
+PRIMARY KEY (`$attribute.entityReferenceName$`, `$attribute.changingColumnName$`)
+$/ else
+PRIMARY KEY (`$attribute.entityReferenceName$`)
+$/ endif
+DISTRIBUTED BY HASH(`$attribute.distributionColumnName$`) BUCKETS $schema.buckets$$/ if not attribute.properties ;$/ endif
+$/ if attribute.properties
+PROPERTIES (
+$/ foreach property in attribute.properties
+    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+$/ endfor
+);
+$/ endif
+$/ endfor

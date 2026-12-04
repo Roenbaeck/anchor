@@ -491,6 +491,59 @@ var DataTypeConverter = {
     // default timestamp: the DATETIME that the changing time is held in
         [/"current_timestamp"/ig,               '"current_datetime()"']
     ],
+    // StarRocks counts the length of a CHAR or a VARCHAR in bytes of UTF-8, up to 4 a character, and a CHAR holds at most
+    // 255 bytes, a VARCHAR 1,048,576 (STRING is a VARCHAR(65533)). Its TINYINT has a sign (-128 to 127). DATETIME holds
+    // microseconds (from 3.3.5) and has no time zone. There is no TIME type, no type with a time zone, no money, no xml
+    // and no uuid. LARGEINT is a 128 bit integer.
+    StarRocks_to_Generic: [
+    // Numeric
+        [/"int"/ig,                             '"integer"'],
+        [/"largeint"/ig,                        '"decimal(38,0)"'],
+    // Date/Time
+        [/"datetime"/ig,                        '"timestamp(6)"'],
+    // Character
+        [/"string"/ig,                          '"nlongvarchar"'],
+        [/"varchar\(((?:400[1-9]|40[1-9][0-9]|4[1-9][0-9]{2}|[5-9][0-9]{3}|[1-9][0-9]{4,}))\)"/ig, '"nlongvarchar"'], // longer than 4000
+        [/"varchar\(([0-9]+)\)"/ig,             '"nvarchar($1)"'],
+        [/"varchar"/ig,                         '"nvarchar(1)"'],
+        [/"char\(([0-9]+)\)"/ig,                '"nchar($1)"'],
+        [/"char"/ig,                            '"nchar(1)"'],
+    // Binary
+        [/"(varbinary|binary)\(((?:800[1-9]|80[1-9][0-9]|8[1-9][0-9]{2}|9[0-9]{3}|[1-9][0-9]{4,}))\)"/ig, '"longvarbinary"'], // longer than 8000
+        [/"(varbinary|binary)\(([0-9]+)\)"/ig,  '"varbinary($2)"'],
+        [/"(varbinary|binary)"/ig,              '"longvarbinary"'],
+    // default timestamp
+        [/"utc_timestamp\(\)"|"now\(\)"|"current_timestamp\(\)"/ig, '"current_timestamp"']
+    ],
+    Generic_to_StarRocks: [
+    // Numeric
+        [/"tinyint"/ig,                         '"smallint"'], // 0 to 255 does not fit a TINYINT with a sign
+        [/"integer"/ig,                         '"int"'],
+        // a whole number is an integer type, since a key (an identity, say) cannot be a DECIMAL
+        [/"(decimal|numeric)\(([1-9]|1[0-8])(,\s*0)?\)"/ig, '"bigint"'],
+        [/"(decimal|numeric)\((19|2[0-9]|3[0-8])(,\s*0)?\)"/ig, '"largeint"'],
+        [/"numeric\(([0-9]+),\s*([0-9]+)\)"/ig, '"decimal($1,$2)"'],
+        [/"numeric\(([0-9]+)\)"/ig,             '"decimal($1)"'],
+        [/"numeric"/ig,                         '"decimal"'],
+    // Monetary
+        [/"money"/ig,                           '"decimal(19,4)"'],
+    // Date/Time
+        [/"(time|timetz)(\([0-9]+\))?"/ig,      '"varchar(21)"'], // hh:mm:ss.ffffff, and a zone +hh:mm
+        [/"(timestamp|timestamptz)(\([0-9]+\))?"/ig, '"datetime"'],
+    // Character: a national character takes up to 4 bytes
+        [/"(nchar|nvarchar)\(([0-9]+)\)"/ig,    function(type, name, length) { return '"varchar(' + Math.min(4 * length, 1048576) + ')"'; }],
+        [/"char\(([0-9]+)\)"/ig,                function(type, length) { return 1 * length <= 255 ? type : '"varchar(' + length + ')"'; }],
+        [/"(longvarchar|clob|nlongvarchar|nclob)"/ig, '"varchar(1048576)"'],
+    // Binary
+        [/"binary\(([0-9]+)\)"/ig,              '"varbinary($1)"'],
+        [/"(longvarbinary|blob)"/ig,            '"varbinary(1048576)"'],
+    // Miscellaneous: a geography or a geometry is kept as its text (WKT), which the spatial functions read
+        [/"xml"/ig,                             '"varchar(1048576)"'],
+        [/"guid"/ig,                            '"varchar(36)"'],
+        [/"(geography|geometry)"/ig,            '"varchar(1048576)"'],
+    // default timestamp: UTC, which is what a DATETIME changing time holds
+        [/"current_timestamp"/ig,               '"utc_timestamp()"']
+    ],
     // The attributes of a model that hold a data type, or a default expression that depends on the database (now) or
     // the default schema (capsule). Nothing else is converted: an attribute is not touched because it is called Text.
     ATTRIBUTES: ['dataRange', 'timeRange', 'identity', 'changingRange', 'metadataType', 'positIdentity', 'positingRange',

@@ -73,8 +73,9 @@ code (the grammar `StarRocks.g4`, the optimizer rules, `SessionVariable`). **Not
 
 - **The latest version cannot be picked with a window.** Pruning tracks uniqueness through keys and `GROUP BY`, but not through a
   window. A `ROW_NUMBER() ... = 1` subquery is never pruned, and that is how the Vertica templates pick the latest version.
-  Snowflake's templates use a correlated subquery in the join condition instead. Reading the source suggests that
-  `max(changing)` per id joined back on `(id, changing)` would be pruned, but that is unconfirmed until it runs.
+  Snowflake's templates use a correlated subquery in the join condition instead. On a server (2.6), `max(changing)` per id
+  joined back on `(id, changing)` was pruned on its own, but never when a knot was joined to it. One `GROUP BY` of the id
+  with `max_by(column, changing)`, and the knot joined inside it, was pruned in every case.
 - **No constraint syntax.** The grammar only knows the table-model key clauses: `PRIMARY KEY`, `DUPLICATE KEY`, `UNIQUE KEY`
   and `AGGREGATE KEY`. There is no `CONSTRAINT`, `FOREIGN KEY` or `REFERENCES`. Unique and foreign keys are table properties
   (`unique_constraints`, `foreign_key_constraints`). Key columns must be the first columns of the table, in key order.
@@ -114,25 +115,36 @@ This is how the model maps to StarRocks. The spike (2.4, step 1) confirms or cha
   - An anchor is `DISTRIBUTED BY HASH(<identity>) BUCKETS <n>` with `"colocate_with" = "<anchor name>"`. Its attributes are
     distributed by the anchor's identity in the same group. A nexus and its attributes work the same way.
   - A tie is distributed by the column of its first anchor or nexus role, in that role's group (decision G).
-  - A knot has `BUCKETS 1` and no group, so it is broadcast.
+  - A knot has `BUCKETS 1` and no group. The optimizer broadcasts it because it is small (a choice by cost, below
+    `broadcast_row_limit`); one bucket does not decide it.
   - `<n>` is one number for the whole model (decision C). `replication_num` is not written, so the cluster's default applies to
     every table and the groups stay consistent.
-- **Foreign keys** are written in `foreign_key_constraints` on attributes and ties. Primary Key tables need no
-  `unique_constraints`.
+- **Foreign keys** are written in `foreign_key_constraints` on attributes, nexuses and ties, and the unique keys that are not
+  primary keys (a knot's value, each anchor of a one-to-one tie) in `unique_constraints`. A Primary Key table is unique on
+  its key without a property. StarRocks reads the names in these properties with a pattern of letters A-Z, digits and `_`,
+  without quotes, so a key with another name in it (a national letter, say) is left out, and a comment above the table says
+  so. The table that a foreign key refers to must exist, which the order of the script sees to.
+- **No dummy columns.** A table may consist of its key alone.
 - **Identities are given by the load**, as in BigQuery, and `generator` has no effect (decision B).
-- **A checksum** is a generated column after the other columns, for example the `md5` of the value.
+- **A checksum** is a generated column after the other columns: `bigint AS xx_hash3_64(CAST(<value> AS VARCHAR))`.
+  StarRocks makes a generated column nullable.
 - **Descriptions** are `COMMENT`s inside `CREATE TABLE`, on the table and its columns.
 - **Perspectives:**
   - Latest (`l`) and now (`n`) perspectives are views. Rewinders (`r`) are views of what is known now, as in Vertica. There are
     no point-in-time, difference or time-traveling perspectives, since those need table functions.
-  - A historized attribute is joined through its latest version, found with `max(<changing>)` grouped by the identity and joined
-    back on both columns, never through a window.
-  - Pruning needs `enable_rbo_table_prune = true` on the session or the cluster (`SET GLOBAL`). A view cannot set it, so the
-    script's header and `docs/ANCHOR.md` say so.
+  - A historized attribute is joined through its latest version: one `GROUP BY` of the identity, with `max(<changing>)` and
+    `max_by(<column>, <changing>)` for every other column, never a window. The knot of a knotted historized attribute is
+    joined inside that `GROUP BY` and its columns are taken with `max_by` too. Joined after it, the knot kept the attribute in
+    every plan, even when the knot itself was pruned. A static attribute and its knot are joined directly.
+  - Pruning needs both `enable_rbo_table_prune` and `enable_cbo_table_prune` on the session or the cluster (`SET GLOBAL`). The
+    first prunes a historized attribute, a static attribute without a knot, and a knot. The second also prunes a static
+    attribute that has a knot. A view cannot set them, so the script's header and `docs/ANCHOR.md` say so.
 - **Natural keys** get `key_` and `ic_key_` views, as on Snowflake. There is no `pkey_`, because it takes a time.
-- **Integrity checks** get `ic_<table>` views and `IntegrityViolations`, as on Snowflake and BigQuery: orphans and restatements.
-  Duplicates cannot occur.
-- **"now"** is `utc_timestamp()` if StarRocks has it (UTC, like `sysdate()` on Snowflake).
+- **Integrity checks** get `ic_<table>` views and `IntegrityViolations`, as on Snowflake and BigQuery: orphans, restatements,
+  and duplicates of the declared unique keys, which are not enforced. A duplicate primary key cannot occur. The optimizer
+  takes a declared unique key to be true and turns a `GROUP BY` of it with `HAVING COUNT(*) > 1` into an empty set, so these
+  checks count with a window.
+- **"now"** is `utc_timestamp()` (UTC, like `sysdate()` on Snowflake).
 - **No equivalence and no encryption.** `FEATURES` in `SQL/Helpers.js` records this.
 
 ### 2.4 Steps
@@ -191,6 +203,54 @@ This is how the model maps to StarRocks. The spike (2.4, step 1) confirms or cha
 | E | Server for the tests? | A GitHub Codespace on the sisula repository, beside the tests. It runs the Linux tarball (x86 with AVX2, JDK 17), so no Docker is needed. The official `starrocks/allin1-ubuntu` image needs 4 GB. For a three-node look at the plans, the CelerData Cloud trial (30 days). The laptop cannot run StarRocks. |
 | F | Order of work? | uni first, then bi and crt. |
 | G | Which role places a tie? | The first anchor or nexus role in the model. A choice per tie only if the spike shows a need. |
+
+The work that started on 2026-12-03 follows these recommendations until they are decided otherwise.
+
+### 2.6 Progress
+
+On 2026-12-03 and 2026-12-04, on the branch `starrocks` in this repository and in sisula (not committed yet):
+
+- **Step 1 is done.** It ran on 2026-12-04 in a codespace on sisula (4 cores, 16 GB) with StarRocks 4.1.8: the Linux tarball
+  (`StarRocks-4.1.8-ubuntu-amd64.tar.gz`, 1.65 GiB) and OpenJDK 17 from apt. It had one FE (heap 3 GB) and two BEs
+  (`mem_limit` 4G), each BE with its own copy of `be/` and ports. Two BEs on one host need `default_replication_num = 1` in
+  `fe.conf`. They also keep StarRocks from making its statistics tables (a replica on each backend), so `ANALYZE` fails
+  there. The HTTP SQL API runs only queries, so the tests use the MySQL client. `starrocks-tests/spike.sql` in sisula has
+  the checks and says what each showed:
+  - **Pruning:** a query of the latest perspective reads the anchor and the tables of the columns it uses, and nothing
+    else, with the forms of 2.3. The first templates' max-and-join-back form kept a knotted historized attribute in every
+    plan. A window is never pruned, as expected.
+  - **Distribution:**
+    - an attribute and a tie on its first role are joined `COLOCATE`;
+    - a knot is broadcast;
+    - a tie on its second role was broadcast (500 rows) rather than bucket-shuffled;
+    - each anchor's group is stable and holds its attributes and ties.
+  - **Keys:** an insert of an existing key replaces the row. The integrity checks find an orphan, and a knot value stored
+    twice once they count with a window.
+  - **Joins on a foreign key:** a declared foreign key is trusted. A join of an attribute to its anchor, with no column of
+    the anchor used, is left out.
+  - **User variables:** a view reads a user variable from the querying session when it is queried. A filter on
+    `@changingTimepoint` inside the `GROUP BY` of a historized attribute worked, for a string and a `DATETIME`, and the join
+    was still pruned.
+- **Step 2 is done**, except a field for the bucket count in the modeler. `derive.js` reads `buckets` from the model's
+  metadata and takes 8 without it, but the modeler drops a setting it does not know, so only a hand-written model or the
+  portable generator can set it for now.
+- **Step 3: uni runs on the server.**
+  - **What is written:** the uni templates, seven `starrocks-*` models and their golden files. The lint is clean, and the
+    C# renderer, the portable generator and the modeler give the golden files.
+  - **What ran:** each model on an empty server deploys without an error and every view it makes can be queried, except
+    `starrocks-plain`. That model's original naming gives the stage two columns of the same name. Every target does this,
+    and it is known from PostgreSQL.
+  - **Still to do:** `tools/starrocks-tests.ps1` with tests of what the perspectives, keys and checks show.
+- **The facts the templates rest on** were read on 2026-12-03 from the 4.1 documentation and source (branch-4.1 at `afe298f`):
+  the clause order of `CREATE TABLE`, the key column types (no `DECIMAL` or `CHAR` in a primary key, which the data type
+  converter avoids), distribution by key columns only, generated columns, the property syntax, colocation groups across
+  databases, string escaping, `json_object` (no `DATE` or `DATETIME` values, so the integrity checks write values as text),
+  and the pruning rule.
+- **An open question, larger than the plan assumed.** Since a view reads a user variable when it is queried (step 1),
+  point-in-time and difference perspectives can be views that read `@changingTimepoint` (and `@intervalStart`,
+  `@intervalEnd`), set before the query. The rewinders of bi and crt could read `@positingTimepoint`. That would bring
+  StarRocks close to Snowflake, which has these as functions. It needs a decision: what a perspective shows when the
+  variable is not set (nothing, or now), and the names of the variables.
 
 ## 3. After StarRocks: Teradata, Citus, Redshift and DuckDB
 

@@ -14,7 +14,7 @@
 
     What a file holds:
 
-      AnchorGenerator.target                  the database, as the modeler names it (SQLServer, Snowflake, PostgreSQL, Vertica, BigQuery, Oracle)
+      AnchorGenerator.target                  the database, as the modeler names it (SQLServer, Snowflake, PostgreSQL, Vertica, BigQuery, Oracle, StarRocks)
       AnchorGenerator.temporalizations        the ones that are generated for this database
       AnchorGenerator.generate(xml, t)        the SQL script, one string; throws an Error that says what is wrong with the model
       AnchorGenerator.bindings(xml, t)        the JSON bindings that the templates render (Generate > JSON bindings)
@@ -23,16 +23,16 @@
       AnchorGenerator.metadataElement()       the same, as the <metadata .../> element that a model starts with
       AnchorGenerator.version                 where it was built from
 
-    SQL Server, Snowflake, PostgreSQL, Vertica, BigQuery and Oracle can be built. A temporalization that a
-    database does not support (its directive lists SQL/Unsupported.sisula; none does now) is left out.
+    SQL Server, Snowflake, PostgreSQL, Vertica, BigQuery, Oracle and StarRocks can be built. A temporalization that a
+    database does not support (its directive lists SQL/Unsupported.sisula: StarRocks bi and crt, for now) is left out.
 
     Usage:
-      build-portable-generator.ps1 [-Output <directory>] [-Target SQLServer,Snowflake,PostgreSQL,Vertica,BigQuery,Oracle] [-Anchor <checkout>]
+      build-portable-generator.ps1 [-Output <directory>] [-Target SQLServer,Snowflake,PostgreSQL,Vertica,BigQuery,Oracle,StarRocks] [-Anchor <checkout>]
 #>
 [CmdletBinding()]
 param(
     [string] $Output = '.',
-    [string[]] $Target = @('SQLServer', 'Snowflake', 'PostgreSQL', 'Vertica', 'BigQuery', 'Oracle'),
+    [string[]] $Target = @('SQLServer', 'Snowflake', 'PostgreSQL', 'Vertica', 'BigQuery', 'Oracle', 'StarRocks'),
     [string] $Anchor
 )
 Set-StrictMode -Version 2.0
@@ -80,6 +80,8 @@ $settingsOf = @{
         now = 'current_timestamp'; positIdentity = 'integer'; positingRange = 'timestamp' }
     Oracle = [ordered]@{ changingRange = 'timestamp'; chronon = 'timestamp(9)'; equivalentRange = 'number(3)'; identity = 'number(10)'; metadataType = 'number(10)'
         now = 'current_timestamp'; positIdentity = 'number(10)'; positingRange = 'timestamp'; positorRange = 'number(3)'; reliabilityRange = 'number(5,2)' }
+    StarRocks = [ordered]@{ changingRange = 'datetime'; chronon = 'datetime'; equivalentRange = 'smallint'; now = 'utc_timestamp()'; positingRange = 'datetime'
+        positorRange = 'smallint' }
 }
 
 function Read-Directive([string] $database, [string] $temporalization) {

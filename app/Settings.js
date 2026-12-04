@@ -547,8 +547,9 @@ export var Settings = {
         // "now" is a database function, so it follows the target. Only the defaults are swapped;
         // anything else was typed in on purpose. Snowflake: sysdate() is UTC without a time zone,
         // which is what a timestamp_ntz ChangedAt holds. current_timestamp() would be local time.
-        var nowDefaults = { SQLServer: 'sysdatetime()', Snowflake: 'sysdate()' };
-        var knownNow = [nowDefaults.SQLServer, nowDefaults.Snowflake];
+        // StarRocks: utc_timestamp() is UTC, and now() is the session's time zone.
+        var nowDefaults = { SQLServer: 'sysdatetime()', Snowflake: 'sysdate()', StarRocks: 'utc_timestamp()' };
+        var knownNow = [nowDefaults.SQLServer, nowDefaults.Snowflake, nowDefaults.StarRocks];
         if(nowDefaults[value] && knownNow.indexOf(Defaults.now) >= 0) {
             this.setDefaultNow(nowDefaults[value]);
             var field = document.getElementById('defaultNow');
