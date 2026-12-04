@@ -293,9 +293,15 @@ On 2026-12-03 and 2026-12-04, on the branch `starrocks` in this repository and i
   - **A StarRocks bug** (4.1.8, with `enable_rbo_table_prune` on): a filter on an expression of columns of both the
     posit and the annex, above a `GROUP BY` or a window that groups on them, fails in the optimizer
     (`CastOperator cannot be cast to ColumnRefOperator`). A filter on the `ViolationKey` of a temporal duplicate did
-    that, so its key is made with `max()`, which is the same in a group and keeps the filter above the `GROUP BY`. A
-    query a user writes over an assembled view can still meet it; it is worth reporting upstream.
-- **Still to do:** the release (step 5), and the bucket count in the modeler (step 2).
+    that, so its key is made with `max()`, which is the same in a group and keeps the filter above the `GROUP BY`. It
+    is StarRocks issue #82546 (a filter that compares an expression of columns of both sides of a join with a constant
+    fails in `JoinReorderCardinalityPreserving`), fixed on 2026-11-26 in `main` and the branches 4.0, 4.1 and 4.2, so
+    in 4.0.18 and 4.1.9; the `max()` stays for the versions before them. A query a user writes over an assembled
+    view can still meet it on those versions.
+- **The release** (step 5), on 2026-12-04: the generator, with its tests and documentation, is in `anchor-modeling-skill`.
+  A model written by hand without an `identity` on an attribute or tie now gets the model's `positIdentity` as the type
+  of its posit ids in bi and crt (in `SQL/Helpers.js`, as the modeler does when it loads a model).
+- **Still to do:** the bucket count in the modeler (step 2).
 
 ## 3. After StarRocks: Teradata, Citus, Redshift and DuckDB
 
