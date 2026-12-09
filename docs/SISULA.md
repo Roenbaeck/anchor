@@ -5,7 +5,7 @@ This document describes the Sisula template language. The reference implementati
 Blocks and tokens
 - Template blocks are delimited by `/*~ ... ~*/`. Everything outside blocks is passed through unchanged. If a template has no `/*~ ... ~*/` delimiters, the entire template is treated as a Sisula script (tokens + line directives).
 - Tokens are written as `$path.to.value$` or `${path.to.value}$` and support bracket indexing (e.g. `source.parts[0].name`). Token values are resolved against the JSON bindings or loop variables.
-- Path segments may use Unicode letters (e.g. `$VARIABLES.ÅÄÖ$`); they are quoted appropriately in JSON queries.
+- Path segments may contain Unicode letters, decimal digits, and `_`. For example, with bindings `{"VAR":{"ÅÄÖ":"åäö"}}`, `$VAR.ÅÄÖ$` renders `åäö`. Names match the JSON keys exactly; letters are not case-folded or normalized.
 
 Escaping token forms
 - `$'path'$` renders the value as a **quoted SQL string literal**, including the surrounding quotes. Use it everywhere a value lands inside a literal:
@@ -23,7 +23,20 @@ Escaping token forms
 
 - The plain `$path$` form interpolates verbatim. It is correct only where the value is genuinely SQL, such as a step's `sql` or an imported task body, or where it is a bare identifier.
 
-All three forms are resolved in a single pass, so a dollar that appears in a *rendered value* is never reinterpreted as a token.
+Tokens are resolved in a single pass, so a dollar that appears in a *rendered value* is never reinterpreted as a token.
+
+Conditional tokens
+- `${condition ? "text"}$` emits the text if the condition is true, or nothing if it is false. `${condition ? "text" : "other text"}$` chooses between two texts. The condition is the same expression you would write after `$/ if`.
+- Write text directly in a template; **quote it when it is a literal in an expression**. The quotes are not emitted. Spaces inside them are preserved, `""` inside a literal produces one double quote, and token or directive markers inside a literal are just text.
+- A conditional token stays on one line. Both branches must be string literals, not paths or nested expressions. Use a regular `$/ if` when a branch is itself a template.
+
+  For a separator between columns:
+
+        $c.name$${not c.last() ? ","}$
+
+  Or, to mark the last row instead of adding a comma:
+
+        $c.name$${c.last() ? " -- last item" : ","}$
 
 Line directives
 - All line directives require the `$/` prefix.
@@ -58,7 +71,7 @@ Expression language
 - Single-quoted literals are not supported (use double quotes exclusively).
 - Truthy checks on paths: null/empty/false/"0"/"null" and an empty array are falsey. Any other array or object is truthy.
 - A condition the renderer cannot parse, for example `x y z`, is an error. It is never silently treated as false.
-- Expressions are used by `$/ if` and `foreach where`.
+- Expressions are used by `$/ if`, `foreach where`, and conditional tokens.
 
 JSON binding and resolution
 - Bindings are passed as a single JSON document: `sisulate(template, bindingsJson)`. Hosts wrap this as they see fit (`SISULATE` in Snowflake, `fn_sisulate` in SQL Server).
@@ -179,4 +192,4 @@ Small templates often rely on precise spacing when embedding inline directives. 
 - To end a line with a space that an editor might trim, write it before an empty inline comment: `x $--$` renders as `x ` followed by the newline.
 - A line that holds a complete inline `if` or `foreach` never opens a block, so it is safe inside the body of a block `if` or `foreach`.
 
-If you need separators only between items (but not after the final item) prefer using a conditional that inspects `varName.last()`, for example `$c.name$$/ if not c.last() ,$/ endif`, or generate separators in a separate `foreach` pass.
+For separators only between items, `$c.name$${not c.last() ? ","}$` is the shorthand for `$c.name$$/ if not c.last() ,$/ endif`.

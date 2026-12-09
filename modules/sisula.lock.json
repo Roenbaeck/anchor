@@ -1,8 +1,8 @@
 {
   "source": "https://github.com/Roenbaeck/sisula",
-  "commit": "83438a754aadb2fb7903af7394b2537b5c70854b",
-  "date": "2026-10-01T10:52:02+02:00",
-  "subject": "Remove the original Sisulator.js",
-  "engine": { "from": "core/sisula.js", "to": "modules/sisula.js", "sha256": "42e43931538b3414f4cb83e6d50663969b3813c16c581491b3157b732f5a9a60" },
-  "language": { "from": "docs/LANGUAGE.md", "to": "docs/SISULA.md", "sha256": "c5104b9a588ce8658f3b5638ab3573253393536970527a91810c52f3f1cd414e" }
+  "commit": "668b34efb1574df9ab28464a4637be8c0680859a",
+  "date": "2026-12-08T16:05:32+01:00",
+  "subject": "Recognize Unicode property names in Sisula token paths",
+  "engine": { "from": "core/sisula.js", "to": "modules/sisula.js", "sha256": "218ac90894faed3baa788bf5216fb3f0566ff04a28ace5fd4936da6b2d3e4fb0" },
+  "language": { "from": "docs/LANGUAGE.md", "to": "docs/SISULA.md", "sha256": "8eb824763809ff62eb601f89f9ac32bc41bf6485fd48a2acd17257dcca2d43cb" }
 }
