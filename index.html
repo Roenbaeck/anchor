@@ -356,6 +356,17 @@
         </div>
         <div id="codeText" class="code" tabindex="0" role="region" aria-label="The generated text, read only"></div>
     </dialog>
+    <!-- a page to read: About (the content of about.html, in the style of the modeler) or the tutorials (another site, in a frame);
+         see app/PageView.js -->
+    <dialog id="pageView" aria-labelledby="pageViewTitle">
+        <div class="head">
+            <h2 id="pageViewTitle">Help</h2>
+            <button type="button" id="pageOpenTab" data-action="PageView.openTab" title="Open the page in a tab of its own" hidden>Open in a new tab</button>
+            <button type="button" class="close" data-action="PageView.close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div id="pageText" class="page" tabindex="0" role="document" hidden></div>
+        <iframe id="pageFrame" title="The page" allow="fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer" hidden></iframe>
+    </dialog>
     <!-- models kept in this browser, each under a name (see app/ModelStore.js) -->
     <dialog id="modelStore" aria-labelledby="modelStoreTitle">
         <div class="head">

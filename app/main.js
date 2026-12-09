@@ -19,6 +19,7 @@ import { Placement } from './Placement.js';
 import { ModelStore } from './ModelStore.js';
 import { Documentation } from './Documentation.js';
 import { CodeView } from './CodeView.js';
+import { PageView } from './PageView.js';
 import { Gestures } from './Gestures.js';
 import { save } from './init.js';
 import { VERSION, SVG, SVGLayer, NAV, NAVLayer } from './config.js';
@@ -79,7 +80,7 @@ Model.surroundings = {
 
 var exposed = { Model: Model, DrawingEngine: DrawingEngine, Editables: Editables, EventHandler: EventHandler, Operations: Operations,
     Actions: Actions, Features: Features, Settings: Settings, ControlButtons: ControlButtons,
-    Wiring: Wiring, Menus: Menus, Outline: Outline, XmlView: XmlView, XmlText: XmlText, Problems: Problems, AgentHandoff: AgentHandoff, Placement: Placement, ModelStore: ModelStore, Documentation: Documentation, CodeView: CodeView, Gestures: Gestures, save: save, VERSION: VERSION, Component: Component };
+    Wiring: Wiring, Menus: Menus, Outline: Outline, XmlView: XmlView, XmlText: XmlText, Problems: Problems, AgentHandoff: AgentHandoff, Placement: Placement, ModelStore: ModelStore, Documentation: Documentation, CodeView: CodeView, PageView: PageView, Gestures: Gestures, save: save, VERSION: VERSION, Component: Component };
 Object.keys(exposed).forEach(function(name) { window[name] = exposed[name]; });
 // these are set when the page has loaded, so they are read when they are asked for
 Object.defineProperty(window, 'SVG', { configurable: true, get: function() { return SVG; } });

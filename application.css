@@ -212,20 +212,6 @@ text.routeText > textPath { dominant-baseline: middle; }
     left:               0;
 }
 
-.closebutton {
-    display:            none;
-    background-image:   url(deleteButton.png);
-    position:           absolute;
-    left:               -15px;
-    top:                -15px;
-    height:             30px;
-    width:              30px;
-    z-index:            14;
-}
-.closebutton:active {
-    background-image:   url(deleteButtonPressed.png);
-}
-
 #route {
     position:           absolute;
     top:                calc(var(--bar-height) + 10px);
@@ -387,7 +373,7 @@ text.routeText > textPath { dominant-baseline: middle; }
     text-decoration:    none;
 }
 
-/* is used behind the page popover and the context menu */
+/* is used behind the context menu */
 #modalBackground {
     position:           absolute;
     top:                0;
@@ -403,31 +389,6 @@ text.routeText > textPath { dominant-baseline: middle; }
     font-size:          25pt;
     font-weight:        bold;
     text-shadow:        0px 3px 5px rgba(0, 0, 0, 0.5);
-}
-
-#urlPopover {
-    position:           relative;
-    border:             1px solid var(--border);
-    border-radius:      var(--radius);
-    top:                5%;
-    margin:             auto;
-    display:            table;
-    background-color:   var(--surface-raised);
-    color:              var(--text);
-    box-shadow:         var(--shadow-m);
-    z-index:            11;
-}
-#urlPopover .closebutton {
-    display:            inherit;
-    position:           relative;
-}
-#urlPopover #content {
-    position:           relative;
-    margin-top:         -30px;
-    padding:            0;
-    overflow:           auto;
-    background-color:   transparent;
-    z-index:            12;
 }
 
 ul, li, table, tr, td {
@@ -1202,19 +1163,34 @@ body.panel-wide { --panel-width: 560px; }
 #modelStore #storeList button[data-sure] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 #modelStore { height: min(520px, calc(100vh - 48px)); width: min(560px, calc(100vw - 32px)); }
 
-/* the documentation of the model, shown in a page of its own inside a dialog, and generated code (SQL, XML, JSON bindings), shown
-   to be read, copied and saved: the same dialog around both */
-#docView, #codeView { padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow-m); width: min(1100px, calc(100vw - 32px)); height: calc(100vh - 48px); max-width: none; max-height: none; overflow: hidden; }
-#docView[open], #codeView[open] { display: flex; flex-direction: column; }
-#docView::backdrop, #codeView::backdrop { background: var(--scrim); }
-#docView .head, #codeView .head { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); }
-#docView .head h2, #codeView .head h2 { flex: 1 1 auto; margin: 0; font: 600 var(--text-l)/1.3 var(--font-ui); }
-#docView .head button:not(.close), #codeView .head button:not(.close) { font: inherit; padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); color: var(--text); cursor: pointer; }
-#docView .head button:not(.close):hover, #codeView .head button:not(.close):hover { background: var(--hover); }
-#docView .close, #codeView .close { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text); cursor: pointer; }
-#docView .close:hover, #codeView .close:hover { background: var(--hover); }
-#docView .close svg, #codeView .close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-#docView iframe { flex: 1 1 auto; min-height: 0; border: 0; background: #fff; }
+/* the documentation of the model, shown in a page of its own inside a dialog; generated code (SQL, XML, JSON bindings), shown to be
+   read, copied and saved; and a page to read (About, the tutorials): the same dialog around all three */
+#docView, #codeView, #pageView { padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow-m); width: min(1100px, calc(100vw - 32px)); height: calc(100vh - 48px); max-width: none; max-height: none; overflow: hidden; }
+#docView[open], #codeView[open], #pageView[open] { display: flex; flex-direction: column; }
+#docView::backdrop, #codeView::backdrop, #pageView::backdrop { background: var(--scrim); }
+#docView .head, #codeView .head, #pageView .head { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); }
+#docView .head h2, #codeView .head h2, #pageView .head h2 { flex: 1 1 auto; margin: 0; font: 600 var(--text-l)/1.3 var(--font-ui); }
+#docView .head button:not(.close), #codeView .head button:not(.close), #pageView .head button:not(.close) { font: inherit; padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); color: var(--text); cursor: pointer; }
+#docView .head button:not(.close):hover, #codeView .head button:not(.close):hover, #pageView .head button:not(.close):hover { background: var(--hover); }
+#docView .close, #codeView .close, #pageView .close { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text); cursor: pointer; }
+#docView .close:hover, #codeView .close:hover, #pageView .close:hover { background: var(--hover); }
+#docView .close svg, #codeView .close svg, #pageView .close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+#docView iframe, #pageView iframe { flex: 1 1 auto; min-height: 0; border: 0; background: #fff; }
+
+/* a page of this site (About), in the fonts and the theme of the modeler */
+#pageView { width: min(860px, calc(100vw - 32px)); }
+#pageView.framed { width: min(1100px, calc(100vw - 32px)); }
+#pageText { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-2) calc(var(--space-4) * 2) calc(var(--space-4) * 2); font: var(--text-m)/1.6 var(--font-ui); color: var(--text); }
+#pageText:focus { outline: none; }
+#pageText:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#pageText h3 { margin: calc(var(--space-4) * 1.5) 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: 1px solid var(--border); color: var(--text-muted); font: 600 var(--text-s)/1.3 var(--font-ui); text-transform: uppercase; letter-spacing: 0.06em; }
+#pageText p { margin: 0 0 var(--space-3); }
+#pageText p:empty { display: none; }
+#pageText a { color: var(--link); }
+#pageText table { margin: 0 0 var(--space-3); border-collapse: collapse; }
+#pageText td { padding: 3px var(--space-2) 3px 0; vertical-align: baseline; }
+#pageText td:first-child { white-space: nowrap; font: 600 12px/1.6 var(--font-mono); color: var(--text); }
+#pageText td:nth-child(2) { color: var(--text-muted); }
 
 /* the title of the code, with what it is next to it (the target, the number of lines) */
 #codeView .titles { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: var(--space-3); }
@@ -1259,7 +1235,8 @@ body.panel-wide { --panel-width: 560px; }
     }
     body.panel-open #miniature, body.panel-open #model, body.panel-open #logotype { display: none; }
     #panel .properties { max-height: 42%; }
-    #docView .head, #codeView .head { flex-wrap: wrap; }
+    #docView .head, #codeView .head, #pageView .head { flex-wrap: wrap; }
+    #pageText { padding: var(--space-2) var(--space-4) var(--space-4); }
     #codeView .titles { flex-basis: 100%; order: -1; }
 }
 
@@ -1286,9 +1263,9 @@ body.panel-wide { --panel-width: 560px; }
     .operator { line-height: 40px; }
     #outlineTree .line { min-height: 44px; }
     #panel .tabs button { min-height: 44px; }
-    #panel .close, #modelSettings .close, #agentPaste .close, #modelStore .close, #docView .close, #codeView .close { width: 44px; height: 44px; }
+    #panel .close, #modelSettings .close, #agentPaste .close, #modelStore .close, #docView .close, #codeView .close, #pageView .close { width: 44px; height: 44px; }
     #panel .properties .operations button, #modelSettings .actions button, #modelSettings nav button,
-    #agentPaste .foot button, #modelStore #storeList button, #docView .head button, #codeView .head button, #xmlView .xmlbar button { min-height: 44px; }
+    #agentPaste .foot button, #modelStore #storeList button, #docView .head button, #codeView .head button, #pageView .head button, #xmlView .xmlbar button { min-height: 44px; }
     #problemList button.problem { min-height: 44px; }
     input:not([type=checkbox]):not([type=radio]), select { min-height: 40px; }
     input[type=checkbox] { width: 22px; height: 22px; }

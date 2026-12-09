@@ -83,12 +83,7 @@ export var EventHandler = {
     },
     escape: function (event) {
         if (event.key === 'Escape') {
-            // an open page (Help, About) is closed first, as its close button does; the dialogs (<dialog>) close by themselves
-            var close = document.querySelector('#urlPopover .closebutton');
-            if(close) {
-                close.click();
-                return;
-            }
+            // the dialogs (<dialog>) close on Escape by themselves
             EventHandler.clearSelection();
             var component = EventHandler.interactedComponents[0];
             if(component) {

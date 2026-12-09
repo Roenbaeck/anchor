@@ -1,5 +1,5 @@
-// Popovers: the modal background and the page popover (Help, About). Generated code is shown in a dialog (app/CodeView.js).
-import { DrawingEngine } from './DrawingEngine.js';
+// Popovers: the modal background behind the context menu. Pages and generated code are shown in dialogs (app/PageView.js,
+// app/CodeView.js).
 export function ModalBackground(message) {
     var modalBackground = document.createElement('div');
     modalBackground.setAttribute("id", "modalBackground");
@@ -17,42 +17,5 @@ ModalBackground.prototype = {
     modalBackground: null,
     close: function(event) {
         document.body.removeChild(this.modalBackground);
-    }
-};
-
-export function URLPopover(url) {
-    DrawingEngine.stop();
-    var self = this;
-
-    this.modalBackground = new ModalBackground();
-
-    var popover = document.createElement('div');
-    popover.setAttribute("id", "urlPopover");
-    var wPadding = window.innerWidth * 0.1;
-    var hPadding = window.innerHeight * 0.1;
-    var close = document.createElement('div');
-    close.className = 'closebutton';
-    close.addEventListener('click', function(event) { return self.close(event); }, false);
-    popover.appendChild(close);
-
-    var content = document.createElement('iframe');
-    content.setAttribute("id", "content");
-    content.style.width = (window.innerWidth - 2 * wPadding) + 'px';
-    content.style.height = (window.innerHeight - 2 * hPadding) + 'px';
-    content.src = url;
-
-    popover.appendChild(content);
-    document.body.appendChild(popover);
-
-    this.popover = popover;
-    return this;
-}
-URLPopover.prototype = {
-    popover: null,
-    modalBackground: null,
-    close: function(event) {
-        document.body.removeChild(this.popover);
-        this.modalBackground.close();
-        DrawingEngine.start(false);
     }
 };

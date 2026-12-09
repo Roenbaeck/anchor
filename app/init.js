@@ -15,6 +15,7 @@ import { Problems } from './Problems.js';
 import { AgentHandoff } from './AgentHandoff.js';
 import { ModelStore } from './ModelStore.js';
 import { CodeView } from './CodeView.js';
+import { PageView } from './PageView.js';
 import { Gestures } from './Gestures.js';
 // make sure our init function is called when the page is loaded
 window.onload = function() {
@@ -62,6 +63,7 @@ export function init(window) {
     AgentHandoff.init();
     ModelStore.init();
     CodeView.init();
+    PageView.init();
     LayoutEngine.init();
 
     // set the global svg and graph variable

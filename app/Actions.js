@@ -4,8 +4,8 @@ import { Component } from './Component.js';
 import { Model } from './Model.js';
 import { DrawingEngine } from './DrawingEngine.js';
 import { EventHandler } from './EventHandler.js';
-import { URLPopover } from './Popovers.js';
 import { CodeView } from './CodeView.js';
+import { PageView } from './PageView.js';
 import { XmlText } from './XmlText.js';
 import { save } from './init.js';
 import { Outline } from './Outline.js';
@@ -667,11 +667,12 @@ export var Actions = {
         Actions.resetZoom();
         Actions.centerModel();
     },
+    // the video tutorials on anchormodeling.com, in a frame (over https, as a page served over https may only frame such pages)
     openTutorials: function() {
-        new URLPopover('http://www.anchormodeling.com/?page_id=186');
+        PageView.show({ title: 'Tutorials', url: 'https://www.anchormodeling.com/tutorials/' });
     },
     openAbout: function() {
-        new URLPopover('about.html');
+        PageView.show({ title: 'About the Anchor Modeler', url: 'about.html', inline: true });
     },
     // the panel with the outline and the properties, at the right
     togglePanel: function() {
