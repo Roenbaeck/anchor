@@ -341,6 +341,21 @@
         </div>
         <iframe id="docFrame" title="The documentation of the model"></iframe>
     </dialog>
+    <!-- generated code (SQL, XML, JSON bindings), to read, copy and save; it is made from the model and is not edited here
+         (see app/CodeView.js) -->
+    <dialog id="codeView" aria-labelledby="codeViewTitle" aria-describedby="codeViewMeta">
+        <div class="head">
+            <div class="titles">
+                <h2 id="codeViewTitle">Code</h2>
+                <span id="codeViewMeta" class="meta"></span>
+            </div>
+            <button type="button" id="codeEdit" data-action="CodeView.editXml" title="Close this and edit the model as XML in the panel, where what is typed becomes the model when it is right" hidden>Edit in the XML tab</button>
+            <button type="button" id="codeCopy" data-action="CodeView.copy" title="Copy what is shown to the clipboard">Copy</button>
+            <button type="button" id="codeDownload" data-action="CodeView.download">Download</button>
+            <button type="button" class="close" data-action="CodeView.close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div id="codeText" class="code" tabindex="0" role="region" aria-label="The generated text, read only"></div>
+    </dialog>
     <!-- models kept in this browser, each under a name (see app/ModelStore.js) -->
     <dialog id="modelStore" aria-labelledby="modelStoreTitle">
         <div class="head">
