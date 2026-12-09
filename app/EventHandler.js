@@ -83,12 +83,7 @@ export var EventHandler = {
     },
     escape: function (event) {
         if (event.key === 'Escape') {
-            // an open dialog (the SQL, a page) is closed first, as its close button does
-            var close = document.querySelector('#codePopover .closebutton, #urlPopover .closebutton');
-            if(close) {
-                close.click();
-                return;
-            }
+            // the dialogs (<dialog>) close on Escape by themselves
             EventHandler.clearSelection();
             var component = EventHandler.interactedComponents[0];
             if(component) {

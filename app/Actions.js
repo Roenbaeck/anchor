@@ -4,7 +4,9 @@ import { Component } from './Component.js';
 import { Model } from './Model.js';
 import { DrawingEngine } from './DrawingEngine.js';
 import { EventHandler } from './EventHandler.js';
-import { CodePopover, URLPopover } from './Popovers.js';
+import { CodeView } from './CodeView.js';
+import { PageView } from './PageView.js';
+import { XmlText } from './XmlText.js';
 import { save } from './init.js';
 import { Outline } from './Outline.js';
 import { AgentHandoff } from './AgentHandoff.js';
@@ -299,16 +301,6 @@ export var Actions = {
         var responseText = await response.text();
         return responseText;
     },            
-    transform: async function (xmlDocument, transformationURL, ownerDocument) {
-        var result;
-        // Added random parameter to prevent caching...
-        var url = transformationURL + '?r=' + Math.random();
-        var xml = await this.loadXML(url);
-        var processor = new XSLTProcessor();
-        processor.importStylesheet(xml.documentElement);
-        result = processor.transformToFragment(xmlDocument, ownerDocument);
-        return result;
-    },
     createEmail: function(str) {
         setAskBeforeUnload(false); // prevent onbeforeunload behavior
         var save = document.createElement('a');
@@ -367,13 +359,7 @@ export var Actions = {
         }
         catch(e) {
             // clipboard access can be refused, so show the link for copying by hand
-            var fragment = document.createDocumentFragment();
-            var pre = document.createElement('pre');
-            pre.style.whiteSpace = 'pre-wrap';
-            pre.style.wordBreak = 'break-all';
-            pre.appendChild(document.createTextNode(url));
-            fragment.appendChild(pre);
-            new CodePopover(fragment, true);
+            CodeView.show({ title: 'A link to this model', meta: url.length + ' characters', text: url, wrap: true });
         }
     },
     sharedModelInLink: function() {
@@ -681,11 +667,12 @@ export var Actions = {
         Actions.resetZoom();
         Actions.centerModel();
     },
+    // the video tutorials on anchormodeling.com, in a frame (over https, as a page served over https may only frame such pages)
     openTutorials: function() {
-        new URLPopover('http://www.anchormodeling.com/?page_id=186');
+        PageView.show({ title: 'Tutorials', url: 'https://www.anchormodeling.com/tutorials/' });
     },
     openAbout: function() {
-        new URLPopover('about.html');
+        PageView.show({ title: 'About the Anchor Modeler', url: 'about.html', inline: true });
     },
     // the panel with the outline and the properties, at the right
     togglePanel: function() {
@@ -742,9 +729,20 @@ export var Actions = {
         });
         document.getElementById('settingsNone').hidden = shown > 0;
     },
+    // what generated code is for, as the dialog that shows it says it: "Microsoft SQL Server · unitemporal"
+    codeTarget: function() {
+        var option = document.querySelector('#database option[value="' + Defaults.databaseTarget + '"]');
+        var temporalization = { uni: 'unitemporal', bi: 'bitemporal', crt: 'concurrent-reliance-temporal' }[Defaults.temporalization];
+        return (option ? option.textContent : Defaults.databaseTarget) + ' · ' + (temporalization || Defaults.temporalization);
+    },
+    lineCount: function(text) {
+        var lines = (text.match(/\n/g) || []).length + (/\n$/.test(text) ? 0 : 1);
+        return lines.toLocaleString('en') + (lines === 1 ? ' line' : ' lines');
+    },
     generateSQL: function() {
         Actions.sql().then(sql => {
-            new CodePopover(Actions.preformat(sql), true, { file: Actions.modelFileName() + '.sql', type: 'text/plain' })
+            CodeView.show({ title: 'SQL code', meta: Actions.codeTarget() + ' · ' + Actions.lineCount(sql), text: sql, language: 'sql',
+                file: Actions.modelFileName() + '.sql', type: 'text/plain' });
         }, error => {
             console.error(error);
             alert('The SQL could not be generated: ' + (error && error.message || error));
@@ -778,11 +776,11 @@ export var Actions = {
         var lines = directive.replace(/\r/g, '').match(/^[^#].+/gm) || [];
         return lines.map(line => line.trim());
     },
+    // the model as XML, written as the XML tab of the panel writes it, where it can be edited
     generateXML: function() {
-        Actions.transform(Model.toXML(false), 'xml2html.xsl', document)
-        .then(fragment => {
-            new CodePopover(fragment, false, { file: Actions.modelFileName() + '.xml', type: 'application/xml' });
-        });
+        var xml = XmlText.pretty(Model.toXML(false));
+        CodeView.show({ title: 'XML code', meta: 'The model as XML · ' + Actions.lineCount(xml), text: xml, language: 'xml',
+            file: Actions.modelFileName() + '.xml', type: 'application/xml', edit: true });
     },
     // the model as a document for those who know the business (see app/Documentation.js)
     generateHTML: function() {
@@ -855,14 +853,18 @@ export var Actions = {
     },
     generateBindings: function() {
         Actions.bindings().then(json => {
-            new CodePopover(Actions.preformat(json), true, { file: Actions.modelFileName() + '.json', type: 'application/json' })
+            CodeView.show({ title: 'JSON bindings', meta: Actions.codeTarget() + ' · ' + Actions.lineCount(json), text: json, language: 'json',
+                file: Actions.modelFileName() + '.json', type: 'application/json' });
         });
     },
-    // creates a preformatted document fragment from the given text
-    preformat: function(text) {
+    // the element that shows code: the text in a <pre>, in the colors of its language ('sql', 'xml', 'json'; see app/CodeView.js).
+    // Every generated text that is shown is made into an element here, which is where a test can see it (sisula's browser-check).
+    preformat: function(text, language) {
         var fragment = document.createDocumentFragment();
         var pre = document.createElement('pre');
-        pre.appendChild(document.createTextNode(text));
+        var code = document.createElement('code');
+        code.innerHTML = CodeView.highlight(text, language);
+        pre.appendChild(code);
         fragment.appendChild(pre);
         return fragment;
     }
