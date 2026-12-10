@@ -1,3 +1,24 @@
+$/ define selectedColumns
+$/ if schema.METADATA
+            ISNULL(CASE
+                WHEN @updated_$nexus.metadataColumnName$ = 1 AND @updated_$attribute.metadataColumnName$ = 0
+                THEN i.$nexus.metadataColumnName$
+                ELSE i.$attribute.metadataColumnName$
+            END, i.$nexus.metadataColumnName$),
+$/ endif
+            p.$attribute.entityReferenceName$,
+            p.$attribute.valueColumnName$,
+            p.$attribute.changingColumnName$,   $/ when attribute.isHistorized
+            cast(ISNULL(CASE
+                WHEN @updated_$attribute.positingColumnName$ = 1 THEN i.$attribute.positingColumnName$
+                WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$   $/ when attribute.isHistorized
+            END, @now) as $schema.metadata.positingRange$),
+            ISNULL(CASE
+                WHEN @updated_$attribute.positorColumnName$ = 1 THEN i.$attribute.positorColumnName$
+                ELSE i.$schema.metadata.positorSuffix$
+            END, 0),
+            $schema.metadata.deleteReliability$
+$/ enddefine
 $/ if schema.TRIGGERS
 -- NEXUS TRIGGERS ---------------------------------------------------------------------------------------------------
 --
@@ -366,25 +387,7 @@ $/ endif
             $attribute.reliabilityColumnName$
         )
         SELECT
-$/ if schema.METADATA
-            ISNULL(CASE
-                WHEN @updated_$nexus.metadataColumnName$ = 1 AND @updated_$attribute.metadataColumnName$ = 0
-                THEN i.$nexus.metadataColumnName$
-                ELSE i.$attribute.metadataColumnName$
-            END, i.$nexus.metadataColumnName$),
-$/ endif
-            p.$attribute.entityReferenceName$,
-            p.$attribute.valueColumnName$,
-            p.$attribute.changingColumnName$,   $/ when attribute.isHistorized
-            cast(ISNULL(CASE
-                WHEN @updated_$attribute.positingColumnName$ = 1 THEN i.$attribute.positingColumnName$
-                WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$   $/ when attribute.isHistorized
-            END, @now) as $schema.metadata.positingRange$),
-            ISNULL(CASE
-                WHEN @updated_$attribute.positorColumnName$ = 1 THEN i.$attribute.positorColumnName$
-                ELSE i.$schema.metadata.positorSuffix$
-            END, 0),
-            $schema.metadata.deleteReliability$
+$/ use selectedColumns
         FROM
             inserted i
         JOIN
@@ -568,25 +571,7 @@ $/ endif
             $attribute.reliabilityColumnName$
         )
         SELECT
-$/ if schema.METADATA
-            ISNULL(CASE
-                WHEN @updated_$nexus.metadataColumnName$ = 1 AND @updated_$attribute.metadataColumnName$ = 0
-                THEN i.$nexus.metadataColumnName$
-                ELSE i.$attribute.metadataColumnName$
-            END, i.$nexus.metadataColumnName$),
-$/ endif
-            p.$attribute.entityReferenceName$,
-            p.$attribute.valueColumnName$,
-            p.$attribute.changingColumnName$,   $/ when attribute.isHistorized
-            cast(ISNULL(CASE
-                WHEN @updated_$attribute.positingColumnName$ = 1 THEN i.$attribute.positingColumnName$
-                WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$   $/ when attribute.isHistorized
-            END, @now) as $schema.metadata.positingRange$),
-            ISNULL(CASE
-                WHEN @updated_$attribute.positorColumnName$ = 1 THEN i.$attribute.positorColumnName$
-                ELSE i.$schema.metadata.positorSuffix$
-            END, 0),
-            $schema.metadata.deleteReliability$
+$/ use selectedColumns
         FROM
             inserted i
         JOIN

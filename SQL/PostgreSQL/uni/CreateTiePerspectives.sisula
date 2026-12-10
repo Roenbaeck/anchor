@@ -3,6 +3,34 @@
 -- tie perspectives: latest (l), point-in-time (p), now (n), difference (d),
 -- and equivalence variants (el, ep, en, ed).
 --
+$/ define selectedColumns
+            t.*,
+$/ if tie.identifiers
+            max(t."$tie.changingColumnName$") OVER (
+                PARTITION BY
+$/ foreach role in tie.identifiers
+                    t."$role.columnName$"${not role.last() ? ","}$
+$/ endfor
+            ) AS "latest"
+$/ else
+$/ foreach role in tie.anchorRoles
+            max(t."$tie.changingColumnName$") OVER (PARTITION BY t."$role.columnName$") AS "latest$role.columnName$"${not role.last() ? ","}$
+$/ endfor
+$/ endif
+$/ enddefine
+$/ define returnedColumns
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
+$/ foreach role in tie.roles
+$/ if role.knot
+    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
+    "$role.knotValueColumnName$" $role.knot.dataRange$,
+    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
+$/ endif
+    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
+$/ endfor
+$/ enddefine
 $/ foreach tie in schema.ties
 -- Latest perspective -------------------------------------------------------------------------------------------------
 -----------------------------------------------------------------------------------------------------------------------
@@ -39,19 +67,7 @@ $/ if tie.isHistorized
     (
         -- the latest changing time of the identifiers (of each anchor, in a tie without identifiers), as a column
         SELECT
-            t.*,
-$/ if tie.identifiers
-            max(t."$tie.changingColumnName$") OVER (
-                PARTITION BY
-$/ foreach role in tie.identifiers
-                    t."$role.columnName$"${not role.last() ? ","}$
-$/ endfor
-            ) AS "latest"
-$/ else
-$/ foreach role in tie.anchorRoles
-            max(t."$tie.changingColumnName$") OVER (PARTITION BY t."$role.columnName$") AS "latest$role.columnName$"${not role.last() ? ","}$
-$/ endfor
-$/ endif
+$/ use selectedColumns
         FROM
             $tie.capsule$."$tie.name$" t
     ) tie
@@ -86,17 +102,7 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."p$tie.name$" (
     changingTimepoint $schema.metadata.chronon$
 )
 RETURNS TABLE (
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
-    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
-$/ foreach role in tie.roles
-$/ if role.knot
-    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
-    "$role.knotValueColumnName$" $role.knot.dataRange$,
-    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
-$/ endfor
+$/ use returnedColumns
 )
 AS
 $$
@@ -117,19 +123,7 @@ $/ if tie.isHistorized
     (
         -- the latest changing time of the identifiers (of each anchor, in a tie without identifiers), as a column
         SELECT
-            t.*,
-$/ if tie.identifiers
-            max(t."$tie.changingColumnName$") OVER (
-                PARTITION BY
-$/ foreach role in tie.identifiers
-                    t."$role.columnName$"${not role.last() ? ","}$
-$/ endfor
-            ) AS "latest"
-$/ else
-$/ foreach role in tie.anchorRoles
-            max(t."$tie.changingColumnName$") OVER (PARTITION BY t."$role.columnName$") AS "latest$role.columnName$"${not role.last() ? ","}$
-$/ endfor
-$/ endif
+$/ use selectedColumns
         FROM
             $tie.capsule$."$tie.name$" t
         WHERE
@@ -226,17 +220,7 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."ep$tie.name$" (
     changingTimepoint $schema.metadata.chronon$
 )
 RETURNS TABLE (
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
-    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
-$/ foreach role in tie.roles
-$/ if role.knot
-    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
-    "$role.knotValueColumnName$" $role.knot.dataRange$,
-    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
-$/ endfor
+$/ use returnedColumns
 )
 AS
 $$
@@ -257,19 +241,7 @@ $/ if tie.isHistorized
     (
         -- the latest changing time of the identifiers (of each anchor, in a tie without identifiers), as a column
         SELECT
-            t.*,
-$/ if tie.identifiers
-            max(t."$tie.changingColumnName$") OVER (
-                PARTITION BY
-$/ foreach role in tie.identifiers
-                    t."$role.columnName$"${not role.last() ? ","}$
-$/ endfor
-            ) AS "latest"
-$/ else
-$/ foreach role in tie.anchorRoles
-            max(t."$tie.changingColumnName$") OVER (PARTITION BY t."$role.columnName$") AS "latest$role.columnName$"${not role.last() ? ","}$
-$/ endfor
-$/ endif
+$/ use selectedColumns
         FROM
             $tie.capsule$."$tie.name$" t
         WHERE
@@ -306,17 +278,7 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."el$tie.name$" (
     equivalent $schema.metadata.equivalentRange$
 )
 RETURNS TABLE (
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
-    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
-$/ foreach role in tie.roles
-$/ if role.knot
-    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
-    "$role.knotValueColumnName$" $role.knot.dataRange$,
-    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
-$/ endfor
+$/ use returnedColumns
 )
 AS
 $$
@@ -331,17 +293,7 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."en$tie.name$" (
     equivalent $schema.metadata.equivalentRange$
 )
 RETURNS TABLE (
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
-    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
-$/ foreach role in tie.roles
-$/ if role.knot
-    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
-    "$role.knotValueColumnName$" $role.knot.dataRange$,
-    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
-$/ endfor
+$/ use returnedColumns
 )
 AS
 $$

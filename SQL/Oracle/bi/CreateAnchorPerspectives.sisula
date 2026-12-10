@@ -17,6 +17,24 @@
 --
 -- A table alias is written inside double quotes: a mnemonic can be a word that Oracle reserves.
 --
+$/ define selectedColumns
+                        an.$attribute.metadataColumnName$,   $/ when schema.METADATA
+                        po.$attribute.identityColumnName$,
+                        an.$attribute.positingColumnName$,
+                        an.$attribute.reliabilityColumnName$,
+                        po.$attribute.entityReferenceName$,
+                        po.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
+$/ if attribute.isHistorized
+                        po.$attribute.valueColumnName$,
+                        po.$attribute.changingColumnName$,
+$/ else
+                        po.$attribute.valueColumnName$,
+$/ endif
+                        ROW_NUMBER() OVER (
+                            PARTITION BY po.$attribute.identityColumnName$
+                            ORDER BY an.$attribute.positingColumnName$ DESC
+                        ) AS rewindRank
+$/ enddefine
 $/ foreach anchor in schema.anchors
 $/ if anchor.attributes
 -- Time traveling perspective -----------------------------------------------------------------------------------------
@@ -65,22 +83,7 @@ $/ foreach attribute in anchor.attributes
                     ) AS pickRank
                 FROM (
                     SELECT
-                        an.$attribute.metadataColumnName$,   $/ when schema.METADATA
-                        po.$attribute.identityColumnName$,
-                        an.$attribute.positingColumnName$,
-                        an.$attribute.reliabilityColumnName$,
-                        po.$attribute.entityReferenceName$,
-                        po.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
-$/ if attribute.isHistorized
-                        po.$attribute.valueColumnName$,
-                        po.$attribute.changingColumnName$,
-$/ else
-                        po.$attribute.valueColumnName$,
-$/ endif
-                        ROW_NUMBER() OVER (
-                            PARTITION BY po.$attribute.identityColumnName$
-                            ORDER BY an.$attribute.positingColumnName$ DESC
-                        ) AS rewindRank
+$/ use selectedColumns
                     FROM
                         $attribute.qualifier$$attribute.positName$ po
                     JOIN
@@ -161,22 +164,7 @@ $/ foreach attribute in anchor.attributes
                     ) AS pickRank
                 FROM (
                     SELECT
-                        an.$attribute.metadataColumnName$,   $/ when schema.METADATA
-                        po.$attribute.identityColumnName$,
-                        an.$attribute.positingColumnName$,
-                        an.$attribute.reliabilityColumnName$,
-                        po.$attribute.entityReferenceName$,
-                        po.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
-$/ if attribute.isHistorized
-                        po.$attribute.valueColumnName$,
-                        po.$attribute.changingColumnName$,
-$/ else
-                        po.$attribute.valueColumnName$,
-$/ endif
-                        ROW_NUMBER() OVER (
-                            PARTITION BY po.$attribute.identityColumnName$
-                            ORDER BY an.$attribute.positingColumnName$ DESC
-                        ) AS rewindRank
+$/ use selectedColumns
                     FROM
                         $attribute.qualifier$$attribute.positName$ po
                     JOIN

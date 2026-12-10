@@ -23,6 +23,29 @@
 --
 -- @equivalent the equivalent for which to retrieve data
 --
+$/ define selectedColumns
+    [$anchor.mnemonic$].$anchor.identityColumnName$,
+    [$anchor.mnemonic$].$anchor.metadataColumnName$,   $/ when schema.METADATA
+$/ foreach attribute in anchor.attributes
+    [$attribute.mnemonic$].$attribute.entityReferenceName$,   $/ when schema.IMPROVED
+    [$attribute.mnemonic$].$attribute.metadataColumnName$,   $/ when schema.METADATA
+    [$attribute.mnemonic$].$attribute.changingColumnName$,   $/ when attribute.timeRange
+    [$attribute.mnemonic$].$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
+$/ if attribute.isKnotted
+    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
+    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,   $/ when attribute.knot.isEquivalent
+    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,   $/ when schema.KNOT_ALIASES
+    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
+    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
+$/ endif
+    [$attribute.mnemonic$].$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
+$/ if attribute.encryptionGroup
+    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$${not attribute.last() ? ","}$
+$/ else
+    [$attribute.mnemonic$].$attribute.valueColumnName$${not attribute.last() ? ","}$
+$/ endif
+$/ endfor
+$/ enddefine
 $/ foreach anchor in schema.anchors
 $/ if anchor.attributes
 -- Drop perspectives --------------------------------------------------------------------------------------------------
@@ -114,27 +137,7 @@ CREATE FUNCTION [$anchor.capsule$].[p$anchor.name$] (
 )
 RETURNS TABLE WITH SCHEMABINDING AS RETURN
 SELECT
-    [$anchor.mnemonic$].$anchor.identityColumnName$,
-    [$anchor.mnemonic$].$anchor.metadataColumnName$,   $/ when schema.METADATA
-$/ foreach attribute in anchor.attributes
-    [$attribute.mnemonic$].$attribute.entityReferenceName$,   $/ when schema.IMPROVED
-    [$attribute.mnemonic$].$attribute.metadataColumnName$,   $/ when schema.METADATA
-    [$attribute.mnemonic$].$attribute.changingColumnName$,   $/ when attribute.timeRange
-    [$attribute.mnemonic$].$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
-$/ if attribute.isKnotted
-    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
-    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,   $/ when attribute.knot.isEquivalent
-    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,   $/ when schema.KNOT_ALIASES
-    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
-    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
-$/ endif
-    [$attribute.mnemonic$].$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
-$/ if attribute.encryptionGroup
-    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$${not attribute.last() ? ","}$
-$/ else
-    [$attribute.mnemonic$].$attribute.valueColumnName$${not attribute.last() ? ","}$
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$anchor.capsule$].[$anchor.name$] [$anchor.mnemonic$]
 $/ foreach attribute in anchor.attributes
@@ -232,27 +235,7 @@ CREATE FUNCTION [$anchor.capsule$].[el$anchor.name$] (
 )
 RETURNS TABLE WITH SCHEMABINDING AS RETURN
 SELECT
-    [$anchor.mnemonic$].$anchor.identityColumnName$,
-    [$anchor.mnemonic$].$anchor.metadataColumnName$,   $/ when schema.METADATA
-$/ foreach attribute in anchor.attributes
-    [$attribute.mnemonic$].$attribute.entityReferenceName$,   $/ when schema.IMPROVED
-    [$attribute.mnemonic$].$attribute.metadataColumnName$,   $/ when schema.METADATA
-    [$attribute.mnemonic$].$attribute.changingColumnName$,   $/ when attribute.timeRange
-    [$attribute.mnemonic$].$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
-$/ if attribute.isKnotted
-    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
-    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,   $/ when attribute.knot.isEquivalent
-    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,   $/ when schema.KNOT_ALIASES
-    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
-    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
-$/ endif
-    [$attribute.mnemonic$].$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
-$/ if attribute.encryptionGroup
-    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$${not attribute.last() ? ","}$
-$/ else
-    [$attribute.mnemonic$].$attribute.valueColumnName$${not attribute.last() ? ","}$
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$anchor.capsule$].[$anchor.name$] [$anchor.mnemonic$]
 $/ foreach attribute in anchor.attributes
@@ -296,27 +279,7 @@ CREATE FUNCTION [$anchor.capsule$].[ep$anchor.name$] (
 )
 RETURNS TABLE WITH SCHEMABINDING AS RETURN
 SELECT
-    [$anchor.mnemonic$].$anchor.identityColumnName$,
-    [$anchor.mnemonic$].$anchor.metadataColumnName$,   $/ when schema.METADATA
-$/ foreach attribute in anchor.attributes
-    [$attribute.mnemonic$].$attribute.entityReferenceName$,   $/ when schema.IMPROVED
-    [$attribute.mnemonic$].$attribute.metadataColumnName$,   $/ when schema.METADATA
-    [$attribute.mnemonic$].$attribute.changingColumnName$,   $/ when attribute.timeRange
-    [$attribute.mnemonic$].$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
-$/ if attribute.isKnotted
-    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
-    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,   $/ when attribute.knot.isEquivalent
-    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,   $/ when schema.KNOT_ALIASES
-    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
-    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
-$/ endif
-    [$attribute.mnemonic$].$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
-$/ if attribute.encryptionGroup
-    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$${not attribute.last() ? ","}$
-$/ else
-    [$attribute.mnemonic$].$attribute.valueColumnName$${not attribute.last() ? ","}$
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$anchor.capsule$].[$anchor.name$] [$anchor.mnemonic$]
 $/ foreach attribute in anchor.attributes

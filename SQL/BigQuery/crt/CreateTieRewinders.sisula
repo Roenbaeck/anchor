@@ -3,6 +3,22 @@
 -- CRT rewinders over changing and positing time with positor-aware annex selection: the view of the positor given,
 -- or of all of them for null.
 --
+$/ define selectedColumns
+    a.`$tie.metadataColumnName$`,   $/ when schema.METADATA
+    p.`$tie.identityColumnName$`,
+$/ foreach role in tie.roles
+    p.`$role.columnName$`,
+$/ endfor
+    p.`$tie.changingColumnName$`,   $/ when tie.isHistorized
+    a.`$tie.positingColumnName$`,
+    a.`$tie.positorColumnName$`,
+    a.`$tie.reliabilityColumnName$`,
+    CASE
+        WHEN a.`$tie.reliabilityColumnName$` > $schema.metadata.deleteReliability$ THEN '+'
+        WHEN a.`$tie.reliabilityColumnName$` = $schema.metadata.deleteReliability$ THEN '?'
+        ELSE '-'
+    END AS `$tie.assertionColumnName$`
+$/ enddefine
 $/ foreach tie in schema.ties
 $/ if tie.isHistorized
 CREATE OR REPLACE TABLE FUNCTION $tie.capsule$.`r$tie.positName$` (
@@ -66,20 +82,7 @@ CREATE OR REPLACE TABLE FUNCTION $tie.capsule$.`r$tie.name$` (
 )
 AS (
 SELECT
-    a.`$tie.metadataColumnName$`,   $/ when schema.METADATA
-    p.`$tie.identityColumnName$`,
-$/ foreach role in tie.roles
-    p.`$role.columnName$`,
-$/ endfor
-    p.`$tie.changingColumnName$`,   $/ when tie.isHistorized
-    a.`$tie.positingColumnName$`,
-    a.`$tie.positorColumnName$`,
-    a.`$tie.reliabilityColumnName$`,
-    CASE
-        WHEN a.`$tie.reliabilityColumnName$` > $schema.metadata.deleteReliability$ THEN '+'
-        WHEN a.`$tie.reliabilityColumnName$` = $schema.metadata.deleteReliability$ THEN '?'
-        ELSE '-'
-    END AS `$tie.assertionColumnName$`
+$/ use selectedColumns
 FROM
 $/ if tie.isHistorized
     $tie.capsule$.`r$tie.positName$`(changingTimepoint) p $--$
@@ -108,20 +111,7 @@ CREATE OR REPLACE TABLE FUNCTION $tie.capsule$.`f$tie.name$` (
 )
 AS (
 SELECT
-    a.`$tie.metadataColumnName$`,   $/ when schema.METADATA
-    p.`$tie.identityColumnName$`,
-$/ foreach role in tie.roles
-    p.`$role.columnName$`,
-$/ endfor
-    p.`$tie.changingColumnName$`,   $/ when tie.isHistorized
-    a.`$tie.positingColumnName$`,
-    a.`$tie.positorColumnName$`,
-    a.`$tie.reliabilityColumnName$`,
-    CASE
-        WHEN a.`$tie.reliabilityColumnName$` > $schema.metadata.deleteReliability$ THEN '+'
-        WHEN a.`$tie.reliabilityColumnName$` = $schema.metadata.deleteReliability$ THEN '?'
-        ELSE '-'
-    END AS `$tie.assertionColumnName$`
+$/ use selectedColumns
 FROM
 $/ if tie.isHistorized
     $tie.capsule$.`f$tie.positName$`(changingTimepoint) p $--$

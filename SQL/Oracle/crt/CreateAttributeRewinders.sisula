@@ -18,6 +18,25 @@
 -- @changingTimepoint the point in changing time to rewind to
 -- @positingTimepoint the point in positing time to rewind to
 --
+$/ define selectedColumns
+                a.$attribute.metadataColumnName$,   $/ when schema.METADATA
+                p.$attribute.identityColumnName$,
+                a.$attribute.positingColumnName$,
+                a.$attribute.positorColumnName$,
+                a.$attribute.reliabilityColumnName$,
+                a.$attribute.assertionColumnName$,
+                p.$attribute.entityReferenceName$,
+                p.$attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
+                p.$attribute.valueColumnName$,
+                p.$attribute.changingColumnName$,
+                ROW_NUMBER() OVER (
+                    PARTITION BY
+                        p.$attribute.identityColumnName$,
+                        a.$attribute.positorColumnName$
+                    ORDER BY
+                        a.$attribute.positingColumnName$ DESC
+                ) AS rowNumber
+$/ enddefine
 $/ foreach attribute in schema.attributes
 $/ if attribute.isHistorized
 -- Attribute posit rewinder -------------------------------------------------------------------------------------------
@@ -113,23 +132,7 @@ BEGIN
             $attribute.changingColumnName$
         FROM (
             SELECT
-                a.$attribute.metadataColumnName$,   $/ when schema.METADATA
-                p.$attribute.identityColumnName$,
-                a.$attribute.positingColumnName$,
-                a.$attribute.positorColumnName$,
-                a.$attribute.reliabilityColumnName$,
-                a.$attribute.assertionColumnName$,
-                p.$attribute.entityReferenceName$,
-                p.$attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
-                p.$attribute.valueColumnName$,
-                p.$attribute.changingColumnName$,
-                ROW_NUMBER() OVER (
-                    PARTITION BY
-                        p.$attribute.identityColumnName$,
-                        a.$attribute.positorColumnName$
-                    ORDER BY
-                        a.$attribute.positingColumnName$ DESC
-                ) AS rowNumber
+$/ use selectedColumns
             FROM
                 $attribute.qualifier$$attribute.positName$ p
             JOIN
@@ -172,23 +175,7 @@ BEGIN
             $attribute.changingColumnName$
         FROM (
             SELECT
-                a.$attribute.metadataColumnName$,   $/ when schema.METADATA
-                p.$attribute.identityColumnName$,
-                a.$attribute.positingColumnName$,
-                a.$attribute.positorColumnName$,
-                a.$attribute.reliabilityColumnName$,
-                a.$attribute.assertionColumnName$,
-                p.$attribute.entityReferenceName$,
-                p.$attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
-                p.$attribute.valueColumnName$,
-                p.$attribute.changingColumnName$,
-                ROW_NUMBER() OVER (
-                    PARTITION BY
-                        p.$attribute.identityColumnName$,
-                        a.$attribute.positorColumnName$
-                    ORDER BY
-                        a.$attribute.positingColumnName$ DESC
-                ) AS rowNumber
+$/ use selectedColumns
             FROM
                 $attribute.qualifier$$attribute.positName$ p
             JOIN

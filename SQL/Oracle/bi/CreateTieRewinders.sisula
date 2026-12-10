@@ -10,6 +10,22 @@
 -- @changingTimepoint the point in changing time to rewind to
 -- @positingTimepoint the point in positing time to rewind to
 --
+$/ define selectedColumns
+                a.$tie.metadataColumnName$,   $/ when schema.METADATA
+                p.$tie.identityColumnName$,
+$/ foreach role in tie.roles
+                p.$role.columnName$,
+$/ endfor
+                p.$tie.changingColumnName$,   $/ when tie.isHistorized
+                a.$tie.positingColumnName$,
+                a.$tie.reliabilityColumnName$,
+                ROW_NUMBER() OVER (
+                    PARTITION BY
+                        p.$tie.identityColumnName$
+                    ORDER BY
+                        a.$tie.positingColumnName$ DESC
+                ) AS rowNumber
+$/ enddefine
 $/ foreach tie in schema.ties
 $/ if tie.isHistorized
 -- Tie posit rewinder -------------------------------------------------------------------------------------------------
@@ -99,20 +115,7 @@ $/ endfor
             $tie.reliabilityColumnName$
         FROM (
             SELECT
-                a.$tie.metadataColumnName$,   $/ when schema.METADATA
-                p.$tie.identityColumnName$,
-$/ foreach role in tie.roles
-                p.$role.columnName$,
-$/ endfor
-                p.$tie.changingColumnName$,   $/ when tie.isHistorized
-                a.$tie.positingColumnName$,
-                a.$tie.reliabilityColumnName$,
-                ROW_NUMBER() OVER (
-                    PARTITION BY
-                        p.$tie.identityColumnName$
-                    ORDER BY
-                        a.$tie.positingColumnName$ DESC
-                ) AS rowNumber
+$/ use selectedColumns
             FROM
                 $tie.qualifier$$tie.positName$ p
             JOIN
@@ -152,20 +155,7 @@ $/ endfor
             $tie.reliabilityColumnName$
         FROM (
             SELECT
-                a.$tie.metadataColumnName$,   $/ when schema.METADATA
-                p.$tie.identityColumnName$,
-$/ foreach role in tie.roles
-                p.$role.columnName$,
-$/ endfor
-                p.$tie.changingColumnName$,   $/ when tie.isHistorized
-                a.$tie.positingColumnName$,
-                a.$tie.reliabilityColumnName$,
-                ROW_NUMBER() OVER (
-                    PARTITION BY
-                        p.$tie.identityColumnName$
-                    ORDER BY
-                        a.$tie.positingColumnName$ DESC
-                ) AS rowNumber
+$/ use selectedColumns
             FROM
                 $tie.qualifier$$tie.positName$ p
             JOIN

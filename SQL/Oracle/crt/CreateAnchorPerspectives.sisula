@@ -16,6 +16,22 @@
 --
 -- A table alias is written inside double quotes: a mnemonic can be a word that Oracle reserves.
 --
+$/ define selectedColumns
+                            an.$attribute.metadataColumnName$,   $/ when schema.METADATA
+                            po.$attribute.identityColumnName$,
+                            an.$attribute.positingColumnName$,
+                            an.$attribute.positorColumnName$,
+                            an.$attribute.reliabilityColumnName$,
+                            an.$attribute.assertionColumnName$,
+                            po.$attribute.entityReferenceName$,
+                            po.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
+                            po.$attribute.valueColumnName$,
+                            po.$attribute.changingColumnName$,   $/ when attribute.isHistorized
+                            ROW_NUMBER() OVER (
+                                PARTITION BY po.$attribute.identityColumnName$, an.$attribute.positorColumnName$
+                                ORDER BY an.$attribute.positingColumnName$ DESC
+                            ) AS rewindRank
+$/ enddefine
 $/ foreach anchor in schema.anchors
 $/ if anchor.attributes
 -- Time traveling perspective -----------------------------------------------------------------------------------------
@@ -85,20 +101,7 @@ $/ if attribute.isHistorized
 $/ endif
                     FROM (
                         SELECT
-                            an.$attribute.metadataColumnName$,   $/ when schema.METADATA
-                            po.$attribute.identityColumnName$,
-                            an.$attribute.positingColumnName$,
-                            an.$attribute.positorColumnName$,
-                            an.$attribute.reliabilityColumnName$,
-                            an.$attribute.assertionColumnName$,
-                            po.$attribute.entityReferenceName$,
-                            po.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
-                            po.$attribute.valueColumnName$,
-                            po.$attribute.changingColumnName$,   $/ when attribute.isHistorized
-                            ROW_NUMBER() OVER (
-                                PARTITION BY po.$attribute.identityColumnName$, an.$attribute.positorColumnName$
-                                ORDER BY an.$attribute.positingColumnName$ DESC
-                            ) AS rewindRank
+$/ use selectedColumns
                         FROM
                             $attribute.qualifier$$attribute.positName$ po
                         JOIN
@@ -210,20 +213,7 @@ $/ if attribute.isHistorized
 $/ endif
                     FROM (
                         SELECT
-                            an.$attribute.metadataColumnName$,   $/ when schema.METADATA
-                            po.$attribute.identityColumnName$,
-                            an.$attribute.positingColumnName$,
-                            an.$attribute.positorColumnName$,
-                            an.$attribute.reliabilityColumnName$,
-                            an.$attribute.assertionColumnName$,
-                            po.$attribute.entityReferenceName$,
-                            po.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
-                            po.$attribute.valueColumnName$,
-                            po.$attribute.changingColumnName$,   $/ when attribute.isHistorized
-                            ROW_NUMBER() OVER (
-                                PARTITION BY po.$attribute.identityColumnName$, an.$attribute.positorColumnName$
-                                ORDER BY an.$attribute.positingColumnName$ DESC
-                            ) AS rewindRank
+$/ use selectedColumns
                         FROM
                             $attribute.qualifier$$attribute.positName$ po
                         JOIN
