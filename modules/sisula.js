@@ -13,6 +13,16 @@ var RE_ENDFOR = /^\s*\$\/\s*endfor\s*$/i;
 var RE_IF = /^\s*\$\/\s*if\s+(.+?)\s*$/i;
 var RE_ENDIF = /^\s*\$\/\s*endif\s*$/i;
 var RE_ELSE = /^\s*\$\/\s*else\s*$/i;
+var RE_ELIF = /^\s*\$\/\s*elif\s+(.+?)\s*$/i;
+// A line guard, "<content> $/ when <condition>": the content (without the spaces before the guard) and the condition.
+var RE_WHEN = /^([\s\S]*?)[ \t]*\$\/[ \t]*when\b([\s\S]*)$/i;
+var RE_HAS_WHEN = /\$\/\s*when\b/i;
+// Fragments: "$/ define <name>" ... "$/ enddefine", and "$/ use <name>" where the lines are wanted.
+var RE_DEFINE_ANY = /^\s*\$\/\s*define\b/i;
+var RE_DEFINE = /^\s*\$\/\s*define\s+(\w+)\s*$/i;
+var RE_ENDDEFINE = /^\s*\$\/\s*enddefine\s*$/i;
+var RE_USE_ANY = /^\s*\$\/\s*use\b/i;
+var RE_USE = /^\s*\$\/\s*use\s+(\w+)\s*$/i;
 var RE_COMMENT_LINE = /^\s*\$-.*$/;
 var RE_INLINE_COMMENT = /\$-.*?-\$/g;
 
@@ -20,10 +30,12 @@ var RE_INLINE_COMMENT = /\$-.*?-\$/g;
 var PATH_SEGMENT = "(?:" + pathCharacterPattern() + ")+(?:\\[[0-9]+\\])?";
 var PATH_SOURCE = PATH_SEGMENT + "(?:\\." + PATH_SEGMENT + ")*(?:\\(\\))?";
 // In a condition two adjacent quote-delimited spans also cover a doubled quote inside a string.
-// Recognize malformed branches in a closed token too, but leave ordinary ${...} text alone.
+// A branch is a string literal or a path. Recognize malformed branches in a closed token too, but
+// leave ordinary ${...} text alone.
 var STRING_SOURCE = '"(?:[^"\\r\\n]|"")*"';
+var BRANCH_SOURCE = '(?:' + STRING_SOURCE + '|' + PATH_SOURCE + ')';
 var CONDITIONAL_SOURCE = '\\$\\{((?:[^"{}?\\r\\n]|"[^"\\r\\n]*")*)\\?' +
-    '(?:[ \\t]*(' + STRING_SOURCE + ')[ \\t]*(?::[ \\t]*(' + STRING_SOURCE + ')[ \\t]*)?|[^{}\\r\\n]*)\\}\\$';
+    '(?:[ \\t]*(' + BRANCH_SOURCE + ')[ \\t]*(?::[ \\t]*(' + BRANCH_SOURCE + ')[ \\t]*)?|[^{}\\r\\n]*)\\}\\$';
 var RE_CONDITIONAL = new RegExp(CONDITIONAL_SOURCE, "g");
 var TOKEN_PATTERN = new RegExp(
     "\\$'(" + PATH_SOURCE + ")'\\$" +
@@ -40,10 +52,23 @@ var RE_NOT = /^(?:not\s+|!(?!=)\s*)([\s\S]+)$/i;
 // Longest first: ">=" and "<=" contain "=", so "=" must be tried after them, and ">" and "<" last.
 var COMPARISON_OPS = ["==", "!=", ">=", "<=", "=", ">", "<"];
 
+// The fragments of the template being rendered, by name, and the names of those being used (to refuse a fragment that
+// uses itself). A fragment belongs to one call of sisulate.
+var fragments = null;
+var fragmentsInUse = null;
+
 function sisulate(template, bindings) {
     if (template == null) return null;
     var ctx = parseJSON(bindings || "{}");
-    return render(template, ctx);
+    var outerFragments = fragments, outerInUse = fragmentsInUse;
+    fragments = {};
+    fragmentsInUse = [];
+    try {
+        return render(template, ctx);
+    } finally {
+        fragments = outerFragments;
+        fragmentsInUse = outerInUse;
+    }
 }
 
 function render(tpl, ctx, loopVars) {
@@ -122,6 +147,22 @@ function opensBlockForeach(line) {
     return RE_FOREACH.test(line) && !/\$\/\s*endfor/i.test(line);
 }
 
+// "<content> $/ when <condition>" (found on the directive view of the line, so that a guard written in the literal of a
+// conditional token is text): the content, without the guard and the spaces before it, and the condition. A guard decides
+// on a line of content: a guard without a condition, or on a directive, is an error.
+function splitLineGuard(line, syntax) {
+    var m = RE_WHEN.exec(syntax);
+    var content = line.substring(0, m[1].length);
+    var condition = line.substring(line.length - m[2].length).trim();
+    if (!condition) throw new Error('Sisula: a line guard "$/ when" needs a condition: ' + line.trim());
+    var contentSyntax = syntax.substring(0, m[1].length);
+    if (opensBlockIf(contentSyntax) || opensBlockForeach(contentSyntax) || RE_ELSE.test(contentSyntax) || RE_ELIF.test(contentSyntax) ||
+        RE_ENDIF.test(contentSyntax) || RE_ENDFOR.test(contentSyntax) || RE_DEFINE_ANY.test(contentSyntax) || RE_ENDDEFINE.test(contentSyntax)) {
+        throw new Error('Sisula: a line guard "$/ when" decides on a line of content, not on a directive: ' + line.trim());
+    }
+    return { content: content, condition: condition };
+}
+
 function stripInlineComments(line, syntax) {
     if (line === syntax) return line.replace(RE_INLINE_COMMENT, "");
     var parts = [], end = 0, m;
@@ -155,6 +196,63 @@ function renderScript(text, ctx, loopVars) {
         if (syntax.indexOf("$-") >= 0) {
             line = stripInlineComments(line, syntax);
             syntax = directiveView(line);
+        }
+
+        // A line guard keeps its line, without the guard, when the condition holds, and leaves it out, newline and all,
+        // when it does not.
+        if (RE_HAS_WHEN.test(syntax)) {
+            var guard = splitLineGuard(line, syntax);
+            if (!evalConditionInContext(guard.condition, ctx, loopVars)) {
+                pos = hasNewline ? (lineEnd + 1) : text.length;
+                continue;
+            }
+            line = guard.content;
+            syntax = directiveView(line);
+        }
+
+        // "$/ define <name>" ... "$/ enddefine": the lines are kept under the name, not rendered here
+        if (RE_DEFINE_ANY.test(syntax)) {
+            var mDefine = RE_DEFINE.exec(line);
+            if (!mDefine) throw new Error('Sisula: expected "$/ define <name>": ' + line.trim());
+            pos = hasNewline ? (lineEnd + 1) : text.length;
+            var defineStart = pos, defineEnd = -1;
+            while (pos < text.length) {
+                var nextLineEnd = text.indexOf("\n", pos);
+                var nl = nextLineEnd >= 0;
+                var stop = nl ? nextLineEnd : text.length;
+                var stopTrim = stop;
+                if (stopTrim > pos && text[stopTrim - 1] === "\r") stopTrim--;
+                var innerLine = text.substring(pos, stopTrim);
+                if (RE_DEFINE_ANY.test(innerLine)) throw new Error('Sisula: a fragment is defined inside the fragment "' + mDefine[1] + '": ' + innerLine.trim());
+                if (RE_ENDDEFINE.test(innerLine)) {
+                    defineEnd = pos;
+                    pos = nl ? (nextLineEnd + 1) : text.length;
+                    break;
+                }
+                pos = nl ? (nextLineEnd + 1) : text.length;
+            }
+            if (defineEnd < 0) throw new Error('Sisula: "$/ define ' + mDefine[1] + '" has no "$/ enddefine".');
+            fragments[mDefine[1]] = text.substring(defineStart, defineEnd);
+            continue;
+        }
+        if (RE_ENDDEFINE.test(syntax)) throw new Error('Sisula: "$/ enddefine" without "$/ define".');
+        // "$/ use <name>": the lines of the fragment, rendered here with the variables that are in scope here
+        if (RE_USE_ANY.test(syntax)) {
+            var mUse = RE_USE.exec(line);
+            if (!mUse) throw new Error('Sisula: expected "$/ use <name>": ' + line.trim());
+            var fragmentName = mUse[1];
+            if (!fragments || !Object.prototype.hasOwnProperty.call(fragments, fragmentName)) {
+                throw new Error('Sisula: unknown fragment "' + fragmentName + '" (a fragment is defined with "$/ define" before it is used).');
+            }
+            if (fragmentsInUse.indexOf(fragmentName) >= 0) throw new Error('Sisula: the fragment "' + fragmentName + '" uses itself.');
+            fragmentsInUse.push(fragmentName);
+            try {
+                sb.push(renderScript(fragments[fragmentName], ctx, loopVars));
+            } finally {
+                fragmentsInUse.pop();
+            }
+            pos = hasNewline ? (lineEnd + 1) : text.length;
+            continue;
         }
 
         var mForInline = RE_FOREACH_INLINE.exec(syntax);
@@ -232,6 +330,7 @@ function renderScript(text, ctx, loopVars) {
             var trueBodyEnd = -1;
             var elseBodyStart = -1;
             var endIfStart = -1;
+            var elifs = [];
             while (pos < text.length && depth > 0) {
                 var nextLineEnd = text.indexOf("\n", pos);
                 var nl = nextLineEnd >= 0;
@@ -241,9 +340,18 @@ function renderScript(text, ctx, loopVars) {
                 var innerLine = text.substring(pos, stopTrim);
 
                 if (opensBlockIf(directiveView(innerLine))) depth++;
-                else if (depth === 1 && RE_ELSE.test(innerLine)) {
+                else if (depth === 1 && RE_ELIF.test(innerLine)) {
+                    if (elseFound) throw new Error('Sisula: "$/ elif" after "$/ else": ' + innerLine.trim());
+                    if (elifs.length) elifs[elifs.length - 1].end = pos;
+                    else trueBodyEnd = pos;
+                    var elifCondition = RE_ELIF.exec(innerLine)[1].trim();
+                    pos = nl ? (nextLineEnd + 1) : text.length;
+                    elifs.push({ condition: elifCondition, start: pos, end: -1 });
+                    continue;
+                } else if (depth === 1 && RE_ELSE.test(innerLine)) {
                     elseFound = true;
-                    trueBodyEnd = pos;
+                    if (!elifs.length) trueBodyEnd = pos;
+                    else if (elifs[elifs.length - 1].end < 0) elifs[elifs.length - 1].end = pos;
                     pos = nl ? (nextLineEnd + 1) : text.length;
                     elseBodyStart = pos;
                     continue;
@@ -261,7 +369,8 @@ function renderScript(text, ctx, loopVars) {
                 }
             }
             if (endIfStart < 0) endIfStart = pos;
-            if (!elseFound) trueBodyEnd = endIfStart;
+            if (elifs.length && elifs[elifs.length - 1].end < 0) elifs[elifs.length - 1].end = endIfStart;
+            if (!elseFound && !elifs.length) trueBodyEnd = endIfStart;
             else if (trueBodyEnd < 0) trueBodyEnd = endIfStart;
 
             var trueBody = text.substring(bodyStart, trueBodyEnd);
@@ -270,9 +379,15 @@ function renderScript(text, ctx, loopVars) {
                 elseBody = text.substring(elseBodyStart, endIfStart);
             }
 
+            // the conditions are tested in order, and the first that holds decides
             var condition = mIf[1].trim();
-            var condResult = evalConditionInContext(condition, ctx, loopVars);
-            var branchBody = condResult ? trueBody : elseBody;
+            var branchBody = null;
+            if (evalConditionInContext(condition, ctx, loopVars)) branchBody = trueBody;
+            for (var elifIndex = 0; branchBody === null && elifIndex < elifs.length; elifIndex++) {
+                var elif = elifs[elifIndex];
+                if (evalConditionInContext(elif.condition, ctx, loopVars)) branchBody = text.substring(elif.start, elif.end);
+            }
+            if (branchBody === null) branchBody = elseBody;
             if (branchBody) {
                 sb.push(renderScript(branchBody, ctx, loopVars));
             }
@@ -537,10 +652,12 @@ function renderInline(text, ctx, loopVars) {
         if (commentPath) return sqlComment(resolvePath(ctx, loopVars, commentPath));
         if (plainPath) return resolvePath(ctx, loopVars, plainPath);
         if (!condition.trim() || !whenTrue) {
-            throw new Error('Sisula: expected conditional token ${condition ? "text" : "other text"}$ (the else branch is optional).');
+            throw new Error('Sisula: expected conditional token ${condition ? "text" : "other text"}$, where a branch is a quoted text or a path (the else branch is optional).');
         }
-        var literal = evalConditionInContext(condition, ctx, loopVars) ? whenTrue : whenFalse;
-        return literal ? unquoteString(literal) : "";
+        var branch = evalConditionInContext(condition, ctx, loopVars) ? whenTrue : whenFalse;
+        if (!branch) return "";
+        // a literal is its text; a path renders its value as a plain token does, and the value is not read again
+        return branch.charAt(0) === '"' ? unquoteString(branch) : resolvePath(ctx, loopVars, branch);
     });
 }
 
@@ -1020,6 +1137,13 @@ function splitInlineIfBranches(remainder) {
                     var contentStart = keywordEnd;
                     while (contentStart < remainder.length && isWhitespace(remainder[contentStart])) contentStart++;
                     return { whenTrue: whenTrue, whenFalse: remainder.substring(contentStart) };
+                }
+                break;
+            case "elif":
+                // "A $/ elif c B $/ else C": the false branch is the inline if "$/ if c B $/ else C $/ endif",
+                // which is rendered as any inline directive in a branch is
+                if (depth === 0) {
+                    return { whenTrue: remainder.substring(0, marker), whenFalse: "$/ if" + remainder.substring(keywordEnd) + "$/ endif" };
                 }
                 break;
         }
