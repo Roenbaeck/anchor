@@ -1,8 +1,8 @@
 {
   "source": "https://github.com/Roenbaeck/sisula",
-  "commit": "668b34efb1574df9ab28464a4637be8c0680859a",
-  "date": "2026-12-08T16:05:32+01:00",
-  "subject": "Recognize Unicode property names in Sisula token paths",
-  "engine": { "from": "core/sisula.js", "to": "modules/sisula.js", "sha256": "218ac90894faed3baa788bf5216fb3f0566ff04a28ace5fd4936da6b2d3e4fb0" },
-  "language": { "from": "docs/LANGUAGE.md", "to": "docs/SISULA.md", "sha256": "8eb824763809ff62eb601f89f9ac32bc41bf6485fd48a2acd17257dcca2d43cb" }
+  "commit": "c5c4759f84b9a99e9cbe26664956651e9af4471f",
+  "date": "2026-12-10T11:10:46+01:00",
+  "subject": "Merge language-elif-when: Sisula 1.2.0 (line guards, elif, paths as the branches of conditional tokens, fragments; docs/PROPOSALS.md)",
+  "engine": { "from": "core/sisula.js", "to": "modules/sisula.js", "sha256": "523e5933b541b0dac85ceccf5f74c097f9637424bd0d64ed7dd3a396c6c2f78e" },
+  "language": { "from": "docs/LANGUAGE.md", "to": "docs/SISULA.md", "sha256": "8f1172d26e1fd426e9f6a702a4799d3730467aca9eff315c6dad6fef1fdd8bb8" }
 }
