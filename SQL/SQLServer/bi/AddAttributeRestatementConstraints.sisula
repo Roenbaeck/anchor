@@ -25,20 +25,12 @@ BEGIN
     DECLARE @$attribute.name$ TABLE (
         $attribute.identityColumnName$ $/ if attribute.identity $attribute.identity$ $/ endif not null,
         $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
-$/ if schema.METADATA
-        $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+        $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
         $attribute.changingColumnName$ $attribute.timeRange$ not null,
         $attribute.positingColumnName$ $schema.metadata.positingRange$ not null,
         $attribute.reliabilityColumnName$ $schema.metadata.reliabilityRange$ not null,
-$/ if attribute.knotRange
-        $attribute.valueColumnName$ $attribute.knot.identity$ not null,
-$/ else
-        $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ endif
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$ varbinary(16) not null,
-$/ endif
+        $attribute.valueColumnName$ ${attribute.knotRange ? attribute.knot.identity : attribute.dataRange}$ not null,
+        $attribute.checksumColumnName$ varbinary(16) not null,   $/ when attribute.hasChecksum
         primary key (
             $attribute.entityReferenceName$ asc,
             $attribute.changingColumnName$ desc,
@@ -53,29 +45,21 @@ $/ endif
     INSERT INTO @$attribute.name$ (
         $attribute.identityColumnName$,
         $attribute.entityReferenceName$,
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.changingColumnName$,
         $attribute.positingColumnName$,
         $attribute.reliabilityColumnName$,
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$,
-$/ endif
+        $attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         $attribute.valueColumnName$
     )
     SELECT
         i.$attribute.identityColumnName$,
         p.$attribute.entityReferenceName$,
-$/ if schema.METADATA
-        i.$attribute.metadataColumnName$,
-$/ endif
+        i.$attribute.metadataColumnName$,   $/ when schema.METADATA
         p.$attribute.changingColumnName$,
         i.$attribute.positingColumnName$,
         i.$attribute.reliabilityColumnName$,
-$/ if attribute.hasChecksum
-        p.$attribute.checksumColumnName$,
-$/ endif
+        p.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         p.$attribute.valueColumnName$
     FROM
         inserted i
@@ -86,29 +70,21 @@ $/ endif
     INSERT INTO @$attribute.name$ (
         $attribute.identityColumnName$,
         $attribute.entityReferenceName$,
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.changingColumnName$,
         $attribute.positingColumnName$,
         $attribute.reliabilityColumnName$,
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$,
-$/ endif
+        $attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         $attribute.valueColumnName$
     )
     SELECT
         p.$attribute.identityColumnName$,
         p.$attribute.entityReferenceName$,
-$/ if schema.METADATA
-        p.$attribute.metadataColumnName$,
-$/ endif
+        p.$attribute.metadataColumnName$,   $/ when schema.METADATA
         p.$attribute.changingColumnName$,
         p.$attribute.positingColumnName$,
         p.$attribute.reliabilityColumnName$,
-$/ if attribute.hasChecksum
-        p.$attribute.checksumColumnName$,
-$/ endif
+        p.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         p.$attribute.valueColumnName$
     FROM
         (SELECT DISTINCT $attribute.entityReferenceName$ FROM @$attribute.name$) i
@@ -166,11 +142,7 @@ $/ endif
             SELECT TOP 1
                 h.$attribute.entityReferenceName$,
                 h.$attribute.changingColumnName$,
-$/ if attribute.hasChecksum
-                h.$attribute.checksumColumnName$
-$/ else
-                h.$attribute.valueColumnName$
-$/ endif
+                h.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$
             FROM
                 @$attribute.name$ h
             WHERE

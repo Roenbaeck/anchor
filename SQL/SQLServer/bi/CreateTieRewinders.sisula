@@ -70,9 +70,7 @@ BEGIN
     )
     RETURNS TABLE WITH SCHEMABINDING AS RETURN
     SELECT
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.identityColumnName$,
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$
@@ -90,23 +88,17 @@ IF Object_ID('$tie.capsule$.r$tie.name$','IF') IS NULL
 BEGIN
     EXEC('
     CREATE FUNCTION [$tie.capsule$].[r$tie.name$] (
-$/ if tie.isHistorized
-        @changingTimepoint $tie.timeRange$ = '$schema.EOT$',
-$/ endif
+        @changingTimepoint $tie.timeRange$ = '$schema.EOT$',   $/ when tie.isHistorized
         @positingTimepoint $schema.metadata.positingRange$ = '$schema.EOT$'
     )
     RETURNS TABLE WITH SCHEMABINDING AS RETURN
     SELECT
-$/ if schema.METADATA
-        a.$tie.metadataColumnName$,
-$/ endif
+        a.$tie.metadataColumnName$,   $/ when schema.METADATA
         p.$tie.identityColumnName$,
 $/ foreach role in tie.roles
         p.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-        p.$tie.changingColumnName$,
-$/ endif
+        p.$tie.changingColumnName$,   $/ when tie.isHistorized
         a.$tie.positingColumnName$,
         a.$tie.reliabilityColumnName$
     FROM
@@ -140,23 +132,17 @@ IF Object_ID('$tie.capsule$.f$tie.name$','IF') IS NULL
 BEGIN
     EXEC('
     CREATE FUNCTION [$tie.capsule$].[f$tie.name$] (
-$/ if tie.isHistorized
-        @changingTimepoint $tie.timeRange$ = '$schema.EOT$',
-$/ endif
+        @changingTimepoint $tie.timeRange$ = '$schema.EOT$',   $/ when tie.isHistorized
         @positingTimepoint $schema.metadata.positingRange$ = '$schema.EOT$'
     )
     RETURNS TABLE WITH SCHEMABINDING AS RETURN
     SELECT
-$/ if schema.METADATA
-        a.$tie.metadataColumnName$,
-$/ endif
+        a.$tie.metadataColumnName$,   $/ when schema.METADATA
         p.$tie.identityColumnName$,
 $/ foreach role in tie.roles
         p.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-        p.$tie.changingColumnName$,
-$/ endif
+        p.$tie.changingColumnName$,   $/ when tie.isHistorized
         a.$tie.positingColumnName$,
         a.$tie.reliabilityColumnName$
     FROM

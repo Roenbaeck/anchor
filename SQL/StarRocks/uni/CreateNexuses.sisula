@@ -15,27 +15,23 @@ $/ foreach note in nexus.keyNotes
 -- Note: $|note.text|$
 $/ endfor
 CREATE TABLE IF NOT EXISTS `$nexus.capsule$`.`$nexus.name$` (
-    `$nexus.identityColumnName$` $nexus.identity$ NOT NULL$/ if nexus.roles or schema.METADATA ,$/ endif
+    `$nexus.identityColumnName$` $nexus.identity$ NOT NULL${nexus.roles or schema.METADATA ? ","}$
 $/ foreach role in nexus.roles
 $/ if role.hasComment
-    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'$/ if not role.last() or schema.METADATA ,$/ endif
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'${not role.last() or schema.METADATA ? ","}$
 $/ else
-    `$role.columnName$` $role.columnType$ NOT NULL$/ if not role.last() or schema.METADATA ,$/ endif
+    `$role.columnName$` $role.columnType$ NOT NULL${not role.last() or schema.METADATA ? ","}$
 $/ endif
 $/ endfor
-$/ if schema.METADATA
-    `$nexus.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL
-$/ endif
+    `$nexus.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL   $/ when schema.METADATA
 )
 PRIMARY KEY (`$nexus.identityColumnName$`)
-$/ if nexus.hasComment
-COMMENT '$nexus.comment$'
-$/ endif
-DISTRIBUTED BY HASH(`$nexus.distributionColumnName$`) BUCKETS $schema.buckets$$/ if not nexus.properties ;$/ endif
+COMMENT '$nexus.comment$'   $/ when nexus.hasComment
+DISTRIBUTED BY HASH(`$nexus.distributionColumnName$`) BUCKETS $schema.buckets$${not nexus.properties ? ";"}$
 $/ if nexus.properties
 PROPERTIES (
 $/ foreach property in nexus.properties
-    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+    "$property.name$" = "$property.value$"${not property.last() ? ","}$
 $/ endfor
 );
 $/ endif

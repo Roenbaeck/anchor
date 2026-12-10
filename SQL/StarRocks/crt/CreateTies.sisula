@@ -16,18 +16,10 @@
 -- breaks them.
 --
 $/ foreach tie in schema.ties
-$/ if tie.isHistorized and tie.isKnotted
--- Knotted historized tie posit table ---------------------------------------------------------------------------------
-$/ endif
-$/ if tie.isHistorized and not tie.isKnotted
--- Historized tie posit table -----------------------------------------------------------------------------------------
-$/ endif
-$/ if not tie.isHistorized and tie.isKnotted
--- Knotted static tie posit table -------------------------------------------------------------------------------------
-$/ endif
-$/ if not tie.isHistorized and not tie.isKnotted
--- Static tie posit table ---------------------------------------------------------------------------------------------
-$/ endif
+-- Knotted historized tie posit table ---------------------------------------------------------------------------------   $/ when tie.isHistorized and tie.isKnotted
+-- Historized tie posit table -----------------------------------------------------------------------------------------   $/ when tie.isHistorized and not tie.isKnotted
+-- Knotted static tie posit table -------------------------------------------------------------------------------------   $/ when not tie.isHistorized and tie.isKnotted
+-- Static tie posit table ---------------------------------------------------------------------------------------------   $/ when not tie.isHistorized and not tie.isKnotted
 -- $tie.positName$ table (having $tie.roleCount$ roles)
 -----------------------------------------------------------------------------------------------------------------------
 $/ foreach note in tie.positKeyNotes
@@ -47,25 +39,21 @@ $/ endfor
 $/ foreach role in tie.roles
 $/ if not role.isPlacing
 $/ if role.hasComment
-    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'$/ if not role.isLastOther or tie.isHistorized ,$/ endif
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'${not role.isLastOther or tie.isHistorized ? ","}$
 $/ else
-    `$role.columnName$` $role.columnType$ NOT NULL$/ if not role.isLastOther or tie.isHistorized ,$/ endif
+    `$role.columnName$` $role.columnType$ NOT NULL${not role.isLastOther or tie.isHistorized ? ","}$
 $/ endif
 $/ endif
 $/ endfor
-$/ if tie.isHistorized
-    `$tie.changingColumnName$` $tie.timeRange$ NOT NULL
-$/ endif
+    `$tie.changingColumnName$` $tie.timeRange$ NOT NULL   $/ when tie.isHistorized
 )
 PRIMARY KEY (`$tie.distributionColumnName$`, `$tie.identityColumnName$`)
-$/ if tie.hasComment
-COMMENT '$tie.comment$'
-$/ endif
-DISTRIBUTED BY HASH(`$tie.distributionColumnName$`) BUCKETS $schema.buckets$$/ if not tie.positProperties ;$/ endif
+COMMENT '$tie.comment$'   $/ when tie.hasComment
+DISTRIBUTED BY HASH(`$tie.distributionColumnName$`) BUCKETS $schema.buckets$${not tie.positProperties ? ";"}$
 $/ if tie.positProperties
 PROPERTIES (
 $/ foreach property in tie.positProperties
-    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+    "$property.name$" = "$property.value$"${not property.last() ? ","}$
 $/ endfor
 );
 $/ endif
@@ -80,9 +68,7 @@ CREATE TABLE IF NOT EXISTS `$tie.capsule$`.`$tie.annexName$` (
     `$tie.positorColumnName$` $schema.metadata.positorRange$ NOT NULL,
     `$tie.positingColumnName$` $schema.metadata.positingRange$ NOT NULL,
     `$tie.reliabilityColumnName$` $schema.metadata.reliabilityRange$ NOT NULL,
-$/ if schema.METADATA
-    `$tie.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL,
-$/ endif
+    `$tie.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL,   $/ when schema.METADATA
     `$tie.assertionColumnName$` char(1) AS (
         CASE
             WHEN `$tie.reliabilityColumnName$` > $schema.metadata.deleteReliability$ THEN '+'
@@ -92,11 +78,11 @@ $/ endif
     )
 )
 PRIMARY KEY (`$tie.identityColumnName$`, `$tie.positorColumnName$`, `$tie.positingColumnName$`)
-DISTRIBUTED BY HASH(`$tie.identityColumnName$`) BUCKETS $schema.buckets$$/ if not tie.annexProperties ;$/ endif
+DISTRIBUTED BY HASH(`$tie.identityColumnName$`) BUCKETS $schema.buckets$${not tie.annexProperties ? ";"}$
 $/ if tie.annexProperties
 PROPERTIES (
 $/ foreach property in tie.annexProperties
-    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+    "$property.name$" = "$property.value$"${not property.last() ? ","}$
 $/ endfor
 );
 $/ endif

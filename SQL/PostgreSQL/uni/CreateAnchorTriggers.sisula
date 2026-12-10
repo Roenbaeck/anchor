@@ -27,19 +27,13 @@ DECLARE
     _now $schema.metadata.chronon$ := $schema.metadata.now$::$schema.metadata.chronon$;
     _id $anchor.identity$;
 $/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-    _$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
+    _$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
 $/ endfor
 BEGIN
     _id := NEW."$anchor.identityColumnName$";
     IF _id IS NULL THEN
         INSERT INTO $anchor.capsule$."$anchor.name$" (
-$/ if schema.METADATA
-            "$anchor.metadataColumnName$"
-$/ else
-            "$anchor.dummyColumnName$"
-$/ endif
+            "${schema.METADATA ? anchor.metadataColumnName : anchor.dummyColumnName}$"
         )
         VALUES (
 $/ if schema.METADATA
@@ -59,11 +53,7 @@ $/ if attribute.isKnotted
         INTO
             _$attribute.mnemonic$
         FROM
-$/ if attribute.knot.isEquivalent
-            $attribute.knot.capsule$."$attribute.knot.equivalentName$" k
-$/ else
-            $attribute.knot.capsule$."$attribute.knot.name$" k
-$/ endif
+            $attribute.knot.capsule$."${attribute.knot.isEquivalent ? attribute.knot.equivalentName : attribute.knot.name}$" k
         WHERE
 $/ if attribute.knot.hasChecksum
             k."$attribute.knot.checksumColumnName$" = decode(md5(NEW."$attribute.knotValueColumnName$"::text), 'hex')
@@ -81,29 +71,17 @@ $/ else
     IF NEW."$attribute.valueColumnName$" IS NOT NULL THEN
 $/ endif
         INSERT INTO $attribute.capsule$."$attribute.name$" (
-$/ if schema.METADATA
-            "$attribute.metadataColumnName$",
-$/ endif
+            "$attribute.metadataColumnName$",   $/ when schema.METADATA
             "$attribute.entityReferenceName$",
-$/ if attribute.isEquivalent
-            "$attribute.equivalentColumnName$",
-$/ endif
-$/ if attribute.isHistorized
-            "$attribute.changingColumnName$",
-$/ endif
+            "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
+            "$attribute.changingColumnName$",   $/ when attribute.isHistorized
             "$attribute.valueColumnName$"
         )
         VALUES (
-$/ if schema.METADATA
-            coalesce(NEW."$attribute.metadataColumnName$", NEW."$anchor.metadataColumnName$"),
-$/ endif
+            coalesce(NEW."$attribute.metadataColumnName$", NEW."$anchor.metadataColumnName$"),   $/ when schema.METADATA
             coalesce(NEW."$attribute.entityReferenceName$", _id),
-$/ if attribute.isEquivalent
-            coalesce(NEW."$attribute.equivalentColumnName$", 0),
-$/ endif
-$/ if attribute.isHistorized
-            coalesce(NEW."$attribute.changingColumnName$", _now),
-$/ endif
+            coalesce(NEW."$attribute.equivalentColumnName$", 0),   $/ when attribute.isEquivalent
+            coalesce(NEW."$attribute.changingColumnName$", _now),   $/ when attribute.isHistorized
 $/ if attribute.isKnotted
             _$attribute.mnemonic$
 $/ else
@@ -129,9 +107,7 @@ $$
 DECLARE
     _now $schema.metadata.chronon$ := $schema.metadata.now$::$schema.metadata.chronon$;
 $/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-    _$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
+    _$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
 $/ endfor
 BEGIN
     IF NEW."$anchor.identityColumnName$" IS DISTINCT FROM OLD."$anchor.identityColumnName$" THEN
@@ -146,9 +122,7 @@ $/ endif
 $/ if attribute.isKnotted
     IF NEW."$attribute.valueColumnName$" IS DISTINCT FROM OLD."$attribute.valueColumnName$"
     OR NEW."$attribute.knotValueColumnName$" IS DISTINCT FROM OLD."$attribute.knotValueColumnName$"
-$/ if attribute.isHistorized
-    OR NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$"
-$/ endif
+    OR NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$"   $/ when attribute.isHistorized
     THEN
         _$attribute.mnemonic$ := NEW."$attribute.valueColumnName$";
         IF _$attribute.mnemonic$ IS NOT DISTINCT FROM OLD."$attribute.valueColumnName$" AND NEW."$attribute.knotValueColumnName$" IS NOT NULL THEN
@@ -157,11 +131,7 @@ $/ endif
             INTO
                 _$attribute.mnemonic$
             FROM
-$/ if attribute.knot.isEquivalent
-                $attribute.knot.capsule$."$attribute.knot.equivalentName$" k
-$/ else
-                $attribute.knot.capsule$."$attribute.knot.name$" k
-$/ endif
+                $attribute.knot.capsule$."${attribute.knot.isEquivalent ? attribute.knot.equivalentName : attribute.knot.name}$" k
             WHERE
 $/ if attribute.knot.hasChecksum
                 k."$attribute.knot.checksumColumnName$" = decode(md5(NEW."$attribute.knotValueColumnName$"::text), 'hex')
@@ -176,52 +146,34 @@ $/ endif
         END IF;
         -- a value that is left as it is states nothing
         IF _$attribute.mnemonic$ IS NOT NULL AND (
-$/ if attribute.isHistorized
-            NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$" OR
-$/ endif
+            NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$" OR   $/ when attribute.isHistorized
             OLD."$attribute.valueColumnName$" IS NULL OR
             OLD."$attribute.valueColumnName$" <> _$attribute.mnemonic$
         ) THEN
 $/ else
     IF NEW."$attribute.valueColumnName$" IS DISTINCT FROM OLD."$attribute.valueColumnName$"
-$/ if attribute.isHistorized
-    OR NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$"
-$/ endif
-$/ if attribute.isEquivalent
-    OR NEW."$attribute.equivalentColumnName$" IS DISTINCT FROM OLD."$attribute.equivalentColumnName$"
-$/ endif
+    OR NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$"   $/ when attribute.isHistorized
+    OR NEW."$attribute.equivalentColumnName$" IS DISTINCT FROM OLD."$attribute.equivalentColumnName$"   $/ when attribute.isEquivalent
     THEN
         -- a value that is left as it is states nothing
         IF NEW."$attribute.valueColumnName$" IS NOT NULL AND (
-$/ if attribute.isHistorized
-            NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$" OR
-$/ endif
-$/ if attribute.isEquivalent
-            NEW."$attribute.equivalentColumnName$" IS DISTINCT FROM OLD."$attribute.equivalentColumnName$" OR
-$/ endif
+            NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$" OR   $/ when attribute.isHistorized
+            NEW."$attribute.equivalentColumnName$" IS DISTINCT FROM OLD."$attribute.equivalentColumnName$" OR   $/ when attribute.isEquivalent
             OLD."$attribute.valueColumnName$" IS NULL OR
 $/ if attribute.hasChecksum
             md5(OLD."$attribute.valueColumnName$"::text) <> md5(NEW."$attribute.valueColumnName$"::text)
-$/ else
-$/ if attribute.isComparable
+$/ elif attribute.isComparable
             OLD."$attribute.valueColumnName$" <> NEW."$attribute.valueColumnName$"
 $/ else
             OLD."$attribute.valueColumnName$"::text <> NEW."$attribute.valueColumnName$"::text
 $/ endif
-$/ endif
         ) THEN
 $/ endif
             INSERT INTO $attribute.capsule$."$attribute.name$" (
-$/ if schema.METADATA
-                "$attribute.metadataColumnName$",
-$/ endif
+                "$attribute.metadataColumnName$",   $/ when schema.METADATA
                 "$attribute.entityReferenceName$",
-$/ if attribute.isEquivalent
-                "$attribute.equivalentColumnName$",
-$/ endif
-$/ if attribute.isHistorized
-                "$attribute.changingColumnName$",
-$/ endif
+                "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
+                "$attribute.changingColumnName$",   $/ when attribute.isHistorized
                 "$attribute.valueColumnName$"
             )
             VALUES (
@@ -235,9 +187,7 @@ $/ if schema.METADATA
                     END, NEW."$anchor.metadataColumnName$"),
 $/ endif
                 coalesce(NEW."$attribute.entityReferenceName$", NEW."$anchor.identityColumnName$"),
-$/ if attribute.isEquivalent
-                coalesce(NEW."$attribute.equivalentColumnName$", 0),
-$/ endif
+                coalesce(NEW."$attribute.equivalentColumnName$", 0),   $/ when attribute.isEquivalent
 $/ if attribute.isHistorized
                 CASE
                     WHEN NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$" THEN NEW."$attribute.changingColumnName$"

@@ -54,7 +54,7 @@ $/ foreach role in nexus.roles
     [$nexus.mnemonic$].$role.columnName$,
 $/ endfor
 $/ foreach chron in nexus.chronicleAttributes
-    [$chron.mnemonic$].$chron.valueColumnName$$/ if not chron.last() ,$/ endif
+    [$chron.mnemonic$].$chron.valueColumnName$${not chron.last() ? ","}$
 $/ endfor
 FROM
     [$nexus.capsule$].[$nexus.name$] [$nexus.mnemonic$]
@@ -69,7 +69,7 @@ $/ foreach role in nexus.roles
     $role.columnName$,
 $/ endfor
 $/ foreach chron in nexus.chronicleAttributes
-    $chron.valueColumnName$$/ if not chron.last() ,$/ endif
+    $chron.valueColumnName$${not chron.last() ? ","}$
 $/ endfor
 );
 GO
@@ -80,62 +80,34 @@ $/ endif
 CREATE VIEW [$nexus.capsule$].[l$nexus.name$] WITH SCHEMABINDING AS
 SELECT
     [$nexus.mnemonic$].$nexus.identityColumnName$,
-$/ if schema.METADATA
-    [$nexus.mnemonic$].$nexus.metadataColumnName$,
-$/ endif
+    [$nexus.mnemonic$].$nexus.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach role in nexus.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    [$role.name$].$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,
-$/ endif
+    [$role.name$].$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
     [$role.name$].$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if role.knot.isEquivalent
-    [$role.name$].$role.knot.equivalentColumnName$ AS $role.knotEquivalentColumnName$,
-$/ endif
-$/ if schema.METADATA
-    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
-$/ endif
+    [$role.name$].$role.knot.equivalentColumnName$ AS $role.knotEquivalentColumnName$,   $/ when role.knot.isEquivalent
+    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
     [$nexus.mnemonic$].$role.columnName$,
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-    [$attribute.mnemonic$].$attribute.entityReferenceName$,
-$/ endif
-$/ if schema.METADATA
-    [$attribute.mnemonic$].$attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.isDeletable
-    cast(null as bit) as $attribute.deletableColumnName$,
-$/ endif
-$/ if attribute.timeRange
-    [$attribute.mnemonic$].$attribute.changingColumnName$,
-$/ endif
-$/ if attribute.isEquivalent
-    [$attribute.mnemonic$].$attribute.equivalentColumnName$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.entityReferenceName$,   $/ when schema.IMPROVED
+    [$attribute.mnemonic$].$attribute.metadataColumnName$,   $/ when schema.METADATA
+    cast(null as bit) as $attribute.deletableColumnName$,   $/ when attribute.isDeletable
+    [$attribute.mnemonic$].$attribute.changingColumnName$,   $/ when attribute.timeRange
+    [$attribute.mnemonic$].$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
-$/ endif
-$/ if attribute.knot.isEquivalent
-    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,
-$/ endif
-$/ if schema.KNOT_ALIASES
-    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,
-$/ endif
+    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
+    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,   $/ when attribute.knot.isEquivalent
+    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,   $/ when schema.KNOT_ALIASES
     [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
-$/ if schema.METADATA
-    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
+    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    [$attribute.mnemonic$].$attribute.checksumColumnName$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
 $/ if attribute.encryptionGroup
-    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ else
-    [$attribute.mnemonic$].$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+    [$attribute.mnemonic$].$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
 FROM
@@ -158,7 +130,7 @@ $/ else
     [$attribute.capsule$].[$attribute.name$] [$attribute.mnemonic$]
 $/ endif
 ON
-    [$attribute.mnemonic$].$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$$/ if attribute.last() and not attribute.isHistorized and not attribute.isKnotted ;$/ endif
+    [$attribute.mnemonic$].$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$${attribute.last() and not attribute.isHistorized and not attribute.isKnotted ? ";"}$
 $/ if attribute.isHistorized
 AND
     [$attribute.mnemonic$].$attribute.changingColumnName$ = (
@@ -168,7 +140,7 @@ AND
             $/ if attribute.isEquivalent [$attribute.capsule$].[e$attribute.name$](0) sub $/ else [$attribute.capsule$].[$attribute.name$] sub$/ endif
         WHERE
             sub.$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$
-   )$/ if attribute.last() and not attribute.isKnotted ;$/ endif
+   )${attribute.last() and not attribute.isKnotted ? ";"}$
 $/ endif
 $/ if attribute.isKnotted
 LEFT JOIN
@@ -178,7 +150,7 @@ $/ else
     [$attribute.knot.capsule$].[$attribute.knot.name$] [k$attribute.mnemonic$]
 $/ endif
 ON
-    [k$attribute.mnemonic$].$attribute.knot.identityColumnName$ = [$attribute.mnemonic$].$attribute.knotReferenceName$$/ if attribute.last() ;$/ endif
+    [k$attribute.mnemonic$].$attribute.knot.identityColumnName$ = [$attribute.mnemonic$].$attribute.knotReferenceName$${attribute.last() ? ";"}$
 $/ endif
 $/ endfor
 GO
@@ -191,59 +163,33 @@ CREATE FUNCTION [$nexus.capsule$].[p$nexus.name$] (
 RETURNS TABLE WITH SCHEMABINDING AS RETURN
 SELECT
     [$nexus.mnemonic$].$nexus.identityColumnName$,
-$/ if schema.METADATA
-    [$nexus.mnemonic$].$nexus.metadataColumnName$,
-$/ endif
+    [$nexus.mnemonic$].$nexus.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach role in nexus.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    [$role.name$].$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,
-$/ endif
+    [$role.name$].$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
     [$role.name$].$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if role.knot.isEquivalent
-    [$role.name$].$role.knot.equivalentColumnName$ AS $role.knotEquivalentColumnName$,
-$/ endif
-$/ if schema.METADATA
-    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
-$/ endif
+    [$role.name$].$role.knot.equivalentColumnName$ AS $role.knotEquivalentColumnName$,   $/ when role.knot.isEquivalent
+    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
     [$nexus.mnemonic$].$role.columnName$,
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-    [$attribute.mnemonic$].$attribute.entityReferenceName$,
-$/ endif
-$/ if schema.METADATA
-    [$attribute.mnemonic$].$attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.timeRange
-    [$attribute.mnemonic$].$attribute.changingColumnName$,
-$/ endif
-$/ if attribute.isEquivalent
-    [$attribute.mnemonic$].$attribute.equivalentColumnName$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.entityReferenceName$,   $/ when schema.IMPROVED
+    [$attribute.mnemonic$].$attribute.metadataColumnName$,   $/ when schema.METADATA
+    [$attribute.mnemonic$].$attribute.changingColumnName$,   $/ when attribute.timeRange
+    [$attribute.mnemonic$].$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
-$/ endif
-$/ if attribute.knot.isEquivalent
-    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,
-$/ endif
-$/ if schema.KNOT_ALIASES
-    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,
-$/ endif
+    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
+    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,   $/ when attribute.knot.isEquivalent
+    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,   $/ when schema.KNOT_ALIASES
     [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
-$/ if schema.METADATA
-    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
+    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    [$attribute.mnemonic$].$attribute.checksumColumnName$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
 $/ if attribute.encryptionGroup
-    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ else
-    [$attribute.mnemonic$].$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+    [$attribute.mnemonic$].$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
 FROM
@@ -276,7 +222,7 @@ AND
             $/ if attribute.isEquivalent [$attribute.capsule$].[r$attribute.name$](0, @changingTimepoint) sub $/ else [$attribute.capsule$].[r$attribute.name$](@changingTimepoint) sub$/ endif
         WHERE
             sub.$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$
-   )$/ if attribute.last() and not attribute.isKnotted ;$/ endif
+   )${attribute.last() and not attribute.isKnotted ? ";"}$
 $/ else
 LEFT JOIN
 $/ if attribute.isEquivalent
@@ -285,7 +231,7 @@ $/ else
     [$attribute.capsule$].[$attribute.name$] [$attribute.mnemonic$]
 $/ endif
 ON
-    [$attribute.mnemonic$].$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$$/ if attribute.last() and not attribute.isKnotted ;$/ endif
+    [$attribute.mnemonic$].$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$${attribute.last() and not attribute.isKnotted ? ";"}$
 $/ endif
 $/ if attribute.isKnotted
 LEFT JOIN
@@ -295,7 +241,7 @@ $/ else
     [$attribute.knot.capsule$].[$attribute.knot.name$] [k$attribute.mnemonic$]
 $/ endif
 ON
-    [k$attribute.mnemonic$].$attribute.knot.identityColumnName$ = [$attribute.mnemonic$].$attribute.knotReferenceName$$/ if attribute.last() ;$/ endif
+    [k$attribute.mnemonic$].$attribute.knot.identityColumnName$ = [$attribute.mnemonic$].$attribute.knotReferenceName$${attribute.last() ? ";"}$
 $/ endif
 $/ endfor
 GO
@@ -335,9 +281,7 @@ $/ foreach attribute in nexus.historizedAttributes
         (@selection is null OR @selection like '%$attribute.mnemonic$%')
     AND
         $attribute.changingColumnName$ BETWEEN @intervalStart AND @intervalEnd
-$/ if not attribute.last()
-    UNION
-$/ endif
+    UNION   $/ when not attribute.last()
 $/ endfor
 ) timepoints
 CROSS APPLY
@@ -356,59 +300,33 @@ CREATE FUNCTION [$nexus.capsule$].[el$nexus.name$] (
 RETURNS TABLE WITH SCHEMABINDING AS RETURN
 SELECT
     [$nexus.mnemonic$].$nexus.identityColumnName$,
-$/ if schema.METADATA
-    [$nexus.mnemonic$].$nexus.metadataColumnName$,
-$/ endif
+    [$nexus.mnemonic$].$nexus.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach role in nexus.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    [$role.name$].$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,
-$/ endif
+    [$role.name$].$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
     [$role.name$].$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if role.knot.isEquivalent
-    [$role.name$].$role.knot.equivalentColumnName$ AS $role.knotEquivalentColumnName$,
+    [$role.name$].$role.knot.equivalentColumnName$ AS $role.knotEquivalentColumnName$,   $/ when role.knot.isEquivalent
+    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
-$/ endif
-$/ endif
-    [$nexus.mnemonic$].$role.columnName$$/ if not role.last() or nexus.attributes ,$/ endif
+    [$nexus.mnemonic$].$role.columnName$${not role.last() or nexus.attributes ? ","}$
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-    [$attribute.mnemonic$].$attribute.entityReferenceName$,
-$/ endif
-$/ if schema.METADATA
-    [$attribute.mnemonic$].$attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.timeRange
-    [$attribute.mnemonic$].$attribute.changingColumnName$,
-$/ endif
-$/ if attribute.isEquivalent
-    [$attribute.mnemonic$].$attribute.equivalentColumnName$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.entityReferenceName$,   $/ when schema.IMPROVED
+    [$attribute.mnemonic$].$attribute.metadataColumnName$,   $/ when schema.METADATA
+    [$attribute.mnemonic$].$attribute.changingColumnName$,   $/ when attribute.timeRange
+    [$attribute.mnemonic$].$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
-$/ endif
-$/ if attribute.knot.isEquivalent
-    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,
-$/ endif
-$/ if schema.KNOT_ALIASES
-    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,
-$/ endif
+    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
+    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,   $/ when attribute.knot.isEquivalent
+    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,   $/ when schema.KNOT_ALIASES
     [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
-$/ if schema.METADATA
-    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
+    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    [$attribute.mnemonic$].$attribute.checksumColumnName$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
 $/ if attribute.encryptionGroup
-    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ else
-    [$attribute.mnemonic$].$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+    [$attribute.mnemonic$].$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
 FROM
@@ -431,7 +349,7 @@ $/ else
     [$attribute.capsule$].[$attribute.name$] [$attribute.mnemonic$]
 $/ endif
 ON
-    [$attribute.mnemonic$].$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$$/ if attribute.last() and not attribute.isHistorized and not attribute.isKnotted ;$/ endif
+    [$attribute.mnemonic$].$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$${attribute.last() and not attribute.isHistorized and not attribute.isKnotted ? ";"}$
 $/ if attribute.isHistorized
 AND
     [$attribute.mnemonic$].$attribute.changingColumnName$ = (
@@ -441,7 +359,7 @@ AND
             $/ if attribute.isEquivalent [$attribute.capsule$].[e$attribute.name$](@equivalent) sub $/ else [$attribute.capsule$].[$attribute.name$] sub$/ endif
         WHERE
             sub.$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$
-   )$/ if attribute.last() and not attribute.isKnotted ;$/ endif
+   )${attribute.last() and not attribute.isKnotted ? ";"}$
 $/ endif
 $/ if attribute.isKnotted
 LEFT JOIN
@@ -451,7 +369,7 @@ $/ else
     [$attribute.knot.capsule$].[$attribute.knot.name$] [k$attribute.mnemonic$]
 $/ endif
 ON
-    [k$attribute.mnemonic$].$attribute.knot.identityColumnName$ = [$attribute.mnemonic$].$attribute.knotReferenceName$$/ if attribute.last() ;$/ endif
+    [k$attribute.mnemonic$].$attribute.knot.identityColumnName$ = [$attribute.mnemonic$].$attribute.knotReferenceName$${attribute.last() ? ";"}$
 $/ endif
 $/ endfor
 GO
@@ -465,59 +383,33 @@ CREATE FUNCTION [$nexus.capsule$].[ep$nexus.name$] (
 RETURNS TABLE WITH SCHEMABINDING AS RETURN
 SELECT
     [$nexus.mnemonic$].$nexus.identityColumnName$,
-$/ if schema.METADATA
-    [$nexus.mnemonic$].$nexus.metadataColumnName$,
-$/ endif
+    [$nexus.mnemonic$].$nexus.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach role in nexus.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    [$role.name$].$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,
-$/ endif
+    [$role.name$].$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
     [$role.name$].$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if role.knot.isEquivalent
-    [$role.name$].$role.knot.equivalentColumnName$ AS $role.knotEquivalentColumnName$,
+    [$role.name$].$role.knot.equivalentColumnName$ AS $role.knotEquivalentColumnName$,   $/ when role.knot.isEquivalent
+    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
-$/ endif
-$/ endif
-    [$nexus.mnemonic$].$role.columnName$$/ if not role.last() or nexus.attributes ,$/ endif
+    [$nexus.mnemonic$].$role.columnName$${not role.last() or nexus.attributes ? ","}$
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-    [$attribute.mnemonic$].$attribute.entityReferenceName$,
-$/ endif
-$/ if schema.METADATA
-    [$attribute.mnemonic$].$attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.timeRange
-    [$attribute.mnemonic$].$attribute.changingColumnName$,
-$/ endif
-$/ if attribute.isEquivalent
-    [$attribute.mnemonic$].$attribute.equivalentColumnName$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.entityReferenceName$,   $/ when schema.IMPROVED
+    [$attribute.mnemonic$].$attribute.metadataColumnName$,   $/ when schema.METADATA
+    [$attribute.mnemonic$].$attribute.changingColumnName$,   $/ when attribute.timeRange
+    [$attribute.mnemonic$].$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
-$/ endif
-$/ if attribute.knot.isEquivalent
-    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,
-$/ endif
-$/ if schema.KNOT_ALIASES
-    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,
-$/ endif
+    [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
+    [k$attribute.mnemonic$].$attribute.knot.equivalentColumnName$ AS $attribute.knotEquivalentColumnName$,   $/ when attribute.knot.isEquivalent
+    [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,   $/ when schema.KNOT_ALIASES
     [k$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
-$/ if schema.METADATA
-    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
+    [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    [$attribute.mnemonic$].$attribute.checksumColumnName$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
 $/ if attribute.encryptionGroup
-    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+    CAST(DECRYPTBYKEY([$attribute.mnemonic$].$attribute.valueColumnName$) AS $attribute.originalDataRange$) AS $attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ else
-    [$attribute.mnemonic$].$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+    [$attribute.mnemonic$].$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
 FROM
@@ -550,7 +442,7 @@ AND
             $/ if attribute.isEquivalent [$attribute.capsule$].[r$attribute.name$](@equivalent, @changingTimepoint) sub $/ else [$attribute.capsule$].[r$attribute.name$](@changingTimepoint) sub$/ endif
         WHERE
             sub.$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$
-   )$/ if attribute.last() and not attribute.isKnotted ;$/ endif
+   )${attribute.last() and not attribute.isKnotted ? ";"}$
 $/ else
 LEFT JOIN
 $/ if attribute.isEquivalent
@@ -559,7 +451,7 @@ $/ else
     [$attribute.capsule$].[$attribute.name$] [$attribute.mnemonic$]
 $/ endif
 ON
-    [$attribute.mnemonic$].$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$$/ if attribute.last() and not attribute.isKnotted ;$/ endif
+    [$attribute.mnemonic$].$attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$${attribute.last() and not attribute.isKnotted ? ";"}$
 $/ endif
 $/ if attribute.isKnotted
 LEFT JOIN
@@ -569,7 +461,7 @@ $/ else
     [$attribute.knot.capsule$].[$attribute.knot.name$] [k$attribute.mnemonic$]
 $/ endif
 ON
-    [k$attribute.mnemonic$].$attribute.knot.identityColumnName$ = [$attribute.mnemonic$].$attribute.knotReferenceName$$/ if attribute.last() ;$/ endif
+    [k$attribute.mnemonic$].$attribute.knot.identityColumnName$ = [$attribute.mnemonic$].$attribute.knotReferenceName$${attribute.last() ? ";"}$
 $/ endif
 $/ endfor
 GO
@@ -612,9 +504,7 @@ $/ foreach attribute in nexus.historizedAttributes
         (@selection is null OR @selection like '%$attribute.mnemonic$%')
     AND
         $attribute.changingColumnName$ BETWEEN @intervalStart AND @intervalEnd
-$/ if not attribute.last()
-    UNION
-$/ endif
+    UNION   $/ when not attribute.last()
 $/ endfor
 ) timepoints
 CROSS APPLY

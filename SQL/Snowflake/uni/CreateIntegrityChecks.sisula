@@ -178,12 +178,10 @@ SELECT
     '$nexus.name$',
 $/ if role.entity
     'no row in $role.entity.name$ for $role.columnName$',
-$/ else
-$/ if role.knot.isEquivalent
+$/ elif role.knot.isEquivalent
     'no row in $role.knot.identityName$ for $role.columnName$',
 $/ else
     'no row in $role.knot.name$ for $role.columnName$',
-$/ endif
 $/ endif
     OBJECT_CONSTRUCT('$role.columnName$', c."$role.columnName$"),
     COUNT(*)
@@ -197,11 +195,7 @@ ON
 WHERE
     p."$role.entity.identityColumnName$" IS NULL
 $/ else
-$/ if role.knot.isEquivalent
-    $role.knot.capsule$."$role.knot.identityName$" p
-$/ else
-    $role.knot.capsule$."$role.knot.name$" p
-$/ endif
+    $role.knot.capsule$."${role.knot.isEquivalent ? role.knot.identityName : role.knot.name}$" p
 ON
     p."$role.knot.identityColumnName$" = c."$role.columnName$"
 WHERE
@@ -226,25 +220,17 @@ SELECT
     '$attribute.name$',
     'duplicate primary key',
     OBJECT_CONSTRUCT(
-$/ if attribute.isEquivalent
-        '$attribute.equivalentColumnName$', "$attribute.equivalentColumnName$",
-$/ endif
-        '$attribute.entityReferenceName$', "$attribute.entityReferenceName$"$/ if attribute.isHistorized ,$/ endif
-$/ if attribute.isHistorized
-        '$attribute.changingColumnName$', "$attribute.changingColumnName$"
-$/ endif
+        '$attribute.equivalentColumnName$', "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
+        '$attribute.entityReferenceName$', "$attribute.entityReferenceName$"${attribute.isHistorized ? ","}$
+        '$attribute.changingColumnName$', "$attribute.changingColumnName$"   $/ when attribute.isHistorized
     ),
     COUNT(*)
 FROM
     $attribute.capsule$."$attribute.name$"
 GROUP BY
-$/ if attribute.isEquivalent
-    "$attribute.equivalentColumnName$",
-$/ endif
-    "$attribute.entityReferenceName$"$/ if attribute.isHistorized ,$/ endif
-$/ if attribute.isHistorized
-    "$attribute.changingColumnName$"
-$/ endif
+    "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
+    "$attribute.entityReferenceName$"${attribute.isHistorized ? ","}$
+    "$attribute.changingColumnName$"   $/ when attribute.isHistorized
 HAVING
     COUNT(*) > 1
 UNION ALL
@@ -267,21 +253,13 @@ $/ if attribute.isKnotted
 UNION ALL
 SELECT
     '$attribute.name$',
-$/ if attribute.knot.isEquivalent
-    'no row in $attribute.knot.identityName$ for $attribute.knotReferenceName$',
-$/ else
-    'no row in $attribute.knot.name$ for $attribute.knotReferenceName$',
-$/ endif
+    'no row in ${attribute.knot.isEquivalent ? attribute.knot.identityName : attribute.knot.name}$ for $attribute.knotReferenceName$',
     OBJECT_CONSTRUCT('$attribute.knotReferenceName$', c."$attribute.knotReferenceName$"),
     COUNT(*)
 FROM
     $attribute.capsule$."$attribute.name$" c
 LEFT JOIN
-$/ if attribute.knot.isEquivalent
-    $attribute.knot.capsule$."$attribute.knot.identityName$" p
-$/ else
-    $attribute.knot.capsule$."$attribute.knot.name$" p
-$/ endif
+    $attribute.knot.capsule$."${attribute.knot.isEquivalent ? attribute.knot.identityName : attribute.knot.name}$" p
 ON
     p."$attribute.knot.identityColumnName$" = c."$attribute.knotReferenceName$"
 WHERE
@@ -296,26 +274,20 @@ SELECT
     'restatement',
     OBJECT_CONSTRUCT(
         '$attribute.entityReferenceName$', "$attribute.entityReferenceName$",
-$/ if attribute.isEquivalent
-        '$attribute.equivalentColumnName$', "$attribute.equivalentColumnName$",
-$/ endif
+        '$attribute.equivalentColumnName$', "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
         '$attribute.changingColumnName$', "$attribute.changingColumnName$"
     ),
     1
 FROM (
     SELECT
         "$attribute.entityReferenceName$",
-$/ if attribute.isEquivalent
-        "$attribute.equivalentColumnName$",
-$/ endif
+        "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
         "$attribute.changingColumnName$",
         "$attribute.comparedColumnName$" AS compared,
         LAG("$attribute.comparedColumnName$") OVER (
             PARTITION BY
-                "$attribute.entityReferenceName$"$/ if attribute.isEquivalent ,$/ endif
-$/ if attribute.isEquivalent
-                "$attribute.equivalentColumnName$"
-$/ endif
+                "$attribute.entityReferenceName$"${attribute.isEquivalent ? ","}$
+                "$attribute.equivalentColumnName$"   $/ when attribute.isEquivalent
             ORDER BY
                 "$attribute.changingColumnName$"
         ) AS previous
@@ -343,16 +315,14 @@ SELECT
     OBJECT_CONSTRUCT(
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-        '$role.columnName$', "$role.columnName$"$/ if not role.last() or tie.isHistorized ,$/ endif
+        '$role.columnName$', "$role.columnName$"${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-        '$role.columnName$', "$role.columnName$"$/ if not role.last() or tie.isHistorized ,$/ endif
+        '$role.columnName$', "$role.columnName$"${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-        '$tie.changingColumnName$', "$tie.changingColumnName$"
-$/ endif
+        '$tie.changingColumnName$', "$tie.changingColumnName$"   $/ when tie.isHistorized
     ),
     COUNT(*)
 FROM
@@ -360,16 +330,14 @@ FROM
 GROUP BY
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-    "$role.columnName$"$/ if not role.last() or tie.isHistorized ,$/ endif
+    "$role.columnName$"${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-    "$role.columnName$"$/ if not role.last() or tie.isHistorized ,$/ endif
+    "$role.columnName$"${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-    "$tie.changingColumnName$"
-$/ endif
+    "$tie.changingColumnName$"   $/ when tie.isHistorized
 HAVING
     COUNT(*) > 1
 $/ if not tie.identifiers
@@ -379,19 +347,15 @@ SELECT
     '$tie.name$',
     'duplicate unique key ($role.name$)',
     OBJECT_CONSTRUCT(
-        '$role.columnName$', "$role.columnName$"$/ if tie.isHistorized ,$/ endif
-$/ if tie.isHistorized
-        '$tie.changingColumnName$', "$tie.changingColumnName$"
-$/ endif
+        '$role.columnName$', "$role.columnName$"${tie.isHistorized ? ","}$
+        '$tie.changingColumnName$', "$tie.changingColumnName$"   $/ when tie.isHistorized
     ),
     COUNT(*)
 FROM
     $tie.capsule$."$tie.name$"
 GROUP BY
-    "$role.columnName$"$/ if tie.isHistorized ,$/ endif
-$/ if tie.isHistorized
-    "$tie.changingColumnName$"
-$/ endif
+    "$role.columnName$"${tie.isHistorized ? ","}$
+    "$tie.changingColumnName$"   $/ when tie.isHistorized
 HAVING
     COUNT(*) > 1
 $/ endfor
@@ -402,12 +366,10 @@ SELECT
     '$tie.name$',
 $/ if role.entity
     'no row in $role.entity.name$ for $role.columnName$',
-$/ else
-$/ if role.knot.isEquivalent
+$/ elif role.knot.isEquivalent
     'no row in $role.knot.identityName$ for $role.columnName$',
 $/ else
     'no row in $role.knot.name$ for $role.columnName$',
-$/ endif
 $/ endif
     OBJECT_CONSTRUCT('$role.columnName$', c."$role.columnName$"),
     COUNT(*)
@@ -421,11 +383,7 @@ ON
 WHERE
     p."$role.entity.identityColumnName$" IS NULL
 $/ else
-$/ if role.knot.isEquivalent
-    $role.knot.capsule$."$role.knot.identityName$" p
-$/ else
-    $role.knot.capsule$."$role.knot.name$" p
-$/ endif
+    $role.knot.capsule$."${role.knot.isEquivalent ? role.knot.identityName : role.knot.name}$" p
 ON
     p."$role.knot.identityColumnName$" = c."$role.columnName$"
 WHERE
@@ -456,7 +414,7 @@ $/ foreach role in tie.values
         LAG("$role.columnName$") OVER (
             PARTITION BY
 $/ foreach identifier in tie.identifiers
-                "$identifier.columnName$"$/ if not identifier.last() ,$/ endif
+                "$identifier.columnName$"${not identifier.last() ? ","}$
 $/ endfor
             ORDER BY
                 "$tie.changingColumnName$"

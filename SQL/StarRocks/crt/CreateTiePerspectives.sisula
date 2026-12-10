@@ -19,24 +19,16 @@ $/ if not perspective.isTraveling
     positors.`$schema.metadata.positorSuffix$`,
     CAST(NULL AS $schema.metadata.reliabilityRange$) AS `$schema.metadata.reliabilitySuffix$`,
 $/ endif
-$/ if schema.METADATA
-    t.`$tie.metadataColumnName$`,
-$/ endif
+    t.`$tie.metadataColumnName$`,   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,
-$/ endif
+    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,   $/ when role.knot.hasChecksum
     `k$role.name$`.`$role.knot.valueColumnName$` AS `$role.knotValueColumnName$`,
-$/ if schema.METADATA
-    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,
-$/ endif
+    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,   $/ when schema.METADATA
 $/ endif
     t.`$role.columnName$`,
 $/ endfor
-$/ if tie.isHistorized
-    t.`$tie.changingColumnName$`,
-$/ endif
+    t.`$tie.changingColumnName$`,   $/ when tie.isHistorized
     t.`$tie.positingColumnName$`,
     t.`$tie.positorColumnName$`,
     t.`$tie.reliabilityColumnName$`,
@@ -51,12 +43,10 @@ $/ if tie.identifiers
             PARTITION BY
                 s.`$tie.positorColumnName$`,
 $/ foreach role in tie.identifiers
-                s.`$role.columnName$`$/ if not role.last() ,$/ endif
+                s.`$role.columnName$`${not role.last() ? ","}$
 $/ endfor
             ORDER BY
-$/ if tie.isHistorized
-                s.`$tie.changingColumnName$` DESC,
-$/ endif
+                s.`$tie.changingColumnName$` DESC,   $/ when tie.isHistorized
                 s.`$tie.positingColumnName$` DESC,
                 s.`$tie.reliabilityColumnName$` DESC,
                 s.`$tie.identityColumnName$` DESC
@@ -67,18 +57,16 @@ $/ foreach role in tie.anchorRoles
         row_number() OVER (
             PARTITION BY s.`$tie.positorColumnName$`, s.`$role.columnName$`
             ORDER BY
-$/ if tie.isHistorized
-                s.`$tie.changingColumnName$` DESC,
-$/ endif
+                s.`$tie.changingColumnName$` DESC,   $/ when tie.isHistorized
                 s.`$tie.positingColumnName$` DESC,
                 s.`$tie.reliabilityColumnName$` DESC,
                 s.`$tie.identityColumnName$` DESC
-        ) AS `shown$role.columnName$`$/ if not role.last() ,$/ endif
+        ) AS `shown$role.columnName$`${not role.last() ? ","}$
 $/ endfor
 $/ endif
     FROM (
         SELECT
-            r.*$/ if tie.isHistorized ,$/ endif
+            r.*${tie.isHistorized ? ","}$
 $/ if tie.isHistorized
             -- the latest changing time with an assertion that is not a retraction, which supersedes those before it
             -- whatever its sign
@@ -87,11 +75,11 @@ $/ if tie.isHistorized
                     r.`$tie.positorColumnName$`,
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                    r.`$role.columnName$`$/ if not role.last() ,$/ endif
+                    r.`$role.columnName$`${not role.last() ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-                    r.`$role.columnName$`$/ if not role.last() ,$/ endif
+                    r.`$role.columnName$`${not role.last() ? ","}$
 $/ endfor
 $/ endif
             ) AS `inEffect`
@@ -100,9 +88,7 @@ $/ endif
             -- each posit with the latest annex row of each positor
             SELECT
                 p.*,
-$/ if schema.METADATA
-                a.`$tie.metadataColumnName$`,
-$/ endif
+                a.`$tie.metadataColumnName$`,   $/ when schema.METADATA
                 a.`$tie.positorColumnName$`,
                 a.`$tie.positingColumnName$`,
                 a.`$tie.reliabilityColumnName$`,
@@ -114,9 +100,7 @@ $/ endif
                     `$tie.identityColumnName$`,
                     `$tie.positorColumnName$`,
                     max(`$tie.positingColumnName$`) AS `$tie.positingColumnName$`,
-$/ if schema.METADATA
-                    max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,
-$/ endif
+                    max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,   $/ when schema.METADATA
                     max_by(`$tie.reliabilityColumnName$`, `$tie.positingColumnName$`) AS `$tie.reliabilityColumnName$`,
                     max_by(`$tie.assertionColumnName$`, `$tie.positingColumnName$`) AS `$tie.assertionColumnName$`
                 FROM
@@ -165,9 +149,7 @@ $/ if tie.identifiers
 $/ else
 $/ foreach role in tie.anchorRoles
     t.`shown$role.columnName$` = 1
-$/ if not role.last()
-AND
-$/ endif
+AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $/ if perspective.isTraveling
@@ -184,18 +166,12 @@ CREATE OR REPLACE VIEW `$tie.capsule$`.`d$tie.name$` AS
 SELECT
     d.`$schema.metadata.positorSuffix$`,
     d.`inspectedTimepoint`,
-$/ if schema.METADATA
-    d.`$tie.metadataColumnName$`,
-$/ endif
+    d.`$tie.metadataColumnName$`,   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    d.`$role.knotChecksumColumnName$`,
-$/ endif
+    d.`$role.knotChecksumColumnName$`,   $/ when role.knot.hasChecksum
     d.`$role.knotValueColumnName$`,
-$/ if schema.METADATA
-    d.`$role.knotMetadataColumnName$`,
-$/ endif
+    d.`$role.knotMetadataColumnName$`,   $/ when schema.METADATA
 $/ endif
     d.`$role.columnName$`,
 $/ endfor
@@ -208,18 +184,12 @@ FROM (
 SELECT
     positors.`$schema.metadata.positorSuffix$`,
     tp.`inspectedTimepoint`,
-$/ if schema.METADATA
-    t.`$tie.metadataColumnName$`,
-$/ endif
+    t.`$tie.metadataColumnName$`,   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,
-$/ endif
+    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,   $/ when role.knot.hasChecksum
     `k$role.name$`.`$role.knot.valueColumnName$` AS `$role.knotValueColumnName$`,
-$/ if schema.METADATA
-    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,
-$/ endif
+    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,   $/ when schema.METADATA
 $/ endif
     t.`$role.columnName$`,
 $/ endfor
@@ -240,7 +210,7 @@ $/ foreach role in tie.anchorRoles
             t.`$tie.positingColumnName$` DESC,
             t.`$tie.reliabilityColumnName$` DESC,
             t.`$tie.identityColumnName$` DESC
-    ) AS `shown$role.columnName$`$/ if not role.last() ,$/ endif
+    ) AS `shown$role.columnName$`${not role.last() ? ","}$
 $/ endfor
 $/ endif
 FROM
@@ -264,11 +234,11 @@ JOIN (
                 y.`$tie.positorColumnName$`,
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                y.`$role.columnName$`$/ if not role.last() ,$/ endif
+                y.`$role.columnName$`${not role.last() ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-                y.`$role.columnName$`$/ if not role.last() ,$/ endif
+                y.`$role.columnName$`${not role.last() ? ","}$
 $/ endfor
 $/ endif
             ORDER BY y.`$tie.changingColumnName$`
@@ -304,9 +274,7 @@ $/ endif
                 -- each posit with the latest annex row of each positor
                 SELECT
                     p.*,
-$/ if schema.METADATA
-                    a.`$tie.metadataColumnName$`,
-$/ endif
+                    a.`$tie.metadataColumnName$`,   $/ when schema.METADATA
                     a.`$tie.positorColumnName$`,
                     a.`$tie.positingColumnName$`,
                     a.`$tie.reliabilityColumnName$`,
@@ -318,9 +286,7 @@ $/ endif
                         `$tie.identityColumnName$`,
                         `$tie.positorColumnName$`,
                         max(`$tie.positingColumnName$`) AS `$tie.positingColumnName$`,
-$/ if schema.METADATA
-                        max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,
-$/ endif
+                        max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,   $/ when schema.METADATA
                         max_by(`$tie.reliabilityColumnName$`, `$tie.positingColumnName$`) AS `$tie.reliabilityColumnName$`,
                         max_by(`$tie.assertionColumnName$`, `$tie.positingColumnName$`) AS `$tie.assertionColumnName$`
                     FROM
@@ -361,9 +327,7 @@ $/ if not tie.identifiers
 WHERE
 $/ foreach role in tie.anchorRoles
     d.`shown$role.columnName$` = 1
-$/ if not role.last()
-AND
-$/ endif
+AND   $/ when not role.last()
 $/ endfor
 $/ endif
 ;

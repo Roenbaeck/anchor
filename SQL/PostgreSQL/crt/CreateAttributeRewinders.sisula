@@ -21,9 +21,7 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."r$attribute.positName$" (
 RETURNS TABLE (
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$, $/ else $attribute.dataRange$,$/ endif
     "$attribute.changingColumnName$" $attribute.timeRange$
 )
@@ -32,9 +30,7 @@ $$
 SELECT
     "$attribute.identityColumnName$",
     "$attribute.entityReferenceName$",
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$",
-$/ endif
+    "$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$",
     "$attribute.changingColumnName$"
 FROM
@@ -50,9 +46,7 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."f$attribute.positName$" (
 RETURNS TABLE (
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$, $/ else $attribute.dataRange$,$/ endif
     "$attribute.changingColumnName$" $attribute.timeRange$
 )
@@ -61,9 +55,7 @@ $$
 SELECT
     "$attribute.identityColumnName$",
     "$attribute.entityReferenceName$",
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$",
-$/ endif
+    "$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$",
     "$attribute.changingColumnName$"
 FROM
@@ -78,9 +70,7 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."r$attribute.annexName$" (
     positingTimepoint $schema.metadata.positingRange$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
@@ -90,9 +80,7 @@ $/ endif
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$",
-$/ endif
+    "$attribute.metadataColumnName$",   $/ when schema.METADATA
     "$attribute.identityColumnName$",
     "$attribute.positingColumnName$",
     "$attribute.positorColumnName$",
@@ -112,36 +100,28 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."r$attribute.name$" (
     positingTimepoint $schema.metadata.positingRange$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
     "$attribute.assertionColumnName$" char(1),
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$, $/ else $attribute.dataRange$,$/ endif
     "$attribute.changingColumnName$" $attribute.timeRange$
 )
 AS
 $$
 SELECT DISTINCT ON (p."$attribute.identityColumnName$", a."$attribute.positorColumnName$")
-$/ if schema.METADATA
-    a."$attribute.metadataColumnName$",
-$/ endif
+    a."$attribute.metadataColumnName$",   $/ when schema.METADATA
     p."$attribute.identityColumnName$",
     a."$attribute.positingColumnName$",
     a."$attribute.positorColumnName$",
     a."$attribute.reliabilityColumnName$",
     a."$attribute.assertionColumnName$",
     p."$attribute.entityReferenceName$",
-$/ if attribute.hasChecksum
-    p."$attribute.checksumColumnName$",
-$/ endif
+    p."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
     p."$attribute.valueColumnName$",
     p."$attribute.changingColumnName$"
 FROM
@@ -164,36 +144,28 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."f$attribute.name$" (
     positingTimepoint $schema.metadata.positingRange$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
     "$attribute.assertionColumnName$" char(1),
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$, $/ else $attribute.dataRange$,$/ endif
     "$attribute.changingColumnName$" $attribute.timeRange$
 )
 AS
 $$
 SELECT DISTINCT ON (p."$attribute.identityColumnName$", a."$attribute.positorColumnName$")
-$/ if schema.METADATA
-    a."$attribute.metadataColumnName$",
-$/ endif
+    a."$attribute.metadataColumnName$",   $/ when schema.METADATA
     p."$attribute.identityColumnName$",
     a."$attribute.positingColumnName$",
     a."$attribute.positorColumnName$",
     a."$attribute.reliabilityColumnName$",
     a."$attribute.assertionColumnName$",
     p."$attribute.entityReferenceName$",
-$/ if attribute.hasChecksum
-    p."$attribute.checksumColumnName$",
-$/ endif
+    p."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
     p."$attribute.valueColumnName$",
     p."$attribute.changingColumnName$"
 FROM
@@ -219,12 +191,10 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."pre$attribute.name$" (
 )
 $/ if attribute.isKnotted
 RETURNS $attribute.knot.identity$
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
 RETURNS bytea
 $/ else
 RETURNS $attribute.dataRange$
-$/ endif
 $/ endif
 AS
 $$
@@ -254,12 +224,10 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."fol$attribute.name$" (
 )
 $/ if attribute.isKnotted
 RETURNS $attribute.knot.identity$
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
 RETURNS bytea
 $/ else
 RETURNS $attribute.dataRange$
-$/ endif
 $/ endif
 AS
 $$
@@ -286,35 +254,27 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."r$attribute.name$" (
     positingTimepoint $schema.metadata.positingRange$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
     "$attribute.assertionColumnName$" char(1),
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$ $/ else $attribute.dataRange$$/ endif
 )
 AS
 $$
 SELECT DISTINCT ON (p."$attribute.identityColumnName$", a."$attribute.positorColumnName$")
-$/ if schema.METADATA
-    a."$attribute.metadataColumnName$",
-$/ endif
+    a."$attribute.metadataColumnName$",   $/ when schema.METADATA
     p."$attribute.identityColumnName$",
     a."$attribute.positingColumnName$",
     a."$attribute.positorColumnName$",
     a."$attribute.reliabilityColumnName$",
     a."$attribute.assertionColumnName$",
     p."$attribute.entityReferenceName$",
-$/ if attribute.hasChecksum
-    p."$attribute.checksumColumnName$",
-$/ endif
+    p."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
     p."$attribute.valueColumnName$"
 FROM
     $attribute.capsule$."$attribute.positName$" p

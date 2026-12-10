@@ -39,50 +39,26 @@ $/ if attribute.encryptionGroup
 $/ endif
     DECLARE @$attribute.name$ TABLE (
     $attribute.entityReferenceName$ $attribute.parentIdentityRange$ not null,
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,
-$/ endif
-$/ if schema.METADATA
-        $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$ $attribute.timeRange$ not null,
-$/ endif
-$/ if attribute.knotRange
-        $attribute.valueColumnName$ $attribute.knot.identity$ not null,
-$/ else
-        $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ endif
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$ varbinary(16) not null,
-$/ endif
+        $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,   $/ when attribute.isEquivalent
+        $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
+        $attribute.changingColumnName$ $attribute.timeRange$ not null,   $/ when attribute.isHistorized
+        $attribute.valueColumnName$ ${attribute.knotRange ? attribute.knot.identity : attribute.dataRange}$ not null,
+        $attribute.checksumColumnName$ varbinary(16) not null,   $/ when attribute.hasChecksum
         $attribute.statementTypeColumnName$ char(1) not null,
         primary key (
-$/ if attribute.isEquivalent
-            $attribute.equivalentColumnName$ asc,
-$/ endif
+            $attribute.equivalentColumnName$ asc,   $/ when attribute.isEquivalent
             $attribute.entityReferenceName$ asc,
-$/ if attribute.timeRange
-            $attribute.changingColumnName$ desc
-$/ endif
+            $attribute.changingColumnName$ desc   $/ when attribute.timeRange
         )
     );
     INSERT INTO @$attribute.name$
     SELECT
         i.$attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-        i.$attribute.equivalentColumnName$,
-$/ endif
-$/ if schema.METADATA
-        i.$attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.isHistorized
-        i.$attribute.changingColumnName$,
-$/ endif
+        i.$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
+        i.$attribute.metadataColumnName$,   $/ when schema.METADATA
+        i.$attribute.changingColumnName$,   $/ when attribute.isHistorized
         i.$attribute.valueColumnName$,
-$/ if attribute.hasChecksum
-        $schema.metadata.encapsulation$.MD5(cast(i.$attribute.valueColumnName$ as varbinary(max))),
-$/ endif
+        $schema.metadata.encapsulation$.MD5(cast(i.$attribute.valueColumnName$ as varbinary(max))),   $/ when attribute.hasChecksum
         'P' -- new posit
     FROM
         inserted i
@@ -92,19 +68,11 @@ $/ endif
         FROM
             [$attribute.capsule$].[$attribute.name$] x
         WHERE
-$/ if attribute.isEquivalent
-            x.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$
-$/ endif
-$/ if attribute.isEquivalent
-        AND
-$/ endif
+            x.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$   $/ when attribute.isEquivalent
+        AND   $/ when attribute.isEquivalent
             x.$attribute.entityReferenceName$ = i.$attribute.entityReferenceName$
-$/ if attribute.isHistorized
-        AND
-$/ endif
-$/ if attribute.isHistorized
-            x.$attribute.changingColumnName$ = i.$attribute.changingColumnName$
-$/ endif
+        AND   $/ when attribute.isHistorized
+            x.$attribute.changingColumnName$ = i.$attribute.changingColumnName$   $/ when attribute.isHistorized
         AND
 $/ if attribute.hasChecksum
             x.$attribute.checksumColumnName$ = $schema.metadata.encapsulation$.MD5(cast(i.$attribute.valueColumnName$ as varbinary(max)))
@@ -116,9 +84,7 @@ $/ endif
     DECLARE @message varchar(max);
     SET @message = (
         SELECT TOP 1
-$/ if attribute.isEquivalent
-            i.$attribute.equivalentColumnName$,
-$/ endif
+            i.$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
             i.$attribute.entityReferenceName$,
             i.$attribute.changingColumnName$
         FROM
@@ -146,25 +112,15 @@ $/ if attribute.isIdempotent
     INSERT INTO @$attribute.name$
     SELECT
         i.$attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-        p.$attribute.equivalentColumnName$,
-$/ endif
-$/ if schema.METADATA
-        p.$attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.isHistorized
-        p.$attribute.changingColumnName$,
-$/ endif
+        p.$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
+        p.$attribute.metadataColumnName$,   $/ when schema.METADATA
+        p.$attribute.changingColumnName$,   $/ when attribute.isHistorized
         p.$attribute.valueColumnName$,
-$/ if attribute.hasChecksum
-        p.$attribute.checksumColumnName$,
-$/ endif
+        p.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         'X' -- existing data
     FROM (
         SELECT DISTINCT
-$/ if attribute.isEquivalent
-            $attribute.equivalentColumnName$,
-$/ endif
+            $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
             $attribute.entityReferenceName$
         FROM
             @$attribute.name$
@@ -172,28 +128,18 @@ $/ endif
     JOIN
         [$attribute.capsule$].[$attribute.name$] p
     ON
-$/ if attribute.isEquivalent
-        p.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$
-$/ endif
-$/ if attribute.isEquivalent
-    AND
-$/ endif
+        p.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$   $/ when attribute.isEquivalent
+    AND   $/ when attribute.isEquivalent
         p.$attribute.entityReferenceName$ = i.$attribute.entityReferenceName$;
     DECLARE @restated TABLE (
     $attribute.entityReferenceName$ $attribute.parentIdentityRange$ not null,
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,
-$/ endif
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$ $attribute.timeRange$ not null
-$/ endif
+        $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,   $/ when attribute.isEquivalent
+        $attribute.changingColumnName$ $attribute.timeRange$ not null   $/ when attribute.isHistorized
     );
     INSERT INTO @restated
     SELECT
         x.$attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-        x.$attribute.equivalentColumnName$,
-$/ endif
+        x.$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
         x.$attribute.changingColumnName$
     FROM (
         DELETE a
@@ -203,20 +149,12 @@ $/ endif
             @$attribute.name$ a
         OUTER APPLY (
             SELECT TOP 1
-$/ if attribute.hasChecksum
-                h.$attribute.checksumColumnName$
-$/ else
-                h.$attribute.valueColumnName$
-$/ endif
+                h.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$
             FROM
                 @$attribute.name$ h
             WHERE
-$/ if attribute.isEquivalent
-                h.$attribute.equivalentColumnName$ = a.$attribute.equivalentColumnName$
-$/ endif
-$/ if attribute.isEquivalent
-            AND
-$/ endif
+                h.$attribute.equivalentColumnName$ = a.$attribute.equivalentColumnName$   $/ when attribute.isEquivalent
+            AND   $/ when attribute.isEquivalent
                 h.$attribute.entityReferenceName$ = a.$attribute.entityReferenceName$
             AND
                 h.$attribute.changingColumnName$ < a.$attribute.changingColumnName$
@@ -241,38 +179,22 @@ $/ endif
     ON
         d.$attribute.entityReferenceName$ = a.$attribute.entityReferenceName$
     AND
-$/ if attribute.isEquivalent
-        d.$attribute.equivalentColumnName$ = a.$attribute.equivalentColumnName$
-$/ endif
-$/ if attribute.isEquivalent
-    AND
-$/ endif
+        d.$attribute.equivalentColumnName$ = a.$attribute.equivalentColumnName$   $/ when attribute.isEquivalent
+    AND   $/ when attribute.isEquivalent
         d.$attribute.changingColumnName$ = a.$attribute.changingColumnName$;
 $/ endif
     INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$,
-$/ endif
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$,
-$/ endif
+        $attribute.changingColumnName$,   $/ when attribute.isHistorized
+        $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
         $attribute.valueColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$,
-$/ endif
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$,
-$/ endif
+        $attribute.changingColumnName$,   $/ when attribute.isHistorized
+        $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
         $attribute.valueColumnName$
     FROM
         @$attribute.name$
@@ -310,9 +232,7 @@ $/ endif
     DECLARE @message varchar(max);
     SET @message = (
         SELECT TOP 1
-$/ if attribute.isEquivalent
-            i.$attribute.equivalentColumnName$,
-$/ endif
+            i.$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
             i.$attribute.entityReferenceName$
         FROM
             inserted i
@@ -327,12 +247,10 @@ $/ endif
         WHERE NOT (
 $/ if attribute.encryptionGroup
             DECRYPTBYKEY(x.$attribute.valueColumnName$) = DECRYPTBYKEY(i.$attribute.valueColumnName$)
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
             x.$attribute.checksumColumnName$ = $schema.metadata.encapsulation$.MD5(cast(i.$attribute.valueColumnName$ as varbinary(max)))
 $/ else
             x.$attribute.valueColumnName$ = i.$attribute.valueColumnName$
-$/ endif
 $/ endif
         )
         FOR XML PATH('')
@@ -345,23 +263,15 @@ $/ endif
         RETURN;
     END
     INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$,
-$/ endif
+        $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
         $attribute.valueColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$,
-$/ endif
+        $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
         $attribute.valueColumnName$
     FROM
         inserted i
@@ -371,22 +281,16 @@ $/ endif
         FROM
             [$attribute.capsule$].[$attribute.name$] x
         WHERE
-$/ if attribute.isEquivalent
-            x.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$
-$/ endif
-$/ if attribute.isEquivalent
-        AND
-$/ endif
+            x.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$   $/ when attribute.isEquivalent
+        AND   $/ when attribute.isEquivalent
             x.$attribute.entityReferenceName$ = i.$attribute.entityReferenceName$
         AND
 $/ if attribute.encryptionGroup
             DECRYPTBYKEY(x.$attribute.valueColumnName$) = DECRYPTBYKEY(i.$attribute.valueColumnName$)
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
             x.$attribute.checksumColumnName$ = $schema.metadata.encapsulation$.MD5(cast(i.$attribute.valueColumnName$ as varbinary(max)))
 $/ else
             x.$attribute.valueColumnName$ = i.$attribute.valueColumnName$
-$/ endif
 $/ endif
     );
 END

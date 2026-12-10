@@ -37,9 +37,7 @@ CREATE TABLE [$knot.capsule$].[$knot.equivalentName$] (
     $knot.identityColumnName$ $knot.identity$ not null,
     $knot.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,
     $knot.valueColumnName$ $knot.dataRange$ not null,
-$/ if knot.hasChecksum
-    $knot.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($knot.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,
-$/ endif
+    $knot.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($knot.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,   $/ when knot.hasChecksum
 $/ if schema.METADATA
     $knot.metadataColumnName$ $schema.metadata.metadataType$ not null,
 $/ else
@@ -54,11 +52,7 @@ $/ endif
     ),
     constraint uq$knot.equivalentName$ unique (
         $knot.equivalentColumnName$,
-$/ if knot.hasChecksum
-        $knot.checksumColumnName$
-$/ else
-        $knot.valueColumnName$
-$/ endif
+        ${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$
     )
 $/ if schema.PARTITIONING
 ) ON EquivalenceScheme($knot.equivalentColumnName$);
@@ -78,21 +72,13 @@ $/ else
     $knot.identityColumnName$ $knot.identity$ not null,
 $/ endif
     $knot.valueColumnName$ $knot.dataRange$ not null,
-$/ if knot.hasChecksum
-    $knot.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($knot.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,
-$/ endif
-$/ if schema.METADATA
-    $knot.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+    $knot.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($knot.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,   $/ when knot.hasChecksum
+    $knot.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint pk$knot.name$ primary key (
         $knot.identityColumnName$ asc
     ),
     constraint uq$knot.name$ unique (
-$/ if knot.hasChecksum
-        $knot.checksumColumnName$
-$/ else
-        $knot.valueColumnName$
-$/ endif
+        ${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$
     )
 );
 GO

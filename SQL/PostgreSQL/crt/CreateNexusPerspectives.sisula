@@ -15,98 +15,62 @@ CREATE OR REPLACE FUNCTION $nexus.capsule$."t$nexus.name$" (
 )
 RETURNS TABLE (
     "$nexus.identityColumnName$" $nexus.identity$,
-$/ if schema.METADATA
-    "$nexus.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$nexus.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ foreach role in nexus.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" bytea,
-$/ endif
+    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
     "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif,
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-    "$attribute.entityReferenceName$" $nexus.identity$,
-$/ endif
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.entityReferenceName$" $nexus.identity$,   $/ when schema.IMPROVED
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
-$/ if attribute.timeRange
-    "$attribute.changingColumnName$" $attribute.timeRange$,
-$/ endif
+    "$attribute.changingColumnName$" $attribute.timeRange$,   $/ when attribute.timeRange
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
     "$attribute.assertionColumnName$" char(1),
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "$attribute.knotChecksumColumnName$" bytea,
-$/ endif
+    "$attribute.knotChecksumColumnName$" bytea,   $/ when attribute.knot.hasChecksum
     "$attribute.knotValueColumnName$" $attribute.knot.dataRange$,
-$/ if schema.METADATA
-    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,
+    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
-    "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$$/ else $attribute.dataRange$$/ endif$/ if not attribute.last() ,$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
+    "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$$/ else $attribute.dataRange$$/ endif${not attribute.last() ? ","}$
 $/ endfor
 )
 AS
 $$
 SELECT
     "$nexus.mnemonic$"."$nexus.identityColumnName$",
-$/ if schema.METADATA
-    "$nexus.mnemonic$"."$nexus.metadataColumnName$",
-$/ endif
+    "$nexus.mnemonic$"."$nexus.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in nexus.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "k$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",
-$/ endif
+    "k$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "k$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if schema.METADATA
-    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
-$/ endif
+    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
     "$nexus.mnemonic$"."$role.columnName$",
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-    "$attribute.mnemonic$"."$attribute.entityReferenceName$",
-$/ endif
-$/ if schema.METADATA
-    "$attribute.mnemonic$"."$attribute.metadataColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.entityReferenceName$",   $/ when schema.IMPROVED
+    "$attribute.mnemonic$"."$attribute.metadataColumnName$",   $/ when schema.METADATA
     "$attribute.mnemonic$"."$attribute.identityColumnName$",
-$/ if attribute.timeRange
-    "$attribute.mnemonic$"."$attribute.changingColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.changingColumnName$",   $/ when attribute.timeRange
     "$attribute.mnemonic$"."$attribute.positingColumnName$",
     "$attribute.mnemonic$"."$attribute.positorColumnName$",
     "$attribute.mnemonic$"."$attribute.reliabilityColumnName$",
     "$attribute.mnemonic$"."$attribute.assertionColumnName$",
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "$attribute.mnemonic$"."$attribute.knotChecksumColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.knotChecksumColumnName$",   $/ when attribute.knot.hasChecksum
     "$attribute.mnemonic$"."$attribute.knotValueColumnName$",
-$/ if schema.METADATA
-    "$attribute.mnemonic$"."$attribute.knotMetadataColumnName$",
+    "$attribute.mnemonic$"."$attribute.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.mnemonic$"."$attribute.checksumColumnName$",
-$/ endif
-    "$attribute.mnemonic$"."$attribute.valueColumnName$"$/ if not attribute.last() ,$/ endif
+    "$attribute.mnemonic$"."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
+    "$attribute.mnemonic$"."$attribute.valueColumnName$"${not attribute.last() ? ","}$
 $/ endfor
 FROM
     $nexus.capsule$."$nexus.name$" "$nexus.mnemonic$"
@@ -126,12 +90,8 @@ $/ if attribute.isKnotted
     -- the knot is joined in here, inside what is called for each positor
     SELECT
         y.*,
-$/ if attribute.knot.hasChecksum
-        k."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",
-$/ endif
-$/ if schema.METADATA
-        k."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",
-$/ endif
+        k."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",   $/ when attribute.knot.hasChecksum
+        k."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",   $/ when schema.METADATA
         k."$attribute.knot.valueColumnName$" AS "$attribute.knotValueColumnName$"
     FROM (
 $/ endif
@@ -140,7 +100,7 @@ $/ endif
         x.*
     FROM (
         SELECT
-            r.*$/ if attribute.isHistorized ,$/ endif
+            r.*${attribute.isHistorized ? ","}$
 $/ if attribute.isHistorized
             -- the latest changing time with an assertion that is not a retraction, which supersedes those before it
             -- whatever its sign
@@ -151,9 +111,7 @@ $/ endif
         FROM
             $attribute.capsule$."r$attribute.name$"(
                 null::$schema.metadata.positorRange$,
-$/ if attribute.isHistorized
-                changingTimepoint::$attribute.timeRange$,
-$/ endif
+                changingTimepoint::$attribute.timeRange$,   $/ when attribute.isHistorized
                 positingTimepoint::$schema.metadata.positingRange$
             ) r
     ) x
@@ -168,9 +126,7 @@ $/ if attribute.isHistorized
 $/ endif
     ORDER BY
     x."$attribute.positorColumnName$", x."$attribute.entityReferenceName$",
-$/ if attribute.isHistorized
-    x."$attribute.changingColumnName$" DESC,
-$/ endif
+    x."$attribute.changingColumnName$" DESC,   $/ when attribute.isHistorized
     x."$attribute.positingColumnName$" DESC,
     x."$attribute.reliabilityColumnName$" DESC
 $/ if attribute.isKnotted
@@ -214,49 +170,31 @@ RETURNS TABLE (
     "$schema.metadata.positorSuffix$" $schema.metadata.positorRange$,
     "$schema.metadata.reliabilitySuffix$" $schema.metadata.reliabilityRange$,
     "$nexus.identityColumnName$" $nexus.identity$,
-$/ if schema.METADATA
-    "$nexus.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$nexus.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ foreach role in nexus.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" bytea,
-$/ endif
+    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
     "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif,
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-    "$attribute.entityReferenceName$" $nexus.identity$,
-$/ endif
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.entityReferenceName$" $nexus.identity$,   $/ when schema.IMPROVED
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
-$/ if attribute.timeRange
-    "$attribute.changingColumnName$" $attribute.timeRange$,
-$/ endif
+    "$attribute.changingColumnName$" $attribute.timeRange$,   $/ when attribute.timeRange
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
     "$attribute.assertionColumnName$" char(1),
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "$attribute.knotChecksumColumnName$" bytea,
-$/ endif
+    "$attribute.knotChecksumColumnName$" bytea,   $/ when attribute.knot.hasChecksum
     "$attribute.knotValueColumnName$" $attribute.knot.dataRange$,
-$/ if schema.METADATA
-    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,
+    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
-    "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$$/ else $attribute.dataRange$$/ endif$/ if not attribute.last() ,$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
+    "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$$/ else $attribute.dataRange$$/ endif${not attribute.last() ? ","}$
 $/ endfor
 )
 AS
@@ -265,49 +203,31 @@ SELECT
     p."$schema.metadata.positorSuffix$",
     cast(null as $schema.metadata.reliabilityRange$) AS "$schema.metadata.reliabilitySuffix$",
     "$nexus.mnemonic$"."$nexus.identityColumnName$",
-$/ if schema.METADATA
-    "$nexus.mnemonic$"."$nexus.metadataColumnName$",
-$/ endif
+    "$nexus.mnemonic$"."$nexus.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in nexus.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$nexus.mnemonic$"."$role.knotChecksumColumnName$",
-$/ endif
+    "$nexus.mnemonic$"."$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "$nexus.mnemonic$"."$role.knotValueColumnName$",
-$/ if schema.METADATA
-    "$nexus.mnemonic$"."$role.knotMetadataColumnName$",
-$/ endif
+    "$nexus.mnemonic$"."$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
     "$nexus.mnemonic$"."$role.columnName$",
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-    "$nexus.mnemonic$"."$attribute.entityReferenceName$",
-$/ endif
-$/ if schema.METADATA
-    "$nexus.mnemonic$"."$attribute.metadataColumnName$",
-$/ endif
+    "$nexus.mnemonic$"."$attribute.entityReferenceName$",   $/ when schema.IMPROVED
+    "$nexus.mnemonic$"."$attribute.metadataColumnName$",   $/ when schema.METADATA
     "$nexus.mnemonic$"."$attribute.identityColumnName$",
-$/ if attribute.timeRange
-    "$nexus.mnemonic$"."$attribute.changingColumnName$",
-$/ endif
+    "$nexus.mnemonic$"."$attribute.changingColumnName$",   $/ when attribute.timeRange
     "$nexus.mnemonic$"."$attribute.positingColumnName$",
     "$nexus.mnemonic$"."$attribute.positorColumnName$",
     "$nexus.mnemonic$"."$attribute.reliabilityColumnName$",
     "$nexus.mnemonic$"."$attribute.assertionColumnName$",
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "$nexus.mnemonic$"."$attribute.knotChecksumColumnName$",
-$/ endif
+    "$nexus.mnemonic$"."$attribute.knotChecksumColumnName$",   $/ when attribute.knot.hasChecksum
     "$nexus.mnemonic$"."$attribute.knotValueColumnName$",
-$/ if schema.METADATA
-    "$nexus.mnemonic$"."$attribute.knotMetadataColumnName$",
+    "$nexus.mnemonic$"."$attribute.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$nexus.mnemonic$"."$attribute.checksumColumnName$",
-$/ endif
-    "$nexus.mnemonic$"."$attribute.valueColumnName$"$/ if not attribute.last() ,$/ endif
+    "$nexus.mnemonic$"."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
+    "$nexus.mnemonic$"."$attribute.valueColumnName$"${not attribute.last() ? ","}$
 $/ endfor
 FROM
     $schema.metadata.encapsulation$."_$schema.metadata.positorSuffix$" p,
@@ -346,49 +266,31 @@ RETURNS TABLE (
     "$schema.metadata.positorSuffix$" $schema.metadata.positorRange$,
     inspectedTimepoint $schema.metadata.chronon$,
     "$nexus.identityColumnName$" $nexus.identity$,
-$/ if schema.METADATA
-    "$nexus.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$nexus.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ foreach role in nexus.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" bytea,
-$/ endif
+    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
     "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif,
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-    "$attribute.entityReferenceName$" $nexus.identity$,
-$/ endif
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.entityReferenceName$" $nexus.identity$,   $/ when schema.IMPROVED
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
-$/ if attribute.timeRange
-    "$attribute.changingColumnName$" $attribute.timeRange$,
-$/ endif
+    "$attribute.changingColumnName$" $attribute.timeRange$,   $/ when attribute.timeRange
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
     "$attribute.assertionColumnName$" char(1),
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "$attribute.knotChecksumColumnName$" bytea,
-$/ endif
+    "$attribute.knotChecksumColumnName$" bytea,   $/ when attribute.knot.hasChecksum
     "$attribute.knotValueColumnName$" $attribute.knot.dataRange$,
-$/ if schema.METADATA
-    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,
+    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
-    "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$$/ else $attribute.dataRange$$/ endif$/ if not attribute.last() ,$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
+    "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$$/ else $attribute.dataRange$$/ endif${not attribute.last() ? ","}$
 $/ endfor
 )
 AS
@@ -400,49 +302,31 @@ SELECT
     p."$schema.metadata.positorSuffix$",
     tp.inspectedTimepoint,
     "$nexus.mnemonic$"."$nexus.identityColumnName$",
-$/ if schema.METADATA
-    "$nexus.mnemonic$"."$nexus.metadataColumnName$",
-$/ endif
+    "$nexus.mnemonic$"."$nexus.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in nexus.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "k$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",
-$/ endif
+    "k$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "k$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if schema.METADATA
-    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
-$/ endif
+    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
     "$nexus.mnemonic$"."$role.columnName$",
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-    "$attribute.mnemonic$"."$attribute.entityReferenceName$",
-$/ endif
-$/ if schema.METADATA
-    "$attribute.mnemonic$"."$attribute.metadataColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.entityReferenceName$",   $/ when schema.IMPROVED
+    "$attribute.mnemonic$"."$attribute.metadataColumnName$",   $/ when schema.METADATA
     "$attribute.mnemonic$"."$attribute.identityColumnName$",
-$/ if attribute.timeRange
-    "$attribute.mnemonic$"."$attribute.changingColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.changingColumnName$",   $/ when attribute.timeRange
     "$attribute.mnemonic$"."$attribute.positingColumnName$",
     "$attribute.mnemonic$"."$attribute.positorColumnName$",
     "$attribute.mnemonic$"."$attribute.reliabilityColumnName$",
     "$attribute.mnemonic$"."$attribute.assertionColumnName$",
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "k$attribute.mnemonic$"."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",
-$/ endif
+    "k$attribute.mnemonic$"."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",   $/ when attribute.knot.hasChecksum
     "k$attribute.mnemonic$"."$attribute.knot.valueColumnName$" AS "$attribute.knotValueColumnName$",
-$/ if schema.METADATA
-    "k$attribute.mnemonic$"."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",
+    "k$attribute.mnemonic$"."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.mnemonic$"."$attribute.checksumColumnName$",
-$/ endif
-    "$attribute.mnemonic$"."$attribute.valueColumnName$"$/ if not attribute.last() ,$/ endif
+    "$attribute.mnemonic$"."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
+    "$attribute.mnemonic$"."$attribute.valueColumnName$"${not attribute.last() ? ","}$
 $/ endfor
 FROM
     $schema.metadata.encapsulation$."_$schema.metadata.positorSuffix$" p
@@ -459,9 +343,7 @@ $/ foreach historized in nexus.historizedAttributes
         (selection IS NULL OR selection LIKE '%$historized.mnemonic$%')
     AND
         "$historized.changingColumnName$" BETWEEN intervalStart AND intervalEnd
-$/ if not historized.last()
-    UNION
-$/ endif
+    UNION   $/ when not historized.last()
 $/ endfor
 ) tp
 ON

@@ -66,9 +66,7 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $tie.metadataColumnName$,
-$/ endif
+            $tie.metadataColumnName$,   $/ when schema.METADATA
             $tie.identityColumnName$,
             $tie.positingColumnName$,
             $tie.positorColumnName$,
@@ -85,9 +83,7 @@ END r$tie.annexName$;
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION $tie.qualifier$r$tie.name$ (
     positor IN $schema.metadata.positorRangeType$,
-$/ if tie.isHistorized
-    changingTimepoint IN $tie.timeRangeType$,
-$/ endif
+    changingTimepoint IN $tie.timeRangeType$,   $/ when tie.isHistorized
     positingTimepoint IN $schema.metadata.positingRangeType$
 )
 RETURN VARCHAR2 SQL_MACRO
@@ -95,32 +91,24 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $tie.metadataColumnName$,
-$/ endif
+            $tie.metadataColumnName$,   $/ when schema.METADATA
             $tie.identityColumnName$,
 $/ foreach role in tie.roles
             $role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-            $tie.changingColumnName$,
-$/ endif
+            $tie.changingColumnName$,   $/ when tie.isHistorized
             $tie.positingColumnName$,
             $tie.positorColumnName$,
             $tie.reliabilityColumnName$,
             $tie.assertionColumnName$
         FROM (
             SELECT
-$/ if schema.METADATA
-                a.$tie.metadataColumnName$,
-$/ endif
+                a.$tie.metadataColumnName$,   $/ when schema.METADATA
                 p.$tie.identityColumnName$,
 $/ foreach role in tie.roles
                 p.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-                p.$tie.changingColumnName$,
-$/ endif
+                p.$tie.changingColumnName$,   $/ when tie.isHistorized
                 a.$tie.positingColumnName$,
                 a.$tie.positorColumnName$,
                 a.$tie.reliabilityColumnName$,
@@ -156,9 +144,7 @@ END r$tie.name$;
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION $tie.qualifier$f$tie.name$ (
     positor IN $schema.metadata.positorRangeType$,
-$/ if tie.isHistorized
-    changingTimepoint IN $tie.timeRangeType$,
-$/ endif
+    changingTimepoint IN $tie.timeRangeType$,   $/ when tie.isHistorized
     positingTimepoint IN $schema.metadata.positingRangeType$
 )
 RETURN VARCHAR2 SQL_MACRO
@@ -166,32 +152,24 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $tie.metadataColumnName$,
-$/ endif
+            $tie.metadataColumnName$,   $/ when schema.METADATA
             $tie.identityColumnName$,
 $/ foreach role in tie.roles
             $role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-            $tie.changingColumnName$,
-$/ endif
+            $tie.changingColumnName$,   $/ when tie.isHistorized
             $tie.positingColumnName$,
             $tie.positorColumnName$,
             $tie.reliabilityColumnName$,
             $tie.assertionColumnName$
         FROM (
             SELECT
-$/ if schema.METADATA
-                a.$tie.metadataColumnName$,
-$/ endif
+                a.$tie.metadataColumnName$,   $/ when schema.METADATA
                 p.$tie.identityColumnName$,
 $/ foreach role in tie.roles
                 p.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-                p.$tie.changingColumnName$,
-$/ endif
+                p.$tie.changingColumnName$,   $/ when tie.isHistorized
                 a.$tie.positingColumnName$,
                 a.$tie.positorColumnName$,
                 a.$tie.reliabilityColumnName$,

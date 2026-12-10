@@ -3,9 +3,7 @@
 -- BI ties use posit and annex split with changing/positing time and reliability.
 --
 $/ foreach tie in schema.ties
-$/ if tie.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $tie.capsule$."$tie.identitySequenceName$" START 1 INCREMENT 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $tie.capsule$."$tie.identitySequenceName$" START 1 INCREMENT 1;   $/ when tie.isGenerator
 CREATE TABLE IF NOT EXISTS $tie.capsule$."$tie.positName$" (
 $/ if tie.isGenerator
     "$tie.identityColumnName$" $/ if tie.identity $tie.identity$ $/ endif default nextval('$tie.capsule$."$tie.identitySequenceName$"') not null, $--$
@@ -15,9 +13,7 @@ $/ endif
 $/ foreach role in tie.roles
     "$role.columnName$" $/ if role.entity $role.entity.identity$ not null, $/ else $role.knot.identity$ not null,$/ endif
 $/ endfor
-$/ if tie.timeRange
-    "$tie.changingColumnName$" $tie.timeRange$ not null,
-$/ endif
+    "$tie.changingColumnName$" $tie.timeRange$ not null,   $/ when tie.timeRange
 $/ foreach role in tie.roles
     constraint "$tie.positName$_fk$role.name$" foreign key (
         "$role.columnName$"
@@ -46,13 +42,11 @@ $/ endif
     ),
     constraint "uq$tie.name$" unique (
 $/ foreach role in tie.identifiers
-        "$role.columnName$"$/ if not role.last() or tie.values or tie.isHistorized ,$/ endif
+        "$role.columnName$"${not role.last() or tie.values or tie.isHistorized ? ","}$
 $/ endfor
-$/ if tie.isHistorized
-        "$tie.changingColumnName$"$/ if tie.values ,$/ endif
-$/ endif
+        "$tie.changingColumnName$"${tie.values ? ","}$$/ when tie.isHistorized
 $/ foreach role in tie.values
-        "$role.columnName$"$/ if not role.last() ,$/ endif
+        "$role.columnName$"${not role.last() ? ","}$
 $/ endfor
     )
 );
@@ -60,9 +54,7 @@ CREATE TABLE IF NOT EXISTS $tie.capsule$."$tie.annexName$" (
     "$tie.identityColumnName$" $/ if tie.identity $tie.identity$ $/ endif not null,
     "$tie.positingColumnName$" $schema.metadata.positingRange$ not null,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$ not null,
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$ not null,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint "fk$tie.annexName$" foreign key (
         "$tie.identityColumnName$"
     ) references $tie.capsule$."$tie.positName$"("$tie.identityColumnName$"),

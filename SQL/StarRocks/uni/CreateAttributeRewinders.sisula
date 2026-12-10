@@ -11,13 +11,9 @@ $/ foreach attribute in schema.attributes
 $/ if attribute.isHistorized
 CREATE OR REPLACE VIEW `$attribute.capsule$`.`r$attribute.name$` AS
 SELECT
-$/ if schema.METADATA
-    `$attribute.metadataColumnName$`,
-$/ endif
+    `$attribute.metadataColumnName$`,   $/ when schema.METADATA
     `$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum and not attribute.isKnotted
-    `$attribute.checksumColumnName$`,
-$/ endif
+    `$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
     `$attribute.valueColumnName$`,
     `$attribute.changingColumnName$`
 FROM

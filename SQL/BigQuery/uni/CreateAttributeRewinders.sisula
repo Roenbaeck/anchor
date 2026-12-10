@@ -13,23 +13,15 @@ $/ if attribute.isHistorized
 -- r$attribute.name$ rewinding over changing time function
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE TABLE FUNCTION $attribute.capsule$.`r$attribute.name$` (
-$/ if attribute.isEquivalent and not attribute.isKnotted
-    equivalent $schema.metadata.equivalentRange$,
-$/ endif
+    equivalent $schema.metadata.equivalentRange$,   $/ when attribute.isEquivalent and not attribute.isKnotted
     changingTimepoint $attribute.timeRange$
 )
 AS (
     SELECT
-$/ if schema.METADATA
-        `$attribute.metadataColumnName$`,
-$/ endif
+        `$attribute.metadataColumnName$`,   $/ when schema.METADATA
         `$attribute.entityReferenceName$`,
-$/ if attribute.isEquivalent
-        `$attribute.equivalentColumnName$`,
-$/ endif
-$/ if not attribute.isKnotted and attribute.hasChecksum
-        `$attribute.checksumColumnName$`,
-$/ endif
+        `$attribute.equivalentColumnName$`,   $/ when attribute.isEquivalent
+        `$attribute.checksumColumnName$`,   $/ when not attribute.isKnotted and attribute.hasChecksum
         `$attribute.valueColumnName$`,
         `$attribute.changingColumnName$`
     FROM

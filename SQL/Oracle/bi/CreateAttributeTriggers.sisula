@@ -111,9 +111,7 @@ END he_$attribute.name$;
 CREATE OR REPLACE PROCEDURE $attribute.qualifier$ip_$attribute.name$ (
     p_owner IN $attribute.qualifier$$attribute.positName$.$attribute.entityReferenceName$%TYPE,
     p_value IN $attribute.qualifier$$attribute.positName$.$attribute.valueColumnName$%TYPE,
-$/ if attribute.isHistorized
-    p_changing IN $attribute.qualifier$$attribute.positName$.$attribute.changingColumnName$%TYPE DEFAULT NULL,
-$/ endif
+    p_changing IN $attribute.qualifier$$attribute.positName$.$attribute.changingColumnName$%TYPE DEFAULT NULL,   $/ when attribute.isHistorized
     p_positing IN $attribute.qualifier$$attribute.annexName$.$attribute.positingColumnName$%TYPE DEFAULT NULL,
 $/ if schema.METADATA
     p_reliability IN $attribute.qualifier$$attribute.annexName$.$attribute.reliabilityColumnName$%TYPE DEFAULT NULL,
@@ -126,9 +124,7 @@ IS
     v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
     v_positing $schema.metadata.positingRange$;
     v_reliability $schema.metadata.reliabilityRange$;
-$/ if attribute.isHistorized
-    v_changing $attribute.timeRange$;
-$/ endif
+    v_changing $attribute.timeRange$;   $/ when attribute.isHistorized
     v_posit $attribute.qualifier$$attribute.positName$.$attribute.identityColumnName$%TYPE;
     v_count NUMBER;
     -- a retraction of a posit at the positing time, which is not stated again if it is there already
@@ -138,17 +134,13 @@ $/ endif
     IS
     BEGIN
         INSERT INTO $attribute.qualifier$$attribute.annexName$ (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.identityColumnName$,
             $attribute.positingColumnName$,
             $attribute.reliabilityColumnName$
         )
         SELECT
-$/ if schema.METADATA
-            COALESCE(p_metadata, 0),
-$/ endif
+            COALESCE(p_metadata, 0),   $/ when schema.METADATA
             p_id,
             v_positing,
             0
@@ -214,9 +206,7 @@ $/ endif
             a.$attribute.reliabilityColumnName$ <> v_reliability;
         IF v_count > 0 THEN
             RAISE_APPLICATION_ERROR(-20001, 'Contradiction in $attribute.name$ for: ' || p_owner || ', ' ||
-$/ if attribute.isHistorized
-                v_changing || ', ' ||
-$/ endif
+                v_changing || ', ' ||   $/ when attribute.isHistorized
                 v_positing);
         END IF;
     END IF;
@@ -245,9 +235,7 @@ $/ endif
             a.$attribute.reliabilityColumnName$ = 1;
         IF v_count > 0 THEN
             RAISE_APPLICATION_ERROR(-20001, 'Contradiction in $attribute.name$ for: ' || p_owner || ', ' ||
-$/ if attribute.isHistorized
-                v_changing || ', ' ||
-$/ endif
+                v_changing || ', ' ||   $/ when attribute.isHistorized
                 v_positing);
         END IF;
     END IF;
@@ -277,17 +265,13 @@ $/ endif
             RETURN;
         END IF;
         INSERT INTO $attribute.qualifier$$attribute.annexName$ (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.identityColumnName$,
             $attribute.positingColumnName$,
             $attribute.reliabilityColumnName$
         )
         VALUES (
-$/ if schema.METADATA
-            COALESCE(p_metadata, 0),
-$/ endif
+            COALESCE(p_metadata, 0),   $/ when schema.METADATA
             v_posit,
             v_positing,
             v_reliability
@@ -381,32 +365,24 @@ $/ endif
     IF v_posit IS NULL THEN
         INSERT INTO $attribute.qualifier$$attribute.positName$ (
             $attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.valueColumnName$
         )
         VALUES (
             p_owner,
-$/ if attribute.isHistorized
-            v_changing,
-$/ endif
+            v_changing,   $/ when attribute.isHistorized
             p_value
         )
         RETURNING $attribute.identityColumnName$ INTO v_posit;
     END IF;
     INSERT INTO $attribute.qualifier$$attribute.annexName$ (
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.identityColumnName$,
         $attribute.positingColumnName$,
         $attribute.reliabilityColumnName$
     )
     VALUES (
-$/ if schema.METADATA
-        COALESCE(p_metadata, 0),
-$/ endif
+        COALESCE(p_metadata, 0),   $/ when schema.METADATA
         v_posit,
         v_positing,
         v_reliability
@@ -423,9 +399,7 @@ BEGIN
     $attribute.qualifier$ip_$attribute.name$(
         p_owner => :NEW.$attribute.entityReferenceName$,
         p_value => :NEW.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-        p_changing => :NEW.$attribute.changingColumnName$,
-$/ endif
+        p_changing => :NEW.$attribute.changingColumnName$,   $/ when attribute.isHistorized
         p_positing => :NEW.$attribute.positingColumnName$,
 $/ if schema.METADATA
         p_reliability => :NEW.$attribute.reliabilityColumnName$,

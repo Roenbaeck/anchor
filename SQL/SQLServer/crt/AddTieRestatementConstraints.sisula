@@ -31,11 +31,7 @@ BEGIN
     BEGIN
     DECLARE @changed $tie.timeRange$;
 $/ foreach role in tie.roles
-$/ if role.entity
-    DECLARE @$role.name$ $role.entity.identity$;
-$/ else
-    DECLARE @$role.name$ $role.knot.identity$;
-$/ endif
+    DECLARE @$role.name$ ${role.entity ? role.entity.identity : role.knot.identity}$;
 $/ endfor
     SELECT
 $/ foreach role in tie.roles
@@ -55,7 +51,7 @@ $/ endfor
             SELECT * FROM (
             SELECT TOP 1
 $/ foreach role in tie.values
-                pre.$role.columnName$$/ if not role.last() ,$/ endif
+                pre.$role.columnName$${not role.last() ? ","}$
 $/ endfor
             FROM
                 [$tie.capsule$].[r$tie.name$] (
@@ -73,9 +69,7 @@ $/ else
             (
 $/ foreach role in tie.anchorRoles
                     pre.$role.columnName$ = @$role.name$
-$/ if not role.last()
-                OR
-$/ endif
+                OR   $/ when not role.last()
 $/ endfor
             )
             AND
@@ -91,7 +85,7 @@ $/ endif
             SELECT * FROM (
             SELECT TOP 1
 $/ foreach role in tie.values
-                fol.$role.columnName$$/ if not role.last() ,$/ endif
+                fol.$role.columnName$${not role.last() ? ","}$
 $/ endfor
             FROM
                 [$tie.capsule$].[f$tie.name$] (
@@ -109,9 +103,7 @@ $/ else
             (
 $/ foreach role in tie.anchorRoles
                     fol.$role.columnName$ = @$role.name$
-$/ if not role.last()
-                OR
-$/ endif
+                OR   $/ when not role.last()
 $/ endfor
             )
             AND
@@ -127,9 +119,7 @@ $/ endif
         WHERE
 $/ foreach role in tie.values
             s.$role.columnName$ = @$role.name$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
     )
     END;

@@ -48,31 +48,23 @@ CREATE FUNCTION [$tie.capsule$].[t$tie.name$] (
 RETURNS TABLE WITH SCHEMABINDING AS RETURN
 SELECT
     tie.$tie.identityColumnName$,
-$/ if schema.METADATA
-    tie.$tie.metadataColumnName$,
-$/ endif
+    tie.$tie.metadataColumnName$,   $/ when schema.METADATA
     tie.$tie.positorColumnName$,
-$/ if tie.isHistorized
-    tie.$tie.changingColumnName$,
-$/ endif
+    tie.$tie.changingColumnName$,   $/ when tie.isHistorized
     tie.$tie.positingColumnName$,
     tie.$tie.reliabilityColumnName$,
     tie.$tie.assertionColumnName$,
 $/ foreach role in tie.roles
 $/ if role.knot
     [$role.name$].$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if schema.METADATA
-    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
+    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-    tie.$role.columnName$$/ if not role.last() ,$/ endif
+    tie.$role.columnName$${not role.last() ? ","}$
 $/ endfor
 FROM
     [$tie.capsule$].[r$tie.name$](
         @positor,
-$/ if tie.isHistorized
-        @changingTimepoint,
-$/ endif
+        @changingTimepoint,   $/ when tie.isHistorized
         @positingTimepoint
     ) tie
 $/ foreach role in tie.knotRoles
@@ -88,9 +80,7 @@ WHERE
         FROM
             [$tie.capsule$].[r$tie.name$](
                 @positor,
-$/ if tie.isHistorized
-                @changingTimepoint,
-$/ endif
+                @changingTimepoint,   $/ when tie.isHistorized
                 @positingTimepoint
             ) sub
         WHERE
@@ -103,9 +93,7 @@ $/ else
         (
 $/ foreach role in tie.anchorRoles
                 sub.$role.columnName$ = tie.$role.columnName$
-$/ if not role.last()
-            OR
-$/ endif
+            OR   $/ when not role.last()
 $/ endfor
         )
         AND
@@ -142,9 +130,7 @@ $/ endif
         )
 $/ endif
         ORDER BY
-$/ if tie.isHistorized
-            sub.$tie.changingColumnName$ DESC,
-$/ endif
+            sub.$tie.changingColumnName$ DESC,   $/ when tie.isHistorized
             sub.$tie.positingColumnName$ DESC,
             sub.$tie.reliabilityColumnName$ DESC
     );
@@ -213,9 +199,7 @@ RETURNS TABLE AS RETURN
 SELECT
 $/ foreach role in tie.knotRoles
     [$role.name$].$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if schema.METADATA
-    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
-$/ endif
+    [$role.name$].$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endfor
     tie.*
 FROM

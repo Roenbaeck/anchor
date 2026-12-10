@@ -16,24 +16,16 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."t$tie.name$" (
 )
 COPY GRANTS
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" numeric(19,0),
-$/ endif
+    "$role.knotChecksumColumnName$" numeric(19,0),   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
     "$role.columnName$" $/ if role.entity $role.entity.identity$,$/ else $role.knot.identity$,$/ endif
 $/ endfor
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.positorColumnName$" $schema.metadata.positorRange$,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
@@ -42,24 +34,16 @@ $/ endif
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    t."$tie.metadataColumnName$",
-$/ endif
+    t."$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "k$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",
-$/ endif
+    "k$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "k$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if schema.METADATA
-    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
-$/ endif
+    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
     t."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-    t."$tie.changingColumnName$",
-$/ endif
+    t."$tie.changingColumnName$",   $/ when tie.isHistorized
     t."$tie.positingColumnName$",
     t."$tie.positorColumnName$",
     t."$tie.reliabilityColumnName$",
@@ -72,7 +56,7 @@ FROM (
         s.*
     FROM (
         SELECT
-            r.*$/ if tie.isHistorized ,$/ endif
+            r.*${tie.isHistorized ? ","}$
 $/ if tie.isHistorized
             -- the latest changing time with an assertion that is not a retraction, which supersedes those before it
             -- whatever its sign
@@ -81,11 +65,11 @@ $/ if tie.isHistorized
                     r."$tie.positorColumnName$",
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                    r."$role.columnName$"$/ if not role.last() ,$/ endif
+                    r."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-                    r."$role.columnName$"$/ if not role.last() ,$/ endif
+                    r."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 $/ endif
             ) AS "inEffect"
@@ -93,9 +77,7 @@ $/ endif
         FROM
             TABLE($tie.capsule$."r$tie.name$"(
                 null::$schema.metadata.positorRange$,
-$/ if tie.isHistorized
-                changingTimepoint::$tie.timeRange$,
-$/ endif
+                changingTimepoint::$tie.timeRange$,   $/ when tie.isHistorized
                 positingTimepoint::$schema.metadata.positingRange$
             )) r
     ) s
@@ -116,12 +98,10 @@ $/ if tie.identifiers
             PARTITION BY
                 s."$tie.positorColumnName$",
 $/ foreach role in tie.identifiers
-                s."$role.columnName$"$/ if not role.last() ,$/ endif
+                s."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
             ORDER BY
-$/ if tie.isHistorized
-                s."$tie.changingColumnName$" DESC,
-$/ endif
+                s."$tie.changingColumnName$" DESC,   $/ when tie.isHistorized
                 s."$tie.positingColumnName$" DESC,
                 s."$tie.reliabilityColumnName$" DESC,
                 s."$tie.identityColumnName$" DESC
@@ -132,16 +112,12 @@ $/ foreach role in tie.anchorRoles
         row_number() OVER (
             PARTITION BY s."$tie.positorColumnName$", s."$role.columnName$"
             ORDER BY
-$/ if tie.isHistorized
-                s."$tie.changingColumnName$" DESC,
-$/ endif
+                s."$tie.changingColumnName$" DESC,   $/ when tie.isHistorized
                 s."$tie.positingColumnName$" DESC,
                 s."$tie.reliabilityColumnName$" DESC,
                 s."$tie.identityColumnName$" DESC
         ) = 1
-$/ if not role.last()
-    AND
-$/ endif
+    AND   $/ when not role.last()
 $/ endfor
 $/ endif
 ) t
@@ -180,24 +156,16 @@ COPY GRANTS
 RETURNS TABLE (
     "$schema.metadata.positorSuffix$" $schema.metadata.positorRange$,
     "$schema.metadata.reliabilitySuffix$" $schema.metadata.reliabilityRange$,
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" numeric(19,0),
-$/ endif
+    "$role.knotChecksumColumnName$" numeric(19,0),   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
     "$role.columnName$" $/ if role.entity $role.entity.identity$,$/ else $role.knot.identity$,$/ endif
 $/ endfor
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.positorColumnName$" $schema.metadata.positorRange$,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
@@ -208,24 +176,16 @@ $$
 SELECT
     p."$schema.metadata.positorSuffix$",
     cast(null as $schema.metadata.reliabilityRange$) AS "$schema.metadata.reliabilitySuffix$",
-$/ if schema.METADATA
-    t."$tie.metadataColumnName$",
-$/ endif
+    t."$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    t."$role.knotChecksumColumnName$",
-$/ endif
+    t."$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     t."$role.knotValueColumnName$",
-$/ if schema.METADATA
-    t."$role.knotMetadataColumnName$",
-$/ endif
+    t."$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
     t."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-    t."$tie.changingColumnName$",
-$/ endif
+    t."$tie.changingColumnName$",   $/ when tie.isHistorized
     t."$tie.positingColumnName$",
     t."$tie.positorColumnName$",
     t."$tie.reliabilityColumnName$",
@@ -267,18 +227,12 @@ COPY GRANTS
 RETURNS TABLE (
     "$schema.metadata.positorSuffix$" $schema.metadata.positorRange$,
     inspectedTimepoint $schema.metadata.chronon$,
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" numeric(19,0),
-$/ endif
+    "$role.knotChecksumColumnName$" numeric(19,0),   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
     "$role.columnName$" $/ if role.entity $role.entity.identity$,$/ else $role.knot.identity$,$/ endif
 $/ endfor
@@ -297,18 +251,12 @@ $$
 SELECT
     p."$schema.metadata.positorSuffix$",
     tp.inspectedTimepoint,
-$/ if schema.METADATA
-    t."$tie.metadataColumnName$",
-$/ endif
+    t."$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "k$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",
-$/ endif
+    "k$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "k$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if schema.METADATA
-    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
-$/ endif
+    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
     t."$role.columnName$",
 $/ endfor
@@ -338,11 +286,11 @@ JOIN (
                 y."$tie.positorColumnName$",
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                y."$role.columnName$"$/ if not role.last() ,$/ endif
+                y."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-                y."$role.columnName$"$/ if not role.last() ,$/ endif
+                y."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 $/ endif
             ORDER BY y."$tie.changingColumnName$"
@@ -410,9 +358,7 @@ $/ foreach role in tie.anchorRoles
             t."$tie.reliabilityColumnName$" DESC,
             t."$tie.identityColumnName$" DESC
     ) = 1
-$/ if not role.last()
-AND
-$/ endif
+AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $$

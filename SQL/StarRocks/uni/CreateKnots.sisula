@@ -21,27 +21,21 @@ $/ foreach note in knot.keyNotes
 $/ endfor
 CREATE TABLE IF NOT EXISTS `$knot.capsule$`.`$knot.name$` (
     `$knot.identityColumnName$` $knot.identity$ NOT NULL,
-$/ if schema.METADATA
-    `$knot.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL,
-$/ endif
+    `$knot.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL,   $/ when schema.METADATA
 $/ if knot.hasComment
-    `$knot.valueColumnName$` $knot.dataRange$ NOT NULL COMMENT '$knot.comment$'$/ if knot.hasChecksum ,$/ endif
+    `$knot.valueColumnName$` $knot.dataRange$ NOT NULL COMMENT '$knot.comment$'${knot.hasChecksum ? ","}$
 $/ else
-    `$knot.valueColumnName$` $knot.dataRange$ NOT NULL$/ if knot.hasChecksum ,$/ endif
+    `$knot.valueColumnName$` $knot.dataRange$ NOT NULL${knot.hasChecksum ? ","}$
 $/ endif
-$/ if knot.hasChecksum
-    `$knot.checksumColumnName$` bigint AS xx_hash3_64(CAST(`$knot.valueColumnName$` AS VARCHAR))
-$/ endif
+    `$knot.checksumColumnName$` bigint AS xx_hash3_64(CAST(`$knot.valueColumnName$` AS VARCHAR))   $/ when knot.hasChecksum
 )
 PRIMARY KEY (`$knot.identityColumnName$`)
-$/ if knot.hasComment
-COMMENT '$knot.comment$'
-$/ endif
-DISTRIBUTED BY HASH(`$knot.identityColumnName$`) BUCKETS 1$/ if not knot.properties ;$/ endif
+COMMENT '$knot.comment$'   $/ when knot.hasComment
+DISTRIBUTED BY HASH(`$knot.identityColumnName$`) BUCKETS 1${not knot.properties ? ";"}$
 $/ if knot.properties
 PROPERTIES (
 $/ foreach property in knot.properties
-    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+    "$property.name$" = "$property.value$"${not property.last() ? ","}$
 $/ endfor
 );
 $/ endif

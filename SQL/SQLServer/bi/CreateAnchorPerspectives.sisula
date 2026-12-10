@@ -49,74 +49,44 @@ CREATE FUNCTION [$anchor.capsule$].[t$anchor.name$] (
 RETURNS TABLE WITH SCHEMABINDING AS RETURN
 SELECT
     [$anchor.mnemonic$].$anchor.identityColumnName$,
-$/ if schema.METADATA
-    [$anchor.mnemonic$].$anchor.metadataColumnName$,
-$/ endif
+    [$anchor.mnemonic$].$anchor.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    [$attribute.mnemonic$].$attribute.entityReferenceName$,
-$/ endif
-$/ if schema.METADATA
-    [$attribute.mnemonic$].$attribute.metadataColumnName$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.entityReferenceName$,   $/ when schema.IMPROVED
+    [$attribute.mnemonic$].$attribute.metadataColumnName$,   $/ when schema.METADATA
     [$attribute.mnemonic$].$attribute.identityColumnName$,
-$/ if attribute.timeRange
-    [$attribute.mnemonic$].$attribute.changingColumnName$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.changingColumnName$,   $/ when attribute.timeRange
     [$attribute.mnemonic$].$attribute.positingColumnName$,
     [$attribute.mnemonic$].$attribute.reliabilityColumnName$,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    [$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
-$/ endif
-$/ if schema.KNOT_ALIASES
-    [$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,
-$/ endif
+    [$attribute.mnemonic$].$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
+    [$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.name$,   $/ when schema.KNOT_ALIASES
     [$attribute.mnemonic$].$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
-$/ if schema.METADATA
-    [$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
+    [$attribute.mnemonic$].$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    [$attribute.mnemonic$].$attribute.checksumColumnName$,
-$/ endif
-    [$attribute.mnemonic$].$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+    [$attribute.mnemonic$].$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
+    [$attribute.mnemonic$].$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endfor
 FROM
     [$anchor.capsule$].[$anchor.name$] [$anchor.mnemonic$]
 $/ foreach attribute in anchor.attributes
 OUTER APPLY (
     SELECT TOP 1
-$/ if schema.IMPROVED
-        [r$attribute.mnemonic$].$attribute.entityReferenceName$,
-$/ endif
-$/ if schema.METADATA
-        [r$attribute.mnemonic$].$attribute.metadataColumnName$,
-$/ endif
+        [r$attribute.mnemonic$].$attribute.entityReferenceName$,   $/ when schema.IMPROVED
+        [r$attribute.mnemonic$].$attribute.metadataColumnName$,   $/ when schema.METADATA
         [r$attribute.mnemonic$].$attribute.identityColumnName$,
-$/ if attribute.timeRange
-        [r$attribute.mnemonic$].$attribute.changingColumnName$,
-$/ endif
+        [r$attribute.mnemonic$].$attribute.changingColumnName$,   $/ when attribute.timeRange
         [r$attribute.mnemonic$].$attribute.positingColumnName$,
         [r$attribute.mnemonic$].$attribute.reliabilityColumnName$,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-        [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$,
-$/ endif
+        [k$attribute.mnemonic$].$attribute.knot.checksumColumnName$,   $/ when attribute.knot.hasChecksum
         [k$attribute.mnemonic$].$attribute.knot.valueColumnName$,
-$/ if schema.METADATA
-        [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$,
+        [k$attribute.mnemonic$].$attribute.knot.metadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-        [r$attribute.mnemonic$].$attribute.checksumColumnName$,
-$/ endif
+        [r$attribute.mnemonic$].$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         [r$attribute.mnemonic$].$attribute.valueColumnName$
     FROM
         [$attribute.capsule$].[r$attribute.name$](
-$/ if attribute.isHistorized
-            @changingTimepoint,
-$/ endif
+            @changingTimepoint,   $/ when attribute.isHistorized
             @positingTimepoint
         ) [r$attribute.mnemonic$]
 $/ if attribute.isKnotted
@@ -130,11 +100,9 @@ $/ endif
     AND
         [r$attribute.mnemonic$].$attribute.reliabilityColumnName$ = 1
     ORDER BY
-$/ if attribute.isHistorized
-        [r$attribute.mnemonic$].$attribute.changingColumnName$ DESC,
-$/ endif
+        [r$attribute.mnemonic$].$attribute.changingColumnName$ DESC,   $/ when attribute.isHistorized
         [r$attribute.mnemonic$].$attribute.positingColumnName$ DESC
-) [$attribute.mnemonic$]$/ if attribute.last() ;$/ endif
+) [$attribute.mnemonic$]${attribute.last() ? ";"}$
 $/ endfor
 GO
 -- Latest perspective -------------------------------------------------------------------------------------------------
@@ -206,9 +174,7 @@ $/ foreach attribute in anchor.historizedAttributes
         (@selection is null OR @selection like '%$attribute.mnemonic$%')
     AND
         $attribute.changingColumnName$ BETWEEN @intervalStart AND @intervalEnd
-$/ if not attribute.last()
-    UNION
-$/ endif
+    UNION   $/ when not attribute.last()
 $/ endfor
 ) timepoints
 CROSS APPLY

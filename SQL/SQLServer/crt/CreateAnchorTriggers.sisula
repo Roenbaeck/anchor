@@ -28,11 +28,7 @@ BEGIN
         $anchor.identityColumnName$ $anchor.identity$ not null
     );
     INSERT INTO [$anchor.capsule$].[$anchor.name$] (
-$/ if schema.METADATA
-        $anchor.metadataColumnName$
-$/ else
-        $anchor.dummyColumnName$
-$/ endif
+        ${schema.METADATA ? anchor.metadataColumnName : anchor.dummyColumnName}$
     )
     OUTPUT
         inserted.$anchor.identityColumnName$
@@ -50,95 +46,59 @@ $/ endif
         inserted.$anchor.identityColumnName$ is null;
     DECLARE @inserted TABLE (
         $anchor.identityColumnName$ $anchor.identity$ not null,
-$/ if schema.METADATA
-        $anchor.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+        $anchor.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-        $attribute.entityReferenceName$ $anchor.identity$ null,
-$/ endif
-$/ if schema.METADATA
-        $attribute.metadataColumnName$ $schema.metadata.metadataType$ null,
-$/ endif
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$ $attribute.timeRange$ null,
-$/ endif
+        $attribute.entityReferenceName$ $anchor.identity$ null,   $/ when schema.IMPROVED
+        $attribute.metadataColumnName$ $schema.metadata.metadataType$ null,   $/ when schema.METADATA
+        $attribute.changingColumnName$ $attribute.timeRange$ null,   $/ when attribute.isHistorized
         $attribute.positorColumnName$ $schema.metadata.positorRange$ null,
         $attribute.positingColumnName$ $schema.metadata.positingRange$ null,
         $attribute.reliabilityColumnName$ $schema.metadata.reliabilityRange$ null,
 $/ if attribute.isKnotted
         $attribute.knotValueColumnName$ $attribute.knot.dataRange$ null,
-$/ if attribute.knot.hasChecksum
-        $attribute.knotChecksumColumnName$ varbinary(16) null,
-$/ endif
-$/ if schema.METADATA
-        $attribute.knotMetadataColumnName$ $schema.metadata.metadataType$ null,
-$/ endif
-        $attribute.valueColumnName$ $attribute.knot.identity$ null$/ if not attribute.last() ,$/ endif
+        $attribute.knotChecksumColumnName$ varbinary(16) null,   $/ when attribute.knot.hasChecksum
+        $attribute.knotMetadataColumnName$ $schema.metadata.metadataType$ null,   $/ when schema.METADATA
+        $attribute.valueColumnName$ $attribute.knot.identity$ null${not attribute.last() ? ","}$
 $/ else
-        $attribute.valueColumnName$ $attribute.dataRange$ null$/ if not attribute.last() ,$/ endif
+        $attribute.valueColumnName$ $attribute.dataRange$ null${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
     );
     INSERT INTO @inserted
     SELECT
         ISNULL(i.$anchor.identityColumnName$, a.$anchor.identityColumnName$),
-$/ if schema.METADATA
-        i.$anchor.metadataColumnName$,
-$/ endif
+        i.$anchor.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-        ISNULL(ISNULL(i.$attribute.entityReferenceName$, i.$anchor.identityColumnName$), a.$anchor.identityColumnName$),
-$/ endif
-$/ if schema.METADATA
-        ISNULL(i.$attribute.metadataColumnName$, i.$anchor.metadataColumnName$),
-$/ endif
-$/ if attribute.isHistorized
-        ISNULL(i.$attribute.changingColumnName$, @now),
-$/ endif
+        ISNULL(ISNULL(i.$attribute.entityReferenceName$, i.$anchor.identityColumnName$), a.$anchor.identityColumnName$),   $/ when schema.IMPROVED
+        ISNULL(i.$attribute.metadataColumnName$, i.$anchor.metadataColumnName$),   $/ when schema.METADATA
+        ISNULL(i.$attribute.changingColumnName$, @now),   $/ when attribute.isHistorized
         ISNULL(ISNULL(i.$attribute.positorColumnName$, i.$schema.metadata.positorSuffix$), 0),
         ISNULL(i.$attribute.positingColumnName$, @now),
         ISNULL(ISNULL(i.$attribute.reliabilityColumnName$, i.$schema.metadata.reliabilitySuffix$), $schema.metadata.defaultReliability$),
 $/ if attribute.isKnotted
         i.$attribute.knotValueColumnName$,
-$/ if attribute.knot.hasChecksum
-        ISNULL(i.$attribute.knotChecksumColumnName$, $schema.metadata.encapsulation$.MD5(cast(i.$attribute.knotValueColumnName$ as varbinary(max)))),
+        ISNULL(i.$attribute.knotChecksumColumnName$, $schema.metadata.encapsulation$.MD5(cast(i.$attribute.knotValueColumnName$ as varbinary(max)))),   $/ when attribute.knot.hasChecksum
+        ISNULL(i.$attribute.knotMetadataColumnName$, i.$anchor.metadataColumnName$),   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-        ISNULL(i.$attribute.knotMetadataColumnName$, i.$anchor.metadataColumnName$),
-$/ endif
-$/ endif
-        i.$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+        i.$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endfor
     FROM (
         SELECT
             $schema.metadata.positorSuffix$,
             $schema.metadata.reliabilitySuffix$,
             $anchor.identityColumnName$,
-$/ if schema.METADATA
-            $anchor.metadataColumnName$,
-$/ endif
+            $anchor.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-            $attribute.entityReferenceName$,
-$/ endif
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.entityReferenceName$,   $/ when schema.IMPROVED
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.positorColumnName$,
             $attribute.positingColumnName$,
             $attribute.reliabilityColumnName$,
 $/ if attribute.isKnotted
             $attribute.knotValueColumnName$,
-$/ if attribute.knot.hasChecksum
-            $attribute.knotChecksumColumnName$,
-$/ endif
-$/ if schema.METADATA
-            $attribute.knotMetadataColumnName$,
-$/ endif
+            $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
+            $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
             $attribute.valueColumnName$,
 $/ endfor
@@ -152,31 +112,23 @@ $/ endfor
         a.Row = i.Row;
 $/ foreach attribute in anchor.attributes
     INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.entityReferenceName$,
         $attribute.valueColumnName$,
-$/ if attribute.timeRange
-        $attribute.changingColumnName$,
-$/ endif
+        $attribute.changingColumnName$,   $/ when attribute.timeRange
         $attribute.positingColumnName$,
         $attribute.positorColumnName$,
         $attribute.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        i.$attribute.metadataColumnName$,
-$/ endif
+        i.$attribute.metadataColumnName$,   $/ when schema.METADATA
         i.$attribute.entityReferenceName$,
 $/ if attribute.isKnotted
         ISNULL(i.$attribute.valueColumnName$, [k$attribute.knot.mnemonic$].$attribute.knot.identityColumnName$),
 $/ else
         i.$attribute.valueColumnName$,
 $/ endif
-$/ if attribute.timeRange
-        i.$attribute.changingColumnName$,
-$/ endif
+        i.$attribute.changingColumnName$,   $/ when attribute.timeRange
         i.$attribute.positingColumnName$,
         i.$attribute.positorColumnName$,
         i.$attribute.reliabilityColumnName$
@@ -214,24 +166,16 @@ BEGIN
     SET @now = $schema.metadata.now$;
     -- whether a column is set is asked once, here: with UPDATE() in the statements below, which read inserted and
     -- deleted, SQL Server 2014 used gigabytes of memory to create a trigger like this one, and could run out
-$/ if schema.METADATA
-    DECLARE @updated_$anchor.metadataColumnName$ bit = CASE WHEN UPDATE($anchor.metadataColumnName$) THEN 1 ELSE 0 END;
-$/ endif
+    DECLARE @updated_$anchor.metadataColumnName$ bit = CASE WHEN UPDATE($anchor.metadataColumnName$) THEN 1 ELSE 0 END;   $/ when schema.METADATA
     DECLARE @updated_$schema.metadata.reliabilitySuffix$ bit = CASE WHEN UPDATE($schema.metadata.reliabilitySuffix$) THEN 1 ELSE 0 END;
     DECLARE @updated_$schema.metadata.positorSuffix$ bit = CASE WHEN UPDATE($schema.metadata.positorSuffix$) THEN 1 ELSE 0 END;
     IF(UPDATE($anchor.identityColumnName$))
         RAISERROR('The identity column $anchor.identityColumnName$ is not updatable.', 16, 1);
 $/ foreach attribute in anchor.attributes
     DECLARE @updated_$attribute.valueColumnName$ bit = CASE WHEN UPDATE($attribute.valueColumnName$) THEN 1 ELSE 0 END;
-$/ if attribute.isKnotted
-    DECLARE @updated_$attribute.knotValueColumnName$ bit = CASE WHEN UPDATE($attribute.knotValueColumnName$) THEN 1 ELSE 0 END;
-$/ endif
-$/ if schema.METADATA
-    DECLARE @updated_$attribute.metadataColumnName$ bit = CASE WHEN UPDATE($attribute.metadataColumnName$) THEN 1 ELSE 0 END;
-$/ endif
-$/ if attribute.isHistorized
-    DECLARE @updated_$attribute.changingColumnName$ bit = CASE WHEN UPDATE($attribute.changingColumnName$) THEN 1 ELSE 0 END;
-$/ endif
+    DECLARE @updated_$attribute.knotValueColumnName$ bit = CASE WHEN UPDATE($attribute.knotValueColumnName$) THEN 1 ELSE 0 END;   $/ when attribute.isKnotted
+    DECLARE @updated_$attribute.metadataColumnName$ bit = CASE WHEN UPDATE($attribute.metadataColumnName$) THEN 1 ELSE 0 END;   $/ when schema.METADATA
+    DECLARE @updated_$attribute.changingColumnName$ bit = CASE WHEN UPDATE($attribute.changingColumnName$) THEN 1 ELSE 0 END;   $/ when attribute.isHistorized
     DECLARE @updated_$attribute.positingColumnName$ bit = CASE WHEN UPDATE($attribute.positingColumnName$) THEN 1 ELSE 0 END;
     DECLARE @updated_$attribute.reliabilityColumnName$ bit = CASE WHEN UPDATE($attribute.reliabilityColumnName$) THEN 1 ELSE 0 END;
     DECLARE @updated_$attribute.positorColumnName$ bit = CASE WHEN UPDATE($attribute.positorColumnName$) THEN 1 ELSE 0 END;
@@ -256,14 +200,10 @@ $/ endif
     )
     BEGIN
         INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.entityReferenceName$,
             $attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.positingColumnName$,
             $attribute.positorColumnName$,
             $attribute.reliabilityColumnName$
@@ -278,9 +218,7 @@ $/ if schema.METADATA
 $/ endif
             p.$attribute.entityReferenceName$,
             p.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            p.$attribute.changingColumnName$,
-$/ endif
+            p.$attribute.changingColumnName$,   $/ when attribute.isHistorized
             cast(ISNULL(CASE
                 WHEN @updated_$attribute.positingColumnName$ = 1 THEN i.$attribute.positingColumnName$
             END, @now) as $schema.metadata.positingRange$),
@@ -342,14 +280,10 @@ $/ endif
     )
     BEGIN
         INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.entityReferenceName$,
             $attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.positingColumnName$,
             $attribute.positorColumnName$,
             $attribute.reliabilityColumnName$
@@ -408,9 +342,7 @@ $/ endif
                 ELSE [k$attribute.knot.mnemonic$].$attribute.knot.identityColumnName$
             END is not null
         AND ( -- a statement that leaves everything as it is states nothing
-$/ if attribute.isHistorized
-            @updated_$attribute.changingColumnName$ = 1 OR
-$/ endif
+            @updated_$attribute.changingColumnName$ = 1 OR   $/ when attribute.isHistorized
             @updated_$attribute.positingColumnName$ = 1 OR
             @updated_$attribute.positorColumnName$ = 1 OR
             @updated_$schema.metadata.positorSuffix$ = 1 OR
@@ -432,14 +364,10 @@ $/ endif
     )
     BEGIN
         INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.entityReferenceName$,
             $attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.positingColumnName$,
             $attribute.positorColumnName$,
             $attribute.reliabilityColumnName$
@@ -454,14 +382,10 @@ $/ if schema.METADATA
 $/ endif
             p.$attribute.entityReferenceName$,
             p.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            p.$attribute.changingColumnName$,
-$/ endif
+            p.$attribute.changingColumnName$,   $/ when attribute.isHistorized
             cast(ISNULL(CASE
                 WHEN @updated_$attribute.positingColumnName$ = 1 THEN i.$attribute.positingColumnName$
-$/ if attribute.isHistorized
-                WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$
-$/ endif
+                WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$   $/ when attribute.isHistorized
             END, @now) as $schema.metadata.positingRange$),
             ISNULL(CASE
                 WHEN @updated_$attribute.positorColumnName$ = 1 THEN i.$attribute.positorColumnName$
@@ -493,14 +417,10 @@ $/ endif
     )
     BEGIN
         INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.entityReferenceName$,
             $attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.positingColumnName$,
             $attribute.positorColumnName$,
             $attribute.reliabilityColumnName$
@@ -515,9 +435,7 @@ $/ if schema.METADATA
 $/ endif
             p.$attribute.entityReferenceName$,
             p.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            p.$attribute.changingColumnName$,
-$/ endif
+            p.$attribute.changingColumnName$,   $/ when attribute.isHistorized
             cast(ISNULL(CASE
                 WHEN @updated_$attribute.positingColumnName$ = 1 THEN i.$attribute.positingColumnName$
             END, @now) as $schema.metadata.positingRange$),
@@ -571,14 +489,10 @@ $/ endif
     )
     BEGIN
         INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.entityReferenceName$,
             $attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.positingColumnName$,
             $attribute.positorColumnName$,
             $attribute.reliabilityColumnName$
@@ -627,9 +541,7 @@ $/ endif
         WHERE
             i.$attribute.valueColumnName$ is not null
         AND ( -- a statement that leaves everything as it is states nothing
-$/ if attribute.isHistorized
-            @updated_$attribute.changingColumnName$ = 1 OR
-$/ endif
+            @updated_$attribute.changingColumnName$ = 1 OR   $/ when attribute.isHistorized
             @updated_$attribute.positingColumnName$ = 1 OR
             @updated_$attribute.positorColumnName$ = 1 OR
             @updated_$schema.metadata.positorSuffix$ = 1 OR
@@ -654,14 +566,10 @@ $/ endif
     )
     BEGIN
         INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.entityReferenceName$,
             $attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.positingColumnName$,
             $attribute.positorColumnName$,
             $attribute.reliabilityColumnName$
@@ -676,14 +584,10 @@ $/ if schema.METADATA
 $/ endif
             p.$attribute.entityReferenceName$,
             p.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            p.$attribute.changingColumnName$,
-$/ endif
+            p.$attribute.changingColumnName$,   $/ when attribute.isHistorized
             cast(ISNULL(CASE
                 WHEN @updated_$attribute.positingColumnName$ = 1 THEN i.$attribute.positingColumnName$
-$/ if attribute.isHistorized
-                WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$
-$/ endif
+                WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$   $/ when attribute.isHistorized
             END, @now) as $schema.metadata.positingRange$),
             ISNULL(CASE
                 WHEN @updated_$attribute.positorColumnName$ = 1 THEN i.$attribute.positorColumnName$
@@ -717,18 +621,14 @@ BEGIN
     SET @now = $schema.metadata.now$;
 $/ foreach attribute in anchor.attributes
     INSERT INTO [$attribute.capsule$].[$attribute.annexName$] (
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.identityColumnName$,
         $attribute.positorColumnName$,
         $attribute.positingColumnName$,
         $attribute.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        d.$attribute.metadataColumnName$,
-$/ endif
+        d.$attribute.metadataColumnName$,   $/ when schema.METADATA
         d.$attribute.identityColumnName$,
         d.$attribute.positorColumnName$,
         @now,

@@ -32,24 +32,20 @@ BEGIN
     DECLARE @id $attribute.parent.identity$;
 $/ if attribute.isKnotted
     DECLARE @value $attribute.knot.identity$;
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
     DECLARE @value varbinary(16);
 $/ else
     DECLARE @value $attribute.dataRange$;
-$/ endif
 $/ endif
     DECLARE @changed $attribute.timeRange$;
     SELECT
         @id = $attribute.entityReferenceName$,
 $/ if attribute.isKnotted
         @value = $attribute.knotReferenceName$,
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
         @value = $attribute.checksumColumnName$,
 $/ else
         @value = $attribute.valueColumnName$,
-$/ endif
 $/ endif
         @changed = $attribute.changingColumnName$
     FROM

@@ -13,18 +13,12 @@ $/ foreach knot in schema.knots
 -- Knot table ---------------------------------------------------------------------------------------------------------
 -- $knot.name$ table
 -----------------------------------------------------------------------------------------------------------------------
-$/ if knot.hasChecksum
--- the checksum is FARM_FINGERPRINT of the value, which the load fills in: a column cannot be computed from another
-$/ endif
+-- the checksum is FARM_FINGERPRINT of the value, which the load fills in: a column cannot be computed from another   $/ when knot.hasChecksum
 CREATE TABLE IF NOT EXISTS $knot.capsule$.`$knot.name$` (
     `$knot.identityColumnName$` $knot.identity$ not null,
     `$knot.valueColumnName$` $knot.dataRange$ not null,
-$/ if knot.hasChecksum
-    `$knot.checksumColumnName$` int64,
-$/ endif
-$/ if schema.METADATA
-    `$knot.metadataColumnName$` $schema.metadata.metadataType$ not null,
-$/ endif
+    `$knot.checksumColumnName$` int64,   $/ when knot.hasChecksum
+    `$knot.metadataColumnName$` $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     PRIMARY KEY (
         `$knot.identityColumnName$`
     ) NOT ENFORCED

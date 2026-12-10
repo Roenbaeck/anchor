@@ -28,19 +28,13 @@ DECLARE
     v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
     v_id $anchor.identity$;
 $/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-    v_$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
+    v_$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
 $/ endfor
 BEGIN
     v_id := :NEW.$anchor.identityColumnName$;
     IF v_id IS NULL THEN
         INSERT INTO $anchor.qualifier$$anchor.name$ (
-$/ if schema.METADATA
-            $anchor.metadataColumnName$
-$/ else
-            $anchor.dummyColumnName$
-$/ endif
+            ${schema.METADATA ? anchor.metadataColumnName : anchor.dummyColumnName}$
         )
         VALUES (
 $/ if schema.METADATA
@@ -77,9 +71,7 @@ $/ else
 $/ endif
         $attribute.qualifier$ip_$attribute.name$(
             p_owner => COALESCE(:NEW.$attribute.entityReferenceName$, v_id),
-$/ if attribute.isHistorized
-            p_changing => COALESCE(:NEW.$attribute.changingColumnName$, v_now),
-$/ endif
+            p_changing => COALESCE(:NEW.$attribute.changingColumnName$, v_now),   $/ when attribute.isHistorized
 $/ if schema.METADATA
 $/ if attribute.isKnotted
             p_value => v_$attribute.mnemonic$,
@@ -87,12 +79,10 @@ $/ else
             p_value => :NEW.$attribute.valueColumnName$,
 $/ endif
             p_metadata => COALESCE(:NEW.$attribute.metadataColumnName$, :NEW.$anchor.metadataColumnName$)
-$/ else
-$/ if attribute.isKnotted
+$/ elif attribute.isKnotted
             p_value => v_$attribute.mnemonic$
 $/ else
             p_value => :NEW.$attribute.valueColumnName$
-$/ endif
 $/ endif
         );
     END IF;
@@ -108,9 +98,7 @@ FOR EACH ROW
 DECLARE
     v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
 $/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-    v_$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
+    v_$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
 $/ endfor
 BEGIN
     IF (:NEW.$anchor.identityColumnName$ <> :OLD.$anchor.identityColumnName$
@@ -221,12 +209,10 @@ $/ endif
                         THEN :NEW.$anchor.metadataColumnName$
                         ELSE :NEW.$attribute.metadataColumnName$
                     END, :NEW.$anchor.metadataColumnName$)
-$/ else
-$/ if attribute.isKnotted
+$/ elif attribute.isKnotted
                 p_value => v_$attribute.mnemonic$
 $/ else
                 p_value => :NEW.$attribute.valueColumnName$
-$/ endif
 $/ endif
             );
         END IF;
@@ -244,23 +230,15 @@ $/ endif
         INSERT INTO $attribute.qualifier$$attribute.deletionName$ (
             $attribute.entityReferenceName$,
             $attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.deletionTimeColumnName$
         )
         SELECT
             x.$attribute.entityReferenceName$,
             x.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            x.$attribute.changingColumnName$,
-$/ endif
-$/ if schema.METADATA
-            x.$attribute.metadataColumnName$,
-$/ endif
+            x.$attribute.changingColumnName$,   $/ when attribute.isHistorized
+            x.$attribute.metadataColumnName$,   $/ when schema.METADATA
 $/ if attribute.isHistorized
             CAST(CASE WHEN :NEW.$attribute.changingColumnName$ <> :OLD.$attribute.changingColumnName$
                     OR (:NEW.$attribute.changingColumnName$ IS NULL AND :OLD.$attribute.changingColumnName$ IS NOT NULL)

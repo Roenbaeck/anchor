@@ -7,9 +7,7 @@ $/ foreach nexus in schema.nexuses
 -- Nexus table --------------------------------------------------------------------------------------------------------
 -- $nexus.name$ table (with $nexus.attributeCount$ attributes and $nexus.roleCount$ roles)
 -----------------------------------------------------------------------------------------------------------------------
-$/ if nexus.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $nexus.capsule$."$nexus.identitySequenceName$" START WITH 1 INCREMENT BY 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $nexus.capsule$."$nexus.identitySequenceName$" START WITH 1 INCREMENT BY 1;   $/ when nexus.isGenerator
 CREATE TABLE IF NOT EXISTS $nexus.capsule$."$nexus.name$" (
     "$nexus.identityColumnName$" $/ if nexus.isGenerator $nexus.identity$ default nextval('$nexus.capsule$."$nexus.identitySequenceName$"') not null, $/ else $nexus.identity$ not null,$/ endif
 $/ foreach role in nexus.roles
@@ -20,12 +18,10 @@ $/ foreach role in nexus.roles
         "$role.columnName$"
 $/ if role.entity
     ) references $role.entity.capsule$."$role.entity.name$"("$role.entity.identityColumnName$"), $--$
-$/ else
-$/ if role.knot.isEquivalent
+$/ elif role.knot.isEquivalent
     ) references $role.knot.capsule$."$role.knot.identityName$"("$role.knot.identityColumnName$"),
 $/ else
     ) references $role.knot.capsule$."$role.knot.name$"("$role.knot.identityColumnName$"),
-$/ endif
 $/ endif
 $/ endfor
     $/ if schema.METADATA "$nexus.metadataColumnName$" $schema.metadata.metadataType$ not null, $/ else "$nexus.dummyColumnName$" boolean null,$/ endif

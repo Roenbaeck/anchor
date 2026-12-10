@@ -12,26 +12,18 @@ $/ if schema.EQUIVALENCE and knot.isEquivalent
 -- $knot.name$ view and parametrized view
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE VIEW $knot.capsule$."$knot.name$" (
-$/ if schema.METADATA
-    "$knot.metadataColumnName$",
-$/ endif
+    "$knot.metadataColumnName$",   $/ when schema.METADATA
     "$knot.identityColumnName$",
     "$knot.equivalentColumnName$",
-$/ if knot.hasChecksum
-    "$knot.checksumColumnName$",
-$/ endif
+    "$knot.checksumColumnName$",   $/ when knot.hasChecksum
     $/ if knot.hasComment "$knot.valueColumnName$" COMMENT '$knot.comment$'$/ else "$knot.valueColumnName$"$/ endif
 ) COPY GRANTS $/ if knot.hasComment COMMENT = '$knot.comment$'$/ endif
 AS
 SELECT
-$/ if schema.METADATA
-    v."$knot.metadataColumnName$",
-$/ endif
+    v."$knot.metadataColumnName$",   $/ when schema.METADATA
     i."$knot.identityColumnName$",
     v."$knot.equivalentColumnName$",
-$/ if knot.hasChecksum
-    v."$knot.checksumColumnName$",
-$/ endif
+    v."$knot.checksumColumnName$",   $/ when knot.hasChecksum
     v."$knot.valueColumnName$"
 FROM
     $knot.capsule$."$knot.identityName$" i
@@ -45,27 +37,19 @@ CREATE OR REPLACE FUNCTION $knot.capsule$."e$knot.name$" (
 )
 COPY GRANTS
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$knot.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$knot.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$knot.identityColumnName$" $knot.identity$,
     "$knot.equivalentColumnName$" $schema.metadata.equivalentRange$,
-$/ if knot.hasChecksum
-    "$knot.checksumColumnName$" numeric(19,0),
-$/ endif
+    "$knot.checksumColumnName$" numeric(19,0),   $/ when knot.hasChecksum
     "$knot.valueColumnName$" $knot.dataRange$
 )
 AS
 $$
     SELECT
-$/ if schema.METADATA
-        "$knot.metadataColumnName$",
-$/ endif
+        "$knot.metadataColumnName$",   $/ when schema.METADATA
         "$knot.identityColumnName$",
         "$knot.equivalentColumnName$",
-$/ if knot.hasChecksum
-        "$knot.checksumColumnName$",
-$/ endif
+        "$knot.checksumColumnName$",   $/ when knot.hasChecksum
         "$knot.valueColumnName$"
     FROM
         $knot.capsule$."$knot.name$"

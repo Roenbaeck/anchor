@@ -54,16 +54,10 @@ $/ if nexus.roles
 -- $nexus.name$ integrity -------------------------------------------------------------------------------------------
 CREATE OR REPLACE VIEW `$nexus.capsule$`.`ic_$nexus.name$` AS
 $/ foreach role in nexus.roles
-$/ if not role.first()
-UNION ALL
-$/ endif
+UNION ALL   $/ when not role.first()
 SELECT
     '$nexus.name$' AS `Construct`,
-$/ if role.entity
-    'no row in $role.entity.name$ for $role.columnName$' AS `Violation`,
-$/ else
-    'no row in $role.knot.name$ for $role.columnName$' AS `Violation`,
-$/ endif
+    'no row in ${role.entity ? role.entity.name : role.knot.name}$ for $role.columnName$' AS `Violation`,
     CAST(json_object('$role.columnName$', CAST(c.`$role.columnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
     COUNT(*) AS `Occurrences`
 FROM
@@ -157,16 +151,10 @@ $/ foreach tie in schema.ties
 -- $tie.name$ integrity ---------------------------------------------------------------------------------------------
 CREATE OR REPLACE VIEW `$tie.capsule$`.`ic_$tie.name$` AS
 $/ foreach role in tie.roles
-$/ if not role.first()
-UNION ALL
-$/ endif
+UNION ALL   $/ when not role.first()
 SELECT
     '$tie.name$' AS `Construct`,
-$/ if role.entity
-    'no row in $role.entity.name$ for $role.columnName$' AS `Violation`,
-$/ else
-    'no row in $role.knot.name$ for $role.columnName$' AS `Violation`,
-$/ endif
+    'no row in ${role.entity ? role.entity.name : role.knot.name}$ for $role.columnName$' AS `Violation`,
     CAST(json_object('$role.columnName$', CAST(c.`$role.columnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
     COUNT(*) AS `Occurrences`
 FROM
@@ -195,18 +183,14 @@ SELECT
     '$tie.name$',
     'duplicate unique key ($role.name$)',
     CAST(json_object(
-        '$role.columnName$', CAST(d.`$role.columnName$` AS VARCHAR)$/ if tie.isHistorized ,$/ endif
-$/ if tie.isHistorized
-        '$tie.changingColumnName$', CAST(d.`$tie.changingColumnName$` AS VARCHAR)
-$/ endif
+        '$role.columnName$', CAST(d.`$role.columnName$` AS VARCHAR)${tie.isHistorized ? ","}$
+        '$tie.changingColumnName$', CAST(d.`$tie.changingColumnName$` AS VARCHAR)   $/ when tie.isHistorized
     ) AS VARCHAR),
     d.`occurrences`
 FROM (
     SELECT
         `$role.columnName$`,
-$/ if tie.isHistorized
-        `$tie.changingColumnName$`,
-$/ endif
+        `$tie.changingColumnName$`,   $/ when tie.isHistorized
         COUNT(*) OVER (PARTITION BY `$role.columnName$`$/ if tie.isHistorized , `$tie.changingColumnName$`$/ endif) AS `occurrences`,
         row_number() OVER (PARTITION BY `$role.columnName$`$/ if tie.isHistorized , `$tie.changingColumnName$`$/ endif ORDER BY `$role.columnName$`) AS `occurrence`
     FROM
@@ -240,7 +224,7 @@ $/ foreach role in tie.values
         LAG(`$role.columnName$`) OVER (
             PARTITION BY
 $/ foreach identifier in tie.identifiers
-                `$identifier.columnName$`$/ if not identifier.last() ,$/ endif
+                `$identifier.columnName$`${not identifier.last() ? ","}$
 $/ endfor
             ORDER BY
                 `$tie.changingColumnName$`
@@ -252,9 +236,7 @@ $/ endfor
 ) v
 WHERE
 $/ foreach role in tie.values
-$/ if not role.first()
-AND
-$/ endif
+AND   $/ when not role.first()
     v.`$role.columnName$` = v.`previous_$role.columnName$`
 $/ endfor
 $/ endif

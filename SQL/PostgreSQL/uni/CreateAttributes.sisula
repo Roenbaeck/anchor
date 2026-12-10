@@ -14,24 +14,16 @@ $/ if attribute.isHistorized and not attribute.isKnotted
 -----------------------------------------------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.name$" (
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
-$/ if attribute.isEquivalent
-    "$attribute.equivalentColumnName$" $schema.metadata.equivalentRange$ not null,
-$/ endif
+    "$attribute.equivalentColumnName$" $schema.metadata.equivalentRange$ not null,   $/ when attribute.isEquivalent
     "$attribute.valueColumnName$" $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea generated always as (decode(md5("$attribute.valueColumnName$"::text), 'hex')) stored,
-$/ endif
+    "$attribute.checksumColumnName$" bytea generated always as (decode(md5("$attribute.valueColumnName$"::text), 'hex')) stored,   $/ when attribute.hasChecksum
     "$attribute.changingColumnName$" $attribute.timeRange$ not null,
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint "fk$attribute.name$" foreign key (
         "$attribute.entityReferenceName$"
     ) references $attribute.parent.capsule$."$attribute.parent.name$"("$attribute.parent.identityColumnName$"),
     constraint "pk$attribute.name$" primary key (
-$/ if attribute.isEquivalent
-        "$attribute.equivalentColumnName$",
-$/ endif
+        "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
         "$attribute.entityReferenceName$",
         "$attribute.changingColumnName$"
     )
@@ -45,19 +37,13 @@ CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.name$" (
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
     "$attribute.knotReferenceName$" $attribute.knot.identity$ not null,
     "$attribute.changingColumnName$" $attribute.timeRange$ not null,
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint "fk_A_$attribute.name$" foreign key (
         "$attribute.entityReferenceName$"
     ) references $attribute.parent.capsule$."$attribute.parent.name$"("$attribute.parent.identityColumnName$"),
     constraint "fk_K_$attribute.name$" foreign key (
         "$attribute.knotReferenceName$"
-$/ if attribute.knot.isEquivalent
-    ) references $attribute.knot.capsule$."$attribute.knot.identityName$"("$attribute.knot.identityColumnName$"),
-$/ else
-    ) references $attribute.knot.capsule$."$attribute.knot.name$"("$attribute.knot.identityColumnName$"),
-$/ endif
+    ) references $attribute.knot.capsule$."${attribute.knot.isEquivalent ? attribute.knot.identityName : attribute.knot.name}$"("$attribute.knot.identityColumnName$"),
     constraint "pk$attribute.name$" primary key (
         "$attribute.entityReferenceName$",
         "$attribute.changingColumnName$"
@@ -71,19 +57,13 @@ $/ if not attribute.isHistorized and attribute.isKnotted
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.name$" (
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
     "$attribute.knotReferenceName$" $attribute.knot.identity$ not null,
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint "fk_A_$attribute.name$" foreign key (
         "$attribute.entityReferenceName$"
     ) references $attribute.parent.capsule$."$attribute.parent.name$"("$attribute.parent.identityColumnName$"),
     constraint "fk_K_$attribute.name$" foreign key (
         "$attribute.knotReferenceName$"
-$/ if attribute.knot.isEquivalent
-    ) references $attribute.knot.capsule$."$attribute.knot.identityName$"("$attribute.knot.identityColumnName$"),
-$/ else
-    ) references $attribute.knot.capsule$."$attribute.knot.name$"("$attribute.knot.identityColumnName$"),
-$/ endif
+    ) references $attribute.knot.capsule$."${attribute.knot.isEquivalent ? attribute.knot.identityName : attribute.knot.name}$"("$attribute.knot.identityColumnName$"),
     constraint "pk$attribute.name$" primary key (
         "$attribute.entityReferenceName$"
     )
@@ -95,23 +75,15 @@ $/ if not attribute.isHistorized and not attribute.isKnotted
 -----------------------------------------------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.name$" (
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
-$/ if attribute.isEquivalent
-    "$attribute.equivalentColumnName$" $schema.metadata.equivalentRange$ not null,
-$/ endif
+    "$attribute.equivalentColumnName$" $schema.metadata.equivalentRange$ not null,   $/ when attribute.isEquivalent
     "$attribute.valueColumnName$" $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea generated always as (decode(md5("$attribute.valueColumnName$"::text), 'hex')) stored,
-$/ endif
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,
-$/ endif
+    "$attribute.checksumColumnName$" bytea generated always as (decode(md5("$attribute.valueColumnName$"::text), 'hex')) stored,   $/ when attribute.hasChecksum
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint "fk$attribute.name$" foreign key (
         "$attribute.entityReferenceName$"
     ) references $attribute.parent.capsule$."$attribute.parent.name$"("$attribute.parent.identityColumnName$"),
     constraint "pk$attribute.name$" primary key (
-$/ if attribute.isEquivalent
-        "$attribute.equivalentColumnName$",
-$/ endif
+        "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
         "$attribute.entityReferenceName$"
     )
 );

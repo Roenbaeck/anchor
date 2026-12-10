@@ -56,9 +56,7 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."r$tie.annexName$" (
     positingTimepoint $schema.metadata.positingRange$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$tie.identityColumnName$" $tie.identity$,
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.positorColumnName$" $schema.metadata.positorRange$,
@@ -68,9 +66,7 @@ $/ endif
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    "$tie.metadataColumnName$",
-$/ endif
+    "$tie.metadataColumnName$",   $/ when schema.METADATA
     "$tie.identityColumnName$",
     "$tie.positingColumnName$",
     "$tie.positorColumnName$",
@@ -83,22 +79,16 @@ WHERE
 $$ LANGUAGE sql STABLE;
 CREATE OR REPLACE FUNCTION $tie.capsule$."r$tie.name$" (
     positor $schema.metadata.positorRange$,
-$/ if tie.isHistorized
-    changingTimepoint $tie.timeRange$,
-$/ endif
+    changingTimepoint $tie.timeRange$,   $/ when tie.isHistorized
     positingTimepoint $schema.metadata.positingRange$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$tie.identityColumnName$" $tie.identity$,
 $/ foreach role in tie.roles
     "$role.columnName$" $/ if role.entity $role.entity.identity$, $/ else $role.knot.identity$,$/ endif
 $/ endfor
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.positorColumnName$" $schema.metadata.positorRange$,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
@@ -107,16 +97,12 @@ $/ endif
 AS
 $$
 SELECT DISTINCT ON (p."$tie.identityColumnName$", a."$tie.positorColumnName$")
-$/ if schema.METADATA
-    a."$tie.metadataColumnName$",
-$/ endif
+    a."$tie.metadataColumnName$",   $/ when schema.METADATA
     p."$tie.identityColumnName$",
 $/ foreach role in tie.roles
     p."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-    p."$tie.changingColumnName$",
-$/ endif
+    p."$tie.changingColumnName$",   $/ when tie.isHistorized
     a."$tie.positingColumnName$",
     a."$tie.positorColumnName$",
     a."$tie.reliabilityColumnName$",
@@ -139,22 +125,16 @@ ORDER BY
 $$ LANGUAGE sql STABLE;
 CREATE OR REPLACE FUNCTION $tie.capsule$."f$tie.name$" (
     positor $schema.metadata.positorRange$,
-$/ if tie.isHistorized
-    changingTimepoint $tie.timeRange$,
-$/ endif
+    changingTimepoint $tie.timeRange$,   $/ when tie.isHistorized
     positingTimepoint $schema.metadata.positingRange$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$tie.identityColumnName$" $tie.identity$,
 $/ foreach role in tie.roles
     "$role.columnName$" $/ if role.entity $role.entity.identity$, $/ else $role.knot.identity$,$/ endif
 $/ endfor
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.positorColumnName$" $schema.metadata.positorRange$,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
@@ -163,16 +143,12 @@ $/ endif
 AS
 $$
 SELECT DISTINCT ON (p."$tie.identityColumnName$", a."$tie.positorColumnName$")
-$/ if schema.METADATA
-    a."$tie.metadataColumnName$",
-$/ endif
+    a."$tie.metadataColumnName$",   $/ when schema.METADATA
     p."$tie.identityColumnName$",
 $/ foreach role in tie.roles
     p."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-    p."$tie.changingColumnName$",
-$/ endif
+    p."$tie.changingColumnName$",   $/ when tie.isHistorized
     a."$tie.positingColumnName$",
     a."$tie.positorColumnName$",
     a."$tie.reliabilityColumnName$",

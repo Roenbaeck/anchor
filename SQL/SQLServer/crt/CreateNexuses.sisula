@@ -15,11 +15,7 @@ $/ else
     $nexus.identityColumnName$ $nexus.identity$ not null,
 $/ endif
 $/ foreach role in nexus.roles
-$/ if role.entity
-    $role.columnName$ $role.entity.identity$ not null,
-$/ else
-    $role.columnName$ $role.knot.identity$ not null,
-$/ endif
+    $role.columnName$ ${role.entity ? role.entity.identity : role.knot.identity}$ not null,
 $/ endfor
 $/ foreach role in nexus.roles
     constraint $nexus.name$_fk$role.name$ foreign key (

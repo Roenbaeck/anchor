@@ -72,9 +72,7 @@ CREATE OR REPLACE PROCEDURE $tie.qualifier$ip_$tie.name$ (
 $/ foreach role in tie.roles
     p_$role.name$ IN $tie.qualifier$$tie.positName$.$role.columnName$%TYPE,
 $/ endfor
-$/ if tie.isHistorized
-    p_changing IN $tie.qualifier$$tie.positName$.$tie.changingColumnName$%TYPE DEFAULT NULL,
-$/ endif
+    p_changing IN $tie.qualifier$$tie.positName$.$tie.changingColumnName$%TYPE DEFAULT NULL,   $/ when tie.isHistorized
     p_positing IN $tie.qualifier$$tie.annexName$.$tie.positingColumnName$%TYPE DEFAULT NULL,
 $/ if schema.METADATA
     p_reliability IN $tie.qualifier$$tie.annexName$.$tie.reliabilityColumnName$%TYPE DEFAULT NULL,
@@ -87,9 +85,7 @@ IS
     v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
     v_positing $tie.qualifier$$tie.annexName$.$tie.positingColumnName$%TYPE;
     v_reliability $tie.qualifier$$tie.annexName$.$tie.reliabilityColumnName$%TYPE;
-$/ if tie.isHistorized
-    v_changing $tie.qualifier$$tie.positName$.$tie.changingColumnName$%TYPE;
-$/ endif
+    v_changing $tie.qualifier$$tie.positName$.$tie.changingColumnName$%TYPE;   $/ when tie.isHistorized
     v_posit $tie.qualifier$$tie.positName$.$tie.identityColumnName$%TYPE;
     v_exists NUMBER;
     -- retracts a posit at the positing time, unless that is stated there already
@@ -99,17 +95,13 @@ $/ endif
     IS
     BEGIN
         INSERT INTO $tie.qualifier$$tie.annexName$ (
-$/ if schema.METADATA
-            $tie.metadataColumnName$,
-$/ endif
+            $tie.metadataColumnName$,   $/ when schema.METADATA
             $tie.identityColumnName$,
             $tie.positingColumnName$,
             $tie.reliabilityColumnName$
         )
         SELECT
-$/ if schema.METADATA
-            COALESCE(p_metadata, 0),
-$/ endif
+            COALESCE(p_metadata, 0),   $/ when schema.METADATA
             p_id,
             v_positing,
             0
@@ -130,9 +122,7 @@ $/ endif
 BEGIN
     v_positing := COALESCE(p_positing, v_now);
     v_reliability := COALESCE(p_reliability, 1);
-$/ if tie.isHistorized
-    v_changing := COALESCE(p_changing, v_now);
-$/ endif
+    v_changing := COALESCE(p_changing, v_now);   $/ when tie.isHistorized
     -- the posit, if there is one
     FOR r IN (
         SELECT
@@ -142,13 +132,9 @@ $/ endif
         WHERE
 $/ foreach role in tie.roles
             p.$role.columnName$ = p_$role.name$
-$/ if not role.last() or tie.isHistorized
-        AND
-$/ endif
+        AND   $/ when not role.last() or tie.isHistorized
 $/ endfor
-$/ if tie.isHistorized
-            p.$tie.changingColumnName$ = v_changing
-$/ endif
+            p.$tie.changingColumnName$ = v_changing   $/ when tie.isHistorized
         FETCH FIRST 1 ROW ONLY
     ) LOOP
         v_posit := r.$tie.identityColumnName$;
@@ -177,9 +163,7 @@ $/ endif
 $/ foreach role in tie.roles
                 p_$role.name$ || ', ' ||
 $/ endfor
-$/ if tie.isHistorized
-                v_changing || ', ' ||
-$/ endif
+                v_changing || ', ' ||   $/ when tie.isHistorized
                 v_positing);
         END IF;
     END IF;
@@ -208,9 +192,7 @@ $/ endif
                     NOT (
 $/ foreach role in tie.values
                         p.$role.columnName$ = p_$role.name$
-$/ if not role.last()
-                        AND
-$/ endif
+                        AND   $/ when not role.last()
 $/ endfor
                     )
                 AND
@@ -227,9 +209,7 @@ $/ endfor
 $/ foreach role in tie.roles
                 p_$role.name$ || ', ' ||
 $/ endfor
-$/ if tie.isHistorized
-                v_changing || ', ' ||
-$/ endif
+                v_changing || ', ' ||   $/ when tie.isHistorized
                 v_positing);
         END IF;
     END IF;
@@ -264,17 +244,13 @@ $/ endif
             RETURN;
         END IF;
         INSERT INTO $tie.qualifier$$tie.annexName$ (
-$/ if schema.METADATA
-            $tie.metadataColumnName$,
-$/ endif
+            $tie.metadataColumnName$,   $/ when schema.METADATA
             $tie.identityColumnName$,
             $tie.positingColumnName$,
             $tie.reliabilityColumnName$
         )
         VALUES (
-$/ if schema.METADATA
-            COALESCE(p_metadata, 0),
-$/ endif
+            COALESCE(p_metadata, 0),   $/ when schema.METADATA
             v_posit,
             v_positing,
             v_reliability
@@ -309,9 +285,7 @@ $/ endif
             NOT (
 $/ foreach role in tie.values
                 p.$role.columnName$ = p_$role.name$
-$/ if not role.last()
-                AND
-$/ endif
+                AND   $/ when not role.last()
 $/ endfor
             )
         AND
@@ -331,7 +305,7 @@ $/ endif
     FOR r IN (
         SELECT
 $/ foreach role in tie.roles
-            p.$role.columnName$$/ if not role.last() ,$/ endif
+            p.$role.columnName$${not role.last() ? ","}$
 $/ endfor
         FROM
             $tie.qualifier$$tie.positName$ p
@@ -357,9 +331,7 @@ $/ endif
         IF
 $/ foreach role in tie.roles
             r.$role.columnName$ = p_$role.name$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
         THEN
 $/ if tie.isIdempotent
@@ -378,7 +350,7 @@ $/ endif
         SELECT
             f.$tie.identityColumnName$,
 $/ foreach role in tie.roles
-            f.$role.columnName$$/ if not role.last() ,$/ endif
+            f.$role.columnName$${not role.last() ? ","}$
 $/ endfor
         FROM
             $tie.qualifier$$tie.positName$ f
@@ -404,9 +376,7 @@ $/ endif
         IF
 $/ foreach role in tie.roles
             r.$role.columnName$ = p_$role.name$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
         THEN
 $/ if tie.isIdempotent
@@ -427,34 +397,26 @@ $/ endif
     IF v_posit IS NULL THEN
         INSERT INTO $tie.qualifier$$tie.positName$ (
 $/ foreach role in tie.roles
-            $role.columnName$$/ if not role.last() or tie.isHistorized ,$/ endif
+            $role.columnName$${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
-$/ if tie.isHistorized
-            $tie.changingColumnName$
-$/ endif
+            $tie.changingColumnName$   $/ when tie.isHistorized
         )
         VALUES (
 $/ foreach role in tie.roles
-            p_$role.name$$/ if not role.last() or tie.isHistorized ,$/ endif
+            p_$role.name$${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
-$/ if tie.isHistorized
-            v_changing
-$/ endif
+            v_changing   $/ when tie.isHistorized
         )
         RETURNING $tie.identityColumnName$ INTO v_posit;
     END IF;
     INSERT INTO $tie.qualifier$$tie.annexName$ (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.identityColumnName$,
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$
     )
     VALUES (
-$/ if schema.METADATA
-        COALESCE(p_metadata, 0),
-$/ endif
+        COALESCE(p_metadata, 0),   $/ when schema.METADATA
         v_posit,
         v_positing,
         v_reliability
@@ -472,9 +434,7 @@ BEGIN
 $/ foreach role in tie.roles
         p_$role.name$ => :NEW.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-        p_changing => :NEW.$tie.changingColumnName$,
-$/ endif
+        p_changing => :NEW.$tie.changingColumnName$,   $/ when tie.isHistorized
         p_positing => :NEW.$tie.positingColumnName$,
 $/ if schema.METADATA
         p_reliability => :NEW.$tie.reliabilityColumnName$,
@@ -507,15 +467,9 @@ $/ foreach role in tie.knotRoles
             FROM
                 $role.knot.qualifier$$role.knot.name$ k
             WHERE
-$/ if role.knot.compareByChecksum
-                k.$role.knot.checksumColumnName$ = STANDARD_HASH(:NEW.$role.knotValueColumnName$, 'MD5')
-$/ endif
-$/ if role.knot.compareAsLob
-                DBMS_LOB.COMPARE(k.$role.knot.valueColumnName$, :NEW.$role.knotValueColumnName$) = 0
-$/ endif
-$/ if role.knot.compareAsIs
-                k.$role.knot.valueColumnName$ = :NEW.$role.knotValueColumnName$
-$/ endif
+                k.$role.knot.checksumColumnName$ = STANDARD_HASH(:NEW.$role.knotValueColumnName$, 'MD5')   $/ when role.knot.compareByChecksum
+                DBMS_LOB.COMPARE(k.$role.knot.valueColumnName$, :NEW.$role.knotValueColumnName$) = 0   $/ when role.knot.compareAsLob
+                k.$role.knot.valueColumnName$ = :NEW.$role.knotValueColumnName$   $/ when role.knot.compareAsIs
             FETCH FIRST 1 ROW ONLY
         ) LOOP
             v_$role.name$ := kv.$role.knot.identityColumnName$;
@@ -530,9 +484,7 @@ $/ else
         p_$role.name$ => :NEW.$role.columnName$,
 $/ endif
 $/ endfor
-$/ if tie.isHistorized
-        p_changing => COALESCE(:NEW.$tie.changingColumnName$, v_now),
-$/ endif
+        p_changing => COALESCE(:NEW.$tie.changingColumnName$, v_now),   $/ when tie.isHistorized
         p_positing => COALESCE(:NEW.$tie.positingColumnName$, v_now),
 $/ if schema.METADATA
         p_reliability => COALESCE(:NEW.$tie.reliabilityColumnName$, 1),
@@ -587,15 +539,9 @@ $/ endif
                 FROM
                     $role.knot.qualifier$$role.knot.name$ k
                 WHERE
-$/ if role.knot.compareByChecksum
-                    k.$role.knot.checksumColumnName$ = STANDARD_HASH(:NEW.$role.knotValueColumnName$, 'MD5')
-$/ endif
-$/ if role.knot.compareAsLob
-                    DBMS_LOB.COMPARE(k.$role.knot.valueColumnName$, :NEW.$role.knotValueColumnName$) = 0
-$/ endif
-$/ if role.knot.compareAsIs
-                    k.$role.knot.valueColumnName$ = :NEW.$role.knotValueColumnName$
-$/ endif
+                    k.$role.knot.checksumColumnName$ = STANDARD_HASH(:NEW.$role.knotValueColumnName$, 'MD5')   $/ when role.knot.compareByChecksum
+                    DBMS_LOB.COMPARE(k.$role.knot.valueColumnName$, :NEW.$role.knotValueColumnName$) = 0   $/ when role.knot.compareAsLob
+                    k.$role.knot.valueColumnName$ = :NEW.$role.knotValueColumnName$   $/ when role.knot.compareAsIs
                 FETCH FIRST 1 ROW ONLY
             ) LOOP
                 v_$role.name$ := kv.$role.knot.identityColumnName$;
@@ -642,9 +588,7 @@ $/ if role.knot
 $/ else
             :NEW.$role.columnName$ IS NOT NULL
 $/ endif
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
         THEN
             $tie.qualifier$ip_$tie.name$(
@@ -669,9 +613,7 @@ $/ if role.knot
 $/ else
                         :NEW.$role.columnName$ = :OLD.$role.columnName$
 $/ endif
-$/ if not role.last()
-                    AND
-$/ endif
+                    AND   $/ when not role.last()
 $/ endfor
                     THEN :NEW.$tie.changingColumnName$
                     ELSE v_now
@@ -691,9 +633,7 @@ $/ endif
 $/ foreach role in tie.roles
                 p_$role.name$ => :OLD.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-                p_changing => :OLD.$tie.changingColumnName$,
-$/ endif
+                p_changing => :OLD.$tie.changingColumnName$,   $/ when tie.isHistorized
                 p_positing => v_positing,
 $/ if schema.METADATA
                 p_reliability => 0,
@@ -718,17 +658,13 @@ DECLARE
 BEGIN
     -- what is shown is retracted
     INSERT INTO $tie.qualifier$$tie.annexName$ (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.identityColumnName$,
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        :OLD.$tie.metadataColumnName$,
-$/ endif
+        :OLD.$tie.metadataColumnName$,   $/ when schema.METADATA
         :OLD.$tie.identityColumnName$,
         v_now,
         0

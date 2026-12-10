@@ -29,40 +29,22 @@ BEGIN
     SET @now = $schema.metadata.now$;
     DECLARE @inserted TABLE (
         $nexus.identityColumnName$ $nexus.identity$ not null,
-$/ if schema.METADATA
-        $nexus.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+        $nexus.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-        $attribute.entityReferenceName$ $nexus.identity$ null,
-$/ endif
-$/ if schema.METADATA
-        $attribute.metadataColumnName$ $schema.metadata.metadataType$ null,
-$/ endif
-$/ if attribute.timeRange
-        $attribute.changingColumnName$ $attribute.timeRange$ null,
-$/ endif
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ null,
-$/ endif
+        $attribute.entityReferenceName$ $nexus.identity$ null,   $/ when schema.IMPROVED
+        $attribute.metadataColumnName$ $schema.metadata.metadataType$ null,   $/ when schema.METADATA
+        $attribute.changingColumnName$ $attribute.timeRange$ null,   $/ when attribute.timeRange
+        $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ null,   $/ when attribute.isEquivalent
 $/ if attribute.isKnotted
         $attribute.knotValueColumnName$ $attribute.knot.dataRange$ null,
-$/ if attribute.knot.hasChecksum
-        $attribute.knotChecksumColumnName$ varbinary(16) null,
-$/ endif
-$/ if attribute.knot.isEquivalent
-        $attribute.equivalentKnotColumnName$ $schema.metadata.equivalentRange$ null,
-$/ endif
-$/ if schema.METADATA
-        $attribute.knotMetadataColumnName$ $schema.metadata.metadataType$ null,
-$/ endif
-        $attribute.valueColumnName$ $attribute.knot.identity$ null$/ if not attribute.last() ,$/ endif
+        $attribute.knotChecksumColumnName$ varbinary(16) null,   $/ when attribute.knot.hasChecksum
+        $attribute.equivalentKnotColumnName$ $schema.metadata.equivalentRange$ null,   $/ when attribute.knot.isEquivalent
+        $attribute.knotMetadataColumnName$ $schema.metadata.metadataType$ null,   $/ when schema.METADATA
+        $attribute.valueColumnName$ $attribute.knot.identity$ null${not attribute.last() ? ","}$
+$/ elif attribute.encryptionGroup
+        $attribute.valueColumnName$ $attribute.originalDataRange$ null${not attribute.last() ? ","}$
 $/ else
-$/ if attribute.encryptionGroup
-        $attribute.valueColumnName$ $attribute.originalDataRange$ null$/ if not attribute.last() ,$/ endif
-$/ else
-        $attribute.valueColumnName$ $attribute.dataRange$ null$/ if not attribute.last() ,$/ endif
-$/ endif
+        $attribute.valueColumnName$ $attribute.dataRange$ null${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
     );
@@ -85,35 +67,19 @@ $/ endfor
     )
     OUTPUT
         inserted.$nexus.identityColumnName$,
-$/ if schema.METADATA
-        i.$nexus.metadataColumnName$,
-$/ endif
+        i.$nexus.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-        ISNULL(i.$attribute.entityReferenceName$, inserted.$nexus.identityColumnName$),
-$/ endif
-$/ if schema.METADATA
-        ISNULL(i.$attribute.metadataColumnName$, i.$nexus.metadataColumnName$),
-$/ endif
-$/ if attribute.timeRange
-        ISNULL(i.$attribute.changingColumnName$, @now),
-$/ endif
-$/ if attribute.isEquivalent
-        ISNULL(i.$attribute.equivalentColumnName$, 0),
-$/ endif
+        ISNULL(i.$attribute.entityReferenceName$, inserted.$nexus.identityColumnName$),   $/ when schema.IMPROVED
+        ISNULL(i.$attribute.metadataColumnName$, i.$nexus.metadataColumnName$),   $/ when schema.METADATA
+        ISNULL(i.$attribute.changingColumnName$, @now),   $/ when attribute.timeRange
+        ISNULL(i.$attribute.equivalentColumnName$, 0),   $/ when attribute.isEquivalent
 $/ if attribute.isKnotted
         i.$attribute.knotValueColumnName$,
-$/ if attribute.knot.hasChecksum
-        ISNULL(i.$attribute.knotChecksumColumnName$, $schema.metadata.encapsulation$.MD5(cast(i.$attribute.knotValueColumnName$ as varbinary(max)))),
+        ISNULL(i.$attribute.knotChecksumColumnName$, $schema.metadata.encapsulation$.MD5(cast(i.$attribute.knotValueColumnName$ as varbinary(max)))),   $/ when attribute.knot.hasChecksum
+        ISNULL(i.$attribute.equivalentKnotColumnName$, 0),   $/ when attribute.knot.isEquivalent
+        ISNULL(i.$attribute.knotMetadataColumnName$, i.$nexus.metadataColumnName$),   $/ when schema.METADATA
 $/ endif
-$/ if attribute.knot.isEquivalent
-        ISNULL(i.$attribute.equivalentKnotColumnName$, 0),
-$/ endif
-$/ if schema.METADATA
-        ISNULL(i.$attribute.knotMetadataColumnName$, i.$nexus.metadataColumnName$),
-$/ endif
-$/ endif
-        i.$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+        i.$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endfor
     INTO
         @inserted;
@@ -121,35 +87,19 @@ $/ endfor
     INSERT INTO @inserted
     SELECT
         i.$nexus.identityColumnName$,
-$/ if schema.METADATA
-        i.$nexus.metadataColumnName$,
-$/ endif
+        i.$nexus.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach attribute in nexus.attributes
-$/ if schema.IMPROVED
-        ISNULL(i.$attribute.entityReferenceName$, i.$nexus.identityColumnName$),
-$/ endif
-$/ if schema.METADATA
-        ISNULL(i.$attribute.metadataColumnName$, i.$nexus.metadataColumnName$),
-$/ endif
-$/ if attribute.timeRange
-        ISNULL(i.$attribute.changingColumnName$, @now),
-$/ endif
-$/ if attribute.isEquivalent
-        ISNULL(i.$attribute.equivalentColumnName$, 0),
-$/ endif
+        ISNULL(i.$attribute.entityReferenceName$, i.$nexus.identityColumnName$),   $/ when schema.IMPROVED
+        ISNULL(i.$attribute.metadataColumnName$, i.$nexus.metadataColumnName$),   $/ when schema.METADATA
+        ISNULL(i.$attribute.changingColumnName$, @now),   $/ when attribute.timeRange
+        ISNULL(i.$attribute.equivalentColumnName$, 0),   $/ when attribute.isEquivalent
 $/ if attribute.isKnotted
         i.$attribute.knotValueColumnName$,
-$/ if attribute.knot.hasChecksum
-        ISNULL(i.$attribute.knotChecksumColumnName$, $schema.metadata.encapsulation$.MD5(cast(i.$attribute.knotValueColumnName$ as varbinary(max)))),
+        ISNULL(i.$attribute.knotChecksumColumnName$, $schema.metadata.encapsulation$.MD5(cast(i.$attribute.knotValueColumnName$ as varbinary(max)))),   $/ when attribute.knot.hasChecksum
+        ISNULL(i.$attribute.equivalentKnotColumnName$, 0),   $/ when attribute.knot.isEquivalent
+        ISNULL(i.$attribute.knotMetadataColumnName$, i.$nexus.metadataColumnName$),   $/ when schema.METADATA
 $/ endif
-$/ if attribute.knot.isEquivalent
-        ISNULL(i.$attribute.equivalentKnotColumnName$, 0),
-$/ endif
-$/ if schema.METADATA
-        ISNULL(i.$attribute.knotMetadataColumnName$, i.$nexus.metadataColumnName$),
-$/ endif
-$/ endif
-        i.$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+        i.$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endfor
     FROM
         inserted i
@@ -157,23 +107,15 @@ $/ endfor
         i.$nexus.identityColumnName$ is not null;
 $/ foreach attribute in nexus.attributes
     INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.entityReferenceName$,
-$/ if attribute.timeRange
-        $attribute.changingColumnName$,
-$/ endif
+        $attribute.changingColumnName$,   $/ when attribute.timeRange
         $attribute.valueColumnName$
     )
     SELECT $/ if not attribute.hasChecksum DISTINCT$/ endif
-$/ if schema.METADATA
-        i.$attribute.metadataColumnName$,
-$/ endif
+        i.$attribute.metadataColumnName$,   $/ when schema.METADATA
         i.$attribute.entityReferenceName$,
-$/ if attribute.timeRange
-        i.$attribute.changingColumnName$,
-$/ endif
+        i.$attribute.changingColumnName$,   $/ when attribute.timeRange
 $/ if attribute.encryptionGroup
         ENCRYPTBYKEY(KEY_GUID('$attribute.encryptionGroup$'), cast(i.$attribute.valueColumnName$ as varbinary(max)))
 $/ else
@@ -211,9 +153,7 @@ BEGIN
     SET @now = $schema.metadata.now$;
     -- whether a column is set is asked once, here: with UPDATE() in the statements below, which read inserted and
     -- deleted, SQL Server 2014 used gigabytes of memory to create a trigger like this one, and could run out
-$/ if schema.METADATA
-    DECLARE @updated_$nexus.metadataColumnName$ bit = CASE WHEN UPDATE($nexus.metadataColumnName$) THEN 1 ELSE 0 END;
-$/ endif
+    DECLARE @updated_$nexus.metadataColumnName$ bit = CASE WHEN UPDATE($nexus.metadataColumnName$) THEN 1 ELSE 0 END;   $/ when schema.METADATA
     IF(UPDATE($nexus.identityColumnName$))
         RAISERROR('The identity column $nexus.identityColumnName$ is not updatable.', 16, 1);
 $/ foreach role in nexus.roles
@@ -226,31 +166,19 @@ $/ endif
 $/ endfor
 $/ foreach attribute in nexus.attributes
     DECLARE @updated_$attribute.valueColumnName$ bit = CASE WHEN UPDATE($attribute.valueColumnName$) THEN 1 ELSE 0 END;
-$/ if attribute.isKnotted
-    DECLARE @updated_$attribute.knotValueColumnName$ bit = CASE WHEN UPDATE($attribute.knotValueColumnName$) THEN 1 ELSE 0 END;
-$/ endif
-$/ if schema.METADATA
-    DECLARE @updated_$attribute.metadataColumnName$ bit = CASE WHEN UPDATE($attribute.metadataColumnName$) THEN 1 ELSE 0 END;
-$/ endif
-$/ if attribute.isHistorized
-    DECLARE @updated_$attribute.changingColumnName$ bit = CASE WHEN UPDATE($attribute.changingColumnName$) THEN 1 ELSE 0 END;
-$/ endif
-$/ if attribute.isEquivalent
-    DECLARE @updated_$attribute.equivalentColumnName$ bit = CASE WHEN UPDATE($attribute.equivalentColumnName$) THEN 1 ELSE 0 END;
-$/ endif
+    DECLARE @updated_$attribute.knotValueColumnName$ bit = CASE WHEN UPDATE($attribute.knotValueColumnName$) THEN 1 ELSE 0 END;   $/ when attribute.isKnotted
+    DECLARE @updated_$attribute.metadataColumnName$ bit = CASE WHEN UPDATE($attribute.metadataColumnName$) THEN 1 ELSE 0 END;   $/ when schema.METADATA
+    DECLARE @updated_$attribute.changingColumnName$ bit = CASE WHEN UPDATE($attribute.changingColumnName$) THEN 1 ELSE 0 END;   $/ when attribute.isHistorized
+    DECLARE @updated_$attribute.equivalentColumnName$ bit = CASE WHEN UPDATE($attribute.equivalentColumnName$) THEN 1 ELSE 0 END;   $/ when attribute.isEquivalent
     IF(UPDATE($attribute.entityReferenceName$))
         RAISERROR('The foreign key column $attribute.entityReferenceName$ is not updatable.', 16, 1);
 $/ if attribute.isKnotted
     IF(@updated_$attribute.valueColumnName$ = 1 OR @updated_$attribute.knotValueColumnName$ = 1)
     BEGIN
         INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.valueColumnName$
         )
         SELECT $/ if not attribute.hasChecksum DISTINCT$/ endif
@@ -286,17 +214,13 @@ $/ endif
         WHERE
             CASE WHEN @updated_$attribute.valueColumnName$ = 1 THEN i.$attribute.valueColumnName$ ELSE [k$attribute.knot.mnemonic$].$attribute.knot.identityColumnName$ END is not null
         AND ( -- a value that is left as it is states nothing
-$/ if attribute.isHistorized
-            @updated_$attribute.changingColumnName$ = 1 OR
-$/ endif
+            @updated_$attribute.changingColumnName$ = 1 OR   $/ when attribute.isHistorized
             d.$attribute.valueColumnName$ is null OR
             d.$attribute.valueColumnName$ <> CASE WHEN @updated_$attribute.valueColumnName$ = 1 THEN i.$attribute.valueColumnName$ ELSE [k$attribute.knot.mnemonic$].$attribute.knot.identityColumnName$ END
         );
 $/ if attribute.isDeletable
         SELECT
-$/ if attribute.isHistorized
-            cast(CASE WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$ ELSE @now END as $attribute.timeRange$) as $attribute.deletionTimeColumnName$,
-$/ endif
+            cast(CASE WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$ ELSE @now END as $attribute.timeRange$) as $attribute.deletionTimeColumnName$,   $/ when attribute.isHistorized
             i.$attribute.entityReferenceName$
         INTO
             #$attribute.uniqueMnemonic$
@@ -341,16 +265,10 @@ $/ else
     IF(@updated_$attribute.valueColumnName$ = 1)
     BEGIN
         INSERT INTO [$attribute.capsule$].[$attribute.name$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-            $attribute.equivalentColumnName$,
-$/ endif
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.valueColumnName$
         )
         SELECT $/ if not attribute.hasChecksum DISTINCT$/ endif
@@ -362,9 +280,7 @@ $/ if schema.METADATA
             END, i.$nexus.metadataColumnName$),
 $/ endif
             ISNULL(i.$attribute.entityReferenceName$, i.$nexus.identityColumnName$),
-$/ if attribute.isEquivalent
-            ISNULL(i.$attribute.equivalentColumnName$, 0),
-$/ endif
+            ISNULL(i.$attribute.equivalentColumnName$, 0),   $/ when attribute.isEquivalent
 $/ if attribute.isHistorized
             cast(ISNULL(CASE
                 WHEN i.$attribute.valueColumnName$ is null THEN i.$attribute.changingColumnName$
@@ -385,28 +301,20 @@ $/ endif
         WHERE
             i.$attribute.valueColumnName$ is not null
         AND ( -- a value that is left as it is states nothing
-$/ if attribute.isHistorized
-            @updated_$attribute.changingColumnName$ = 1 OR
-$/ endif
-$/ if attribute.isEquivalent
-            @updated_$attribute.equivalentColumnName$ = 1 OR
-$/ endif
+            @updated_$attribute.changingColumnName$ = 1 OR   $/ when attribute.isHistorized
+            @updated_$attribute.equivalentColumnName$ = 1 OR   $/ when attribute.isEquivalent
             d.$attribute.valueColumnName$ is null OR
 $/ if attribute.encryptionGroup
             d.$attribute.valueColumnName$ <> i.$attribute.valueColumnName$
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
             d.$attribute.checksumColumnName$ <> $schema.metadata.encapsulation$.MD5(cast(i.$attribute.valueColumnName$ as varbinary(max)))
 $/ else
             d.$attribute.valueColumnName$ <> i.$attribute.valueColumnName$
 $/ endif
-$/ endif
         );
 $/ if attribute.isDeletable
         SELECT
-$/ if attribute.isHistorized
-            cast(CASE WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$ ELSE @now END as $attribute.timeRange$) as $attribute.deletionTimeColumnName$,
-$/ endif
+            cast(CASE WHEN @updated_$attribute.changingColumnName$ = 1 THEN i.$attribute.changingColumnName$ ELSE @now END as $attribute.timeRange$) as $attribute.deletionTimeColumnName$,   $/ when attribute.isHistorized
             i.$attribute.entityReferenceName$
         INTO
             #$attribute.uniqueMnemonic$
@@ -491,9 +399,7 @@ $/ foreach attribute in nexus.attributes
             FROM [$attribute.capsule$].[$attribute.name$] WITH(NOLOCK)
             WHERE $attribute.entityReferenceName$ = [$nexus.mnemonic$].$nexus.identityColumnName$
         )
-$/ if not attribute.last()
-        AND
-$/ endif
+        AND   $/ when not attribute.last()
 $/ endfor
     ) a
     JOIN deleted d

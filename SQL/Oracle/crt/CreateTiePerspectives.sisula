@@ -34,24 +34,16 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            t.$tie.metadataColumnName$,
-$/ endif
+            t.$tie.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-            "k$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,
-$/ endif
+            "k$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
             "k$role.name$".$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if schema.METADATA
-            "k$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
-$/ endif
+            "k$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
             t.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-            t.$tie.changingColumnName$,
-$/ endif
+            t.$tie.changingColumnName$,   $/ when tie.isHistorized
             t.$tie.positingColumnName$,
             t.$tie.positorColumnName$,
             t.$tie.reliabilityColumnName$,
@@ -64,12 +56,10 @@ $/ if tie.identifiers
                     PARTITION BY
                         s.$tie.positorColumnName$,
 $/ foreach role in tie.identifiers
-                        s.$role.columnName$$/ if not role.last() ,$/ endif
+                        s.$role.columnName$${not role.last() ? ","}$
 $/ endfor
                     ORDER BY
-$/ if tie.isHistorized
-                        s.$tie.changingColumnName$ DESC,
-$/ endif
+                        s.$tie.changingColumnName$ DESC,   $/ when tie.isHistorized
                         s.$tie.positingColumnName$ DESC,
                         s.$tie.reliabilityColumnName$ DESC,
                         s.$tie.identityColumnName$ DESC
@@ -79,45 +69,39 @@ $/ foreach role in tie.anchorRoles
                 ROW_NUMBER() OVER (
                     PARTITION BY s.$tie.positorColumnName$, s.$role.columnName$
                     ORDER BY
-$/ if tie.isHistorized
-                        s.$tie.changingColumnName$ DESC,
-$/ endif
+                        s.$tie.changingColumnName$ DESC,   $/ when tie.isHistorized
                         s.$tie.positingColumnName$ DESC,
                         s.$tie.reliabilityColumnName$ DESC,
                         s.$tie.identityColumnName$ DESC
-                ) AS latestPosit$role.columnName$$/ if not role.last() ,$/ endif
+                ) AS latestPosit$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ endif
             FROM (
                 SELECT
-                    r.*$/ if tie.isHistorized ,$/ endif
+                    r.*${tie.isHistorized ? ","}$
 $/ if tie.isHistorized
                     MAX(CASE WHEN r.$tie.assertionColumnName$ <> '?' THEN r.$tie.changingColumnName$ END) OVER (
                         PARTITION BY
                             r.$tie.positorColumnName$,
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                            r.$role.columnName$$/ if not role.last() ,$/ endif
+                            r.$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-                            r.$role.columnName$$/ if not role.last() ,$/ endif
+                            r.$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ endif
                     ) AS inEffect
 $/ endif
                 FROM (
                     SELECT
-$/ if schema.METADATA
-                        an.$tie.metadataColumnName$,
-$/ endif
+                        an.$tie.metadataColumnName$,   $/ when schema.METADATA
                         po.$tie.identityColumnName$,
 $/ foreach role in tie.roles
                         po.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-                        po.$tie.changingColumnName$,
-$/ endif
+                        po.$tie.changingColumnName$,   $/ when tie.isHistorized
                         an.$tie.positingColumnName$,
                         an.$tie.positorColumnName$,
                         an.$tie.reliabilityColumnName$,
@@ -186,24 +170,16 @@ BEGIN
         SELECT
             positorTable.$schema.metadata.positorSuffix$,
             CAST(NULL AS $schema.metadata.reliabilityRange$) AS $schema.metadata.reliabilitySuffix$,
-$/ if schema.METADATA
-            t.$tie.metadataColumnName$,
-$/ endif
+            t.$tie.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-            "k$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,
-$/ endif
+            "k$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
             "k$role.name$".$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if schema.METADATA
-            "k$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
-$/ endif
+            "k$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
             t.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-            t.$tie.changingColumnName$,
-$/ endif
+            t.$tie.changingColumnName$,   $/ when tie.isHistorized
             t.$tie.positingColumnName$,
             t.$tie.positorColumnName$,
             t.$tie.reliabilityColumnName$,
@@ -216,12 +192,10 @@ $/ if tie.identifiers
                     PARTITION BY
                         s.$tie.positorColumnName$,
 $/ foreach role in tie.identifiers
-                        s.$role.columnName$$/ if not role.last() ,$/ endif
+                        s.$role.columnName$${not role.last() ? ","}$
 $/ endfor
                     ORDER BY
-$/ if tie.isHistorized
-                        s.$tie.changingColumnName$ DESC,
-$/ endif
+                        s.$tie.changingColumnName$ DESC,   $/ when tie.isHistorized
                         s.$tie.positingColumnName$ DESC,
                         s.$tie.reliabilityColumnName$ DESC,
                         s.$tie.identityColumnName$ DESC
@@ -231,45 +205,39 @@ $/ foreach role in tie.anchorRoles
                 ROW_NUMBER() OVER (
                     PARTITION BY s.$tie.positorColumnName$, s.$role.columnName$
                     ORDER BY
-$/ if tie.isHistorized
-                        s.$tie.changingColumnName$ DESC,
-$/ endif
+                        s.$tie.changingColumnName$ DESC,   $/ when tie.isHistorized
                         s.$tie.positingColumnName$ DESC,
                         s.$tie.reliabilityColumnName$ DESC,
                         s.$tie.identityColumnName$ DESC
-                ) AS latestPosit$role.columnName$$/ if not role.last() ,$/ endif
+                ) AS latestPosit$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ endif
             FROM (
                 SELECT
-                    r.*$/ if tie.isHistorized ,$/ endif
+                    r.*${tie.isHistorized ? ","}$
 $/ if tie.isHistorized
                     MAX(CASE WHEN r.$tie.assertionColumnName$ <> '?' THEN r.$tie.changingColumnName$ END) OVER (
                         PARTITION BY
                             r.$tie.positorColumnName$,
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                            r.$role.columnName$$/ if not role.last() ,$/ endif
+                            r.$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-                            r.$role.columnName$$/ if not role.last() ,$/ endif
+                            r.$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ endif
                     ) AS inEffect
 $/ endif
                 FROM (
                     SELECT
-$/ if schema.METADATA
-                        an.$tie.metadataColumnName$,
-$/ endif
+                        an.$tie.metadataColumnName$,   $/ when schema.METADATA
                         po.$tie.identityColumnName$,
 $/ foreach role in tie.roles
                         po.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-                        po.$tie.changingColumnName$,
-$/ endif
+                        po.$tie.changingColumnName$,   $/ when tie.isHistorized
                         an.$tie.positingColumnName$,
                         an.$tie.positorColumnName$,
                         an.$tie.reliabilityColumnName$,
@@ -363,18 +331,12 @@ $/ if not tie.identifiers
         SELECT
             q.$schema.metadata.positorSuffix$,
             q.inspectedTimepoint,
-$/ if schema.METADATA
-            q.$tie.metadataColumnName$,
-$/ endif
+            q.$tie.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-            q.$role.knotChecksumColumnName$,
-$/ endif
+            q.$role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
             q.$role.knotValueColumnName$,
-$/ if schema.METADATA
-            q.$role.knotMetadataColumnName$,
-$/ endif
+            q.$role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
             q.$role.columnName$,
 $/ endfor
@@ -388,18 +350,12 @@ $/ endif
         SELECT
             positorTable.$schema.metadata.positorSuffix$,
             tp.inspectedTimepoint,
-$/ if schema.METADATA
-            t.$tie.metadataColumnName$,
-$/ endif
+            t.$tie.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-            "k$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,
-$/ endif
+            "k$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
             "k$role.name$".$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if schema.METADATA
-            "k$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
-$/ endif
+            "k$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
             t.$role.columnName$,
 $/ endfor
@@ -407,7 +363,7 @@ $/ endfor
             t.$tie.positingColumnName$,
             t.$tie.positorColumnName$,
             t.$tie.reliabilityColumnName$,
-            t.$tie.assertionColumnName$$/ if not tie.identifiers ,$/ endif
+            t.$tie.assertionColumnName$${not tie.identifiers ? ","}$
 $/ if not tie.identifiers
 $/ foreach role in tie.anchorRoles
             ROW_NUMBER() OVER (
@@ -417,7 +373,7 @@ $/ foreach role in tie.anchorRoles
                     t.$tie.positingColumnName$ DESC,
                     t.$tie.reliabilityColumnName$ DESC,
                     t.$tie.identityColumnName$ DESC
-            ) AS latestPosit$role.columnName$$/ if not role.last() ,$/ endif
+            ) AS latestPosit$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ endif
         FROM
@@ -441,11 +397,11 @@ $/ endif
                         y.$tie.positorColumnName$,
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                        y.$role.columnName$$/ if not role.last() ,$/ endif
+                        y.$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-                        y.$role.columnName$$/ if not role.last() ,$/ endif
+                        y.$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ endif
                     ORDER BY y.$tie.changingColumnName$
@@ -477,9 +433,7 @@ $/ endif
                         ) AS pickRank
                     FROM (
                         SELECT
-$/ if schema.METADATA
-                            an.$tie.metadataColumnName$,
-$/ endif
+                            an.$tie.metadataColumnName$,   $/ when schema.METADATA
                             po.$tie.identityColumnName$,
 $/ foreach role in tie.roles
                             po.$role.columnName$,
@@ -531,9 +485,7 @@ $/ if not tie.identifiers
         WHERE
 $/ foreach role in tie.anchorRoles
             q.latestPosit$role.columnName$ = 1
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
 $/ endif
     ]';

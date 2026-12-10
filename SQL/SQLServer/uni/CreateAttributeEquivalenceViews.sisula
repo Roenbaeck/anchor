@@ -19,15 +19,9 @@ BEGIN
     SELECT
         $attribute.entityReferenceName$,
         $attribute.equivalentColumnName$,
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$,
-$/ endif
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$,
-$/ endif
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.checksumColumnName$,   $/ when attribute.hasChecksum
+        $attribute.changingColumnName$,   $/ when attribute.isHistorized
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.valueColumnName$
     FROM
         [$attribute.capsule$].[$attribute.name$]

@@ -13,38 +13,24 @@ $/ if attribute.isHistorized
 -- r$attribute.name$ rewinding over changing time function
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION $attribute.capsule$."r$attribute.name$" (
-$/ if attribute.isEquivalent and not attribute.isKnotted
-    equivalent $schema.metadata.equivalentRange$,
-$/ endif
+    equivalent $schema.metadata.equivalentRange$,   $/ when attribute.isEquivalent and not attribute.isKnotted
     changingTimepoint $attribute.timeRange$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.isEquivalent
-    "$attribute.equivalentColumnName$" $schema.metadata.equivalentRange$,
-$/ endif
-$/ if not attribute.isKnotted and attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
+    "$attribute.equivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when attribute.isEquivalent
+    "$attribute.checksumColumnName$" bytea,   $/ when not attribute.isKnotted and attribute.hasChecksum
     $/ if attribute.isKnotted "$attribute.valueColumnName$" $attribute.knot.identity$, $/ else "$attribute.valueColumnName$" $attribute.dataRange$,$/ endif
     "$attribute.changingColumnName$" $attribute.timeRange$
 )
 AS
 $$
     SELECT
-$/ if schema.METADATA
-        "$attribute.metadataColumnName$",
-$/ endif
+        "$attribute.metadataColumnName$",   $/ when schema.METADATA
         "$attribute.entityReferenceName$",
-$/ if attribute.isEquivalent
-        "$attribute.equivalentColumnName$",
-$/ endif
-$/ if not attribute.isKnotted and attribute.hasChecksum
-        "$attribute.checksumColumnName$",
-$/ endif
+        "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
+        "$attribute.checksumColumnName$",   $/ when not attribute.isKnotted and attribute.hasChecksum
         "$attribute.valueColumnName$",
         "$attribute.changingColumnName$"
     FROM

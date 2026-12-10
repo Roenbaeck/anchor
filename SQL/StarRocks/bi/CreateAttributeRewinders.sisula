@@ -18,9 +18,7 @@ CREATE OR REPLACE VIEW `$attribute.capsule$`.`r$attribute.positName$` AS
 SELECT
     `$attribute.identityColumnName$`,
     `$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum and not attribute.isKnotted
-    `$attribute.checksumColumnName$`,
-$/ endif
+    `$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
     `$attribute.valueColumnName$`,
     `$attribute.changingColumnName$`
 FROM
@@ -32,9 +30,7 @@ CREATE OR REPLACE VIEW `$attribute.capsule$`.`f$attribute.positName$` AS
 SELECT
     `$attribute.identityColumnName$`,
     `$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum and not attribute.isKnotted
-    `$attribute.checksumColumnName$`,
-$/ endif
+    `$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
     `$attribute.valueColumnName$`,
     `$attribute.changingColumnName$`
 FROM
@@ -45,9 +41,7 @@ WHERE
 $/ endif
 CREATE OR REPLACE VIEW `$attribute.capsule$`.`r$attribute.annexName$` AS
 SELECT
-$/ if schema.METADATA
-    `$attribute.metadataColumnName$`,
-$/ endif
+    `$attribute.metadataColumnName$`,   $/ when schema.METADATA
     `$attribute.identityColumnName$`,
     `$attribute.positingColumnName$`,
     `$attribute.reliabilityColumnName$`
@@ -58,20 +52,14 @@ WHERE
 ;
 CREATE OR REPLACE VIEW `$attribute.capsule$`.`r$attribute.name$` AS
 SELECT
-$/ if schema.METADATA
-    a.`$attribute.metadataColumnName$`,
-$/ endif
+    a.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
     p.`$attribute.identityColumnName$`,
     a.`$attribute.positingColumnName$`,
     a.`$attribute.reliabilityColumnName$`,
     p.`$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum and not attribute.isKnotted
-    p.`$attribute.checksumColumnName$`,
-$/ endif
-    p.`$attribute.valueColumnName$`$/ if attribute.isHistorized ,$/ endif
-$/ if attribute.isHistorized
-    p.`$attribute.changingColumnName$`
-$/ endif
+    p.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
+    p.`$attribute.valueColumnName$`${attribute.isHistorized ? ","}$
+    p.`$attribute.changingColumnName$`   $/ when attribute.isHistorized
 FROM
     `$attribute.capsule$`.`$attribute.positName$` p
 JOIN (
@@ -79,9 +67,7 @@ JOIN (
     SELECT
         `$attribute.identityColumnName$`,
         max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
-$/ if schema.METADATA
-        max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
-$/ endif
+        max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,   $/ when schema.METADATA
         max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`
     FROM
         `$attribute.capsule$`.`$attribute.annexName$`
@@ -100,16 +86,12 @@ $/ endif
 $/ if attribute.isHistorized
 CREATE OR REPLACE VIEW `$attribute.capsule$`.`f$attribute.name$` AS
 SELECT
-$/ if schema.METADATA
-    a.`$attribute.metadataColumnName$`,
-$/ endif
+    a.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
     p.`$attribute.identityColumnName$`,
     a.`$attribute.positingColumnName$`,
     a.`$attribute.reliabilityColumnName$`,
     p.`$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum and not attribute.isKnotted
-    p.`$attribute.checksumColumnName$`,
-$/ endif
+    p.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
     p.`$attribute.valueColumnName$`,
     p.`$attribute.changingColumnName$`
 FROM
@@ -119,9 +101,7 @@ JOIN (
     SELECT
         `$attribute.identityColumnName$`,
         max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
-$/ if schema.METADATA
-        max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
-$/ endif
+        max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,   $/ when schema.METADATA
         max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`
     FROM
         `$attribute.capsule$`.`$attribute.annexName$`

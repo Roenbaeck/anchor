@@ -12,16 +12,12 @@ $/ if attribute.isHistorized and not attribute.isKnotted
 -- Historized attribute posit table -----------------------------------------------------------------------------------
 -- $attribute.positName$ table (on $attribute.parent.name$)
 -----------------------------------------------------------------------------------------------------------------------
-$/ if attribute.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START WITH 1 INCREMENT BY 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START WITH 1 INCREMENT BY 1;   $/ when attribute.isGenerator
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.positName$" (
     "$attribute.identityColumnName$" $/ if attribute.identity $attribute.identity$ $/ endif$/ if attribute.isGenerator default nextval('$attribute.capsule$."$attribute.identitySequenceName$"') not null, $/ else not null,$/ endif
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
     "$attribute.valueColumnName$" $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" int default hash("$attribute.valueColumnName$"),
-$/ endif
+    "$attribute.checksumColumnName$" int default hash("$attribute.valueColumnName$"),   $/ when attribute.hasChecksum
     "$attribute.changingColumnName$" $attribute.timeRange$ not null,
     constraint "fk$attribute.positName$" foreign key (
         "$attribute.entityReferenceName$"
@@ -44,9 +40,7 @@ $/ if attribute.isHistorized and attribute.isKnotted
 -- Knotted historized attribute posit table ---------------------------------------------------------------------------
 -- $attribute.positName$ table (on $attribute.parent.name$)
 -----------------------------------------------------------------------------------------------------------------------
-$/ if attribute.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START WITH 1 INCREMENT BY 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START WITH 1 INCREMENT BY 1;   $/ when attribute.isGenerator
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.positName$" (
     "$attribute.identityColumnName$" $/ if attribute.identity $attribute.identity$ $/ endif$/ if attribute.isGenerator default nextval('$attribute.capsule$."$attribute.identitySequenceName$"') not null, $/ else not null,$/ endif
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
@@ -72,9 +66,7 @@ $/ if not attribute.isHistorized and attribute.isKnotted
 -- Knotted static attribute posit table -------------------------------------------------------------------------------
 -- $attribute.positName$ table (on $attribute.parent.name$)
 -----------------------------------------------------------------------------------------------------------------------
-$/ if attribute.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START WITH 1 INCREMENT BY 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START WITH 1 INCREMENT BY 1;   $/ when attribute.isGenerator
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.positName$" (
     "$attribute.identityColumnName$" $/ if attribute.identity $attribute.identity$ $/ endif$/ if attribute.isGenerator default nextval('$attribute.capsule$."$attribute.identitySequenceName$"') not null, $/ else not null,$/ endif
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
@@ -98,16 +90,12 @@ $/ if not attribute.isHistorized and not attribute.isKnotted
 -- Static attribute posit table -----------------------------------------------------------------------------------
 -- $attribute.positName$ table (on $attribute.parent.name$)
 -----------------------------------------------------------------------------------------------------------------------
-$/ if attribute.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START WITH 1 INCREMENT BY 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START WITH 1 INCREMENT BY 1;   $/ when attribute.isGenerator
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.positName$" (
     "$attribute.identityColumnName$" $/ if attribute.identity $attribute.identity$ $/ endif$/ if attribute.isGenerator default nextval('$attribute.capsule$."$attribute.identitySequenceName$"') not null, $/ else not null,$/ endif
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
     "$attribute.valueColumnName$" $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" int default hash("$attribute.valueColumnName$"),
-$/ endif
+    "$attribute.checksumColumnName$" int default hash("$attribute.valueColumnName$"),   $/ when attribute.hasChecksum
     constraint "fk$attribute.positName$" foreign key (
         "$attribute.entityReferenceName$"
     ) references $attribute.parent.capsule$."$attribute.parent.name$"("$attribute.parent.identityColumnName$"),
@@ -139,9 +127,7 @@ CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.annexName$" (
             else '-'
         end
     ),
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint "fk$attribute.annexName$" foreign key (
         "$attribute.identityColumnName$"
     ) references $attribute.capsule$."$attribute.positName$"("$attribute.identityColumnName$"),

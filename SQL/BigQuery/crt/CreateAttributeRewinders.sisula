@@ -22,9 +22,7 @@ AS (
 SELECT
     `$attribute.identityColumnName$`,
     `$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum
-    `$attribute.checksumColumnName$`,
-$/ endif
+    `$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum
     `$attribute.valueColumnName$`,
     `$attribute.changingColumnName$`
 FROM
@@ -42,9 +40,7 @@ AS (
 SELECT
     `$attribute.identityColumnName$`,
     `$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum
-    `$attribute.checksumColumnName$`,
-$/ endif
+    `$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum
     `$attribute.valueColumnName$`,
     `$attribute.changingColumnName$`
 FROM
@@ -61,9 +57,7 @@ CREATE OR REPLACE TABLE FUNCTION $attribute.capsule$.`r$attribute.annexName$` (
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    `$attribute.metadataColumnName$`,
-$/ endif
+    `$attribute.metadataColumnName$`,   $/ when schema.METADATA
     `$attribute.identityColumnName$`,
     `$attribute.positingColumnName$`,
     `$attribute.positorColumnName$`,
@@ -89,9 +83,7 @@ CREATE OR REPLACE TABLE FUNCTION $attribute.capsule$.`r$attribute.name$` (
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    a.`$attribute.metadataColumnName$`,
-$/ endif
+    a.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
     p.`$attribute.identityColumnName$`,
     a.`$attribute.positingColumnName$`,
     a.`$attribute.positorColumnName$`,
@@ -102,9 +94,7 @@ $/ endif
         ELSE '-'
     END AS `$attribute.assertionColumnName$`,
     p.`$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum
-    p.`$attribute.checksumColumnName$`,
-$/ endif
+    p.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum
     p.`$attribute.valueColumnName$`,
     p.`$attribute.changingColumnName$`
 FROM
@@ -133,9 +123,7 @@ CREATE OR REPLACE TABLE FUNCTION $attribute.capsule$.`f$attribute.name$` (
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    a.`$attribute.metadataColumnName$`,
-$/ endif
+    a.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
     p.`$attribute.identityColumnName$`,
     a.`$attribute.positingColumnName$`,
     a.`$attribute.positorColumnName$`,
@@ -146,9 +134,7 @@ $/ endif
         ELSE '-'
     END AS `$attribute.assertionColumnName$`,
     p.`$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum
-    p.`$attribute.checksumColumnName$`,
-$/ endif
+    p.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum
     p.`$attribute.valueColumnName$`,
     p.`$attribute.changingColumnName$`
 FROM
@@ -229,9 +215,7 @@ CREATE OR REPLACE TABLE FUNCTION $attribute.capsule$.`r$attribute.name$` (
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    a.`$attribute.metadataColumnName$`,
-$/ endif
+    a.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
     p.`$attribute.identityColumnName$`,
     a.`$attribute.positingColumnName$`,
     a.`$attribute.positorColumnName$`,
@@ -242,9 +226,7 @@ $/ endif
         ELSE '-'
     END AS `$attribute.assertionColumnName$`,
     p.`$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum
-    p.`$attribute.checksumColumnName$`,
-$/ endif
+    p.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum
     p.`$attribute.valueColumnName$`
 FROM
     $attribute.capsule$.`$attribute.positName$` p

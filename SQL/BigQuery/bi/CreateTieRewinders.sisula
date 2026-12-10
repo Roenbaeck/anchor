@@ -42,9 +42,7 @@ CREATE OR REPLACE TABLE FUNCTION $tie.capsule$.`r$tie.annexName$` (
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    `$tie.metadataColumnName$`,
-$/ endif
+    `$tie.metadataColumnName$`,   $/ when schema.METADATA
     `$tie.identityColumnName$`,
     `$tie.positingColumnName$`,
     `$tie.reliabilityColumnName$`
@@ -55,23 +53,17 @@ WHERE
 )
 ;
 CREATE OR REPLACE TABLE FUNCTION $tie.capsule$.`r$tie.name$` (
-$/ if tie.isHistorized
-    changingTimepoint $tie.timeRange$,
-$/ endif
+    changingTimepoint $tie.timeRange$,   $/ when tie.isHistorized
     positingTimepoint $schema.metadata.positingRange$
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    a.`$tie.metadataColumnName$`,
-$/ endif
+    a.`$tie.metadataColumnName$`,   $/ when schema.METADATA
     p.`$tie.identityColumnName$`,
 $/ foreach role in tie.roles
     p.`$role.columnName$`,
 $/ endfor
-$/ if tie.isHistorized
-    p.`$tie.changingColumnName$`,
-$/ endif
+    p.`$tie.changingColumnName$`,   $/ when tie.isHistorized
     a.`$tie.positingColumnName$`,
     a.`$tie.reliabilityColumnName$`
 FROM
@@ -94,23 +86,17 @@ QUALIFY
 )
 ;
 CREATE OR REPLACE TABLE FUNCTION $tie.capsule$.`f$tie.name$` (
-$/ if tie.isHistorized
-    changingTimepoint $tie.timeRange$,
-$/ endif
+    changingTimepoint $tie.timeRange$,   $/ when tie.isHistorized
     positingTimepoint $schema.metadata.positingRange$
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    a.`$tie.metadataColumnName$`,
-$/ endif
+    a.`$tie.metadataColumnName$`,   $/ when schema.METADATA
     p.`$tie.identityColumnName$`,
 $/ foreach role in tie.roles
     p.`$role.columnName$`,
 $/ endfor
-$/ if tie.isHistorized
-    p.`$tie.changingColumnName$`,
-$/ endif
+    p.`$tie.changingColumnName$`,   $/ when tie.isHistorized
     a.`$tie.positingColumnName$`,
     a.`$tie.reliabilityColumnName$`
 FROM

@@ -29,30 +29,20 @@ $/ foreach tie in schema.ties
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE $tie.qualifier$ip_$tie.name$ (
 $/ foreach role in tie.roles
-    p_$role.name$ IN $tie.qualifier$$tie.name$.$role.columnName$%TYPE$/ if not role.last() or tie.isHistorized or schema.METADATA ,$/ endif
+    p_$role.name$ IN $tie.qualifier$$tie.name$.$role.columnName$%TYPE${not role.last() or tie.isHistorized or schema.METADATA ? ","}$
 $/ endfor
-$/ if tie.isHistorized
-    p_changing IN $tie.qualifier$$tie.name$.$tie.changingColumnName$%TYPE$/ if schema.METADATA ,$/ endif
-$/ endif
-$/ if schema.METADATA
-    p_metadata IN $tie.qualifier$$tie.name$.$tie.metadataColumnName$%TYPE
-$/ endif
+    p_changing IN $tie.qualifier$$tie.name$.$tie.changingColumnName$%TYPE${schema.METADATA ? ","}$$/ when tie.isHistorized
+    p_metadata IN $tie.qualifier$$tie.name$.$tie.metadataColumnName$%TYPE   $/ when schema.METADATA
 )
 IS
 $/ if tie.isHistorized
     v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
     v_changing $tie.qualifier$$tie.name$.$tie.changingColumnName$%TYPE;
 $/ endif
-$/ if schema.METADATA
-    v_metadata $tie.qualifier$$tie.name$.$tie.metadataColumnName$%TYPE;
-$/ endif
+    v_metadata $tie.qualifier$$tie.name$.$tie.metadataColumnName$%TYPE;   $/ when schema.METADATA
 BEGIN
-$/ if schema.METADATA
-    v_metadata := COALESCE(p_metadata, 0);
-$/ endif
-$/ if tie.isHistorized
-    v_changing := COALESCE(p_changing, v_now);
-$/ endif
+    v_metadata := COALESCE(p_metadata, 0);   $/ when schema.METADATA
+    v_changing := COALESCE(p_changing, v_now);   $/ when tie.isHistorized
     -- the identical is not stored again
     FOR r IN (
         SELECT
@@ -95,13 +85,9 @@ $/ endif
         RAISE_APPLICATION_ERROR(-20001, 'Contradiction in $tie.name$ for: '
 $/ foreach role in tie.identifiers
             || p_$role.name$
-$/ if not role.last() or tie.isHistorized
-            || ', '
-$/ endif
+            || ', '   $/ when not role.last() or tie.isHistorized
 $/ endfor
-$/ if tie.isHistorized
-            || v_changing
-$/ endif
+            || v_changing   $/ when tie.isHistorized
         );
     END LOOP;
 $/ endif
@@ -116,7 +102,7 @@ $/ endif
     FOR r IN (
         SELECT
 $/ foreach role in tie.roles
-            p.$role.columnName$$/ if not role.last() ,$/ endif
+            p.$role.columnName$${not role.last() ? ","}$
 $/ endfor
         FROM
             $tie.qualifier$$tie.name$ p
@@ -140,9 +126,7 @@ $/ endif
         IF
 $/ foreach role in tie.roles
             r.$role.columnName$ = p_$role.name$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
         THEN
 $/ if tie.isIdempotent
@@ -200,7 +184,7 @@ $/ else
     FOR r IN (
         SELECT
 $/ foreach role in tie.roles
-            f.$role.columnName$$/ if not role.last() ,$/ endif
+            f.$role.columnName$${not role.last() ? ","}$
 $/ endfor
         FROM
             $tie.qualifier$$tie.name$ f
@@ -224,9 +208,7 @@ $/ endif
         IF
 $/ foreach role in tie.roles
             r.$role.columnName$ = p_$role.name$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
         THEN
             RAISE_APPLICATION_ERROR(-20002, 'Restatement in $tie.name$ for: '
@@ -241,25 +223,17 @@ $/ endif
 $/ endif
 $/ endif
     INSERT INTO $tie.qualifier$$tie.name$ (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
-$/ if tie.isHistorized
-        $tie.changingColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
+        $tie.changingColumnName$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     )
     VALUES (
-$/ if schema.METADATA
-        v_metadata,
-$/ endif
-$/ if tie.isHistorized
-        v_changing,
-$/ endif
+        v_metadata,   $/ when schema.METADATA
+        v_changing,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
-        p_$role.name$$/ if not role.last() ,$/ endif
+        p_$role.name$${not role.last() ? ","}$
 $/ endfor
     );
 END ip_$tie.name$;
@@ -273,9 +247,7 @@ FOR EACH ROW
 $/ if tie.isKnotted
 DECLARE
 $/ foreach role in tie.roles
-$/ if role.knot
-    v_$role.name$ $role.knot.identity$;
-$/ endif
+    v_$role.name$ $role.knot.identity$;   $/ when role.knot
 $/ endfor
 $/ endif
 BEGIN
@@ -305,17 +277,13 @@ $/ endfor
     $tie.qualifier$ip_$tie.name$(
 $/ foreach role in tie.roles
 $/ if role.knot
-        p_$role.name$ => v_$role.name$$/ if not role.last() or tie.isHistorized or schema.METADATA ,$/ endif
+        p_$role.name$ => v_$role.name$${not role.last() or tie.isHistorized or schema.METADATA ? ","}$
 $/ else
-        p_$role.name$ => :NEW.$role.columnName$$/ if not role.last() or tie.isHistorized or schema.METADATA ,$/ endif
+        p_$role.name$ => :NEW.$role.columnName$${not role.last() or tie.isHistorized or schema.METADATA ? ","}$
 $/ endif
 $/ endfor
-$/ if tie.isHistorized
-        p_changing => :NEW.$tie.changingColumnName$$/ if schema.METADATA ,$/ endif
-$/ endif
-$/ if schema.METADATA
-        p_metadata => :NEW.$tie.metadataColumnName$
-$/ endif
+        p_changing => :NEW.$tie.changingColumnName$${schema.METADATA ? ","}$$/ when tie.isHistorized
+        p_metadata => :NEW.$tie.metadataColumnName$   $/ when schema.METADATA
     );
 END it_l$tie.name$;
 /
@@ -333,9 +301,7 @@ $/ if tie.isHistorized
     v_changing $tie.qualifier$$tie.name$.$tie.changingColumnName$%TYPE;
 $/ endif
 $/ foreach role in tie.roles
-$/ if role.knot
-    v_$role.name$ $role.knot.identity$;
-$/ endif
+    v_$role.name$ $role.knot.identity$;   $/ when role.knot
 $/ endfor
 BEGIN
 $/ foreach role in tie.identifiers
@@ -389,9 +355,7 @@ $/ endif
     AND
 $/ endfor
         (
-$/ if tie.isHistorized
-            v_changed = 1 OR
-$/ endif
+            v_changed = 1 OR   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
             (v_$role.name$ <> :OLD.$role.columnName$
@@ -402,26 +366,20 @@ $/ else
                 OR (:NEW.$role.columnName$ IS NULL AND :OLD.$role.columnName$ IS NOT NULL)
                 OR (:NEW.$role.columnName$ IS NOT NULL AND :OLD.$role.columnName$ IS NULL))
 $/ endif
-$/ if not role.last()
-        OR
-$/ endif
+        OR   $/ when not role.last()
 $/ endfor
         )
     THEN
         $tie.qualifier$ip_$tie.name$(
 $/ foreach role in tie.roles
 $/ if role.knot
-            p_$role.name$ => v_$role.name$$/ if not role.last() or tie.isHistorized or schema.METADATA ,$/ endif
+            p_$role.name$ => v_$role.name$${not role.last() or tie.isHistorized or schema.METADATA ? ","}$
 $/ else
-            p_$role.name$ => :NEW.$role.columnName$$/ if not role.last() or tie.isHistorized or schema.METADATA ,$/ endif
+            p_$role.name$ => :NEW.$role.columnName$${not role.last() or tie.isHistorized or schema.METADATA ? ","}$
 $/ endif
 $/ endfor
-$/ if tie.isHistorized
-            p_changing => v_changing$/ if schema.METADATA ,$/ endif
-$/ endif
-$/ if schema.METADATA
-            p_metadata => :NEW.$tie.metadataColumnName$
-$/ endif
+            p_changing => v_changing${schema.METADATA ? ","}$$/ when tie.isHistorized
+            p_metadata => :NEW.$tie.metadataColumnName$   $/ when schema.METADATA
         );
     END IF;
 $/ if tie.isDeletable and tie.identifiers
@@ -439,24 +397,16 @@ $/ endfor
 $/ foreach role in tie.roles
             $role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-            $tie.changingColumnName$,
-$/ endif
-$/ if schema.METADATA
-            $tie.metadataColumnName$,
-$/ endif
+            $tie.changingColumnName$,   $/ when tie.isHistorized
+            $tie.metadataColumnName$,   $/ when schema.METADATA
             $tie.deletionTimeColumnName$
         )
         SELECT
 $/ foreach role in tie.roles
             x.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-            x.$tie.changingColumnName$,
-$/ endif
-$/ if schema.METADATA
-            x.$tie.metadataColumnName$,
-$/ endif
+            x.$tie.changingColumnName$,   $/ when tie.isHistorized
+            x.$tie.metadataColumnName$,   $/ when schema.METADATA
 $/ if tie.isHistorized
             CAST(v_changing AS $tie.timeRange$)
 $/ else
@@ -467,9 +417,7 @@ $/ endif
         WHERE
 $/ foreach role in tie.identifiers
             x.$role.columnName$ = :OLD.$role.columnName$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
         ;
         DELETE FROM
@@ -477,9 +425,7 @@ $/ endfor
         WHERE
 $/ foreach role in tie.identifiers
             $role.columnName$ = :OLD.$role.columnName$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
         ;
     END IF;
@@ -504,16 +450,12 @@ $/ endif
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
         x.$role.columnName$ = :OLD.$role.columnName$
-$/ if not role.last()
-    AND
-$/ endif
+    AND   $/ when not role.last()
 $/ endfor
 $/ else
 $/ foreach role in tie.values
         x.$role.columnName$ = :OLD.$role.columnName$
-$/ if not role.last()
-    AND
-$/ endif
+    AND   $/ when not role.last()
 $/ endfor
 $/ endif
     ;

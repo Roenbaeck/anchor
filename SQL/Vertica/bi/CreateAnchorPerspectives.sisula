@@ -11,35 +11,21 @@ CREATE OR REPLACE VIEW $anchor.capsule$."$perspective.name$" AS
 SELECT
     cast(null as $schema.metadata.reliabilityRange$) AS "$schema.metadata.reliabilitySuffix$",
     "$anchor.mnemonic$"."$anchor.identityColumnName$",
-$/ if schema.METADATA
-    "$anchor.mnemonic$"."$anchor.metadataColumnName$",
-$/ endif
+    "$anchor.mnemonic$"."$anchor.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    "$attribute.mnemonic$"."$attribute.entityReferenceName$",
-$/ endif
-$/ if schema.METADATA
-    "$attribute.mnemonic$"."$attribute.metadataColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.entityReferenceName$",   $/ when schema.IMPROVED
+    "$attribute.mnemonic$"."$attribute.metadataColumnName$",   $/ when schema.METADATA
     "$attribute.mnemonic$"."$attribute.identityColumnName$",
-$/ if attribute.timeRange
-    "$attribute.mnemonic$"."$attribute.changingColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.changingColumnName$",   $/ when attribute.timeRange
     "$attribute.mnemonic$"."$attribute.positingColumnName$",
     "$attribute.mnemonic$"."$attribute.reliabilityColumnName$",
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "k$attribute.mnemonic$"."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",
-$/ endif
+    "k$attribute.mnemonic$"."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",   $/ when attribute.knot.hasChecksum
     "k$attribute.mnemonic$"."$attribute.knot.valueColumnName$" AS "$attribute.knotValueColumnName$",
-$/ if schema.METADATA
-    "k$attribute.mnemonic$"."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",
+    "k$attribute.mnemonic$"."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.mnemonic$"."$attribute.checksumColumnName$",
-$/ endif
-    "$attribute.mnemonic$"."$attribute.valueColumnName$"$/ if not attribute.last() ,$/ endif
+    "$attribute.mnemonic$"."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
+    "$attribute.mnemonic$"."$attribute.valueColumnName$"${not attribute.last() ? ","}$
 $/ endfor
 FROM
     $anchor.capsule$."$anchor.name$" "$anchor.mnemonic$"
@@ -59,9 +45,7 @@ $/ endif
     LIMIT 1 OVER (
         PARTITION BY r."$attribute.entityReferenceName$"
         ORDER BY
-$/ if attribute.isHistorized
-            r."$attribute.changingColumnName$" DESC,
-$/ endif
+            r."$attribute.changingColumnName$" DESC,   $/ when attribute.isHistorized
             r."$attribute.positingColumnName$" DESC
     )
 ) "$attribute.mnemonic$"

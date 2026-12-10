@@ -15,18 +15,12 @@ BEGIN
     CREATE VIEW [$attribute.capsule$].[$attribute.name$]
     WITH SCHEMABINDING AS
     SELECT
-$/ if schema.METADATA
-        a.$attribute.metadataColumnName$,
-$/ endif
+        a.$attribute.metadataColumnName$,   $/ when schema.METADATA
         p.$attribute.identityColumnName$,
         p.$attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-        p.$attribute.checksumColumnName$,
-$/ endif
+        p.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         p.$attribute.valueColumnName$,
-$/ if attribute.timeRange
-        p.$attribute.changingColumnName$,
-$/ endif
+        p.$attribute.changingColumnName$,   $/ when attribute.timeRange
         a.$attribute.positingColumnName$,
         a.$attribute.positorColumnName$,
         a.$attribute.reliabilityColumnName$,
@@ -48,12 +42,8 @@ $/ if schema.DECISIVENESS
 $/ else
         $attribute.identityColumnName$ asc,
 $/ endif
-$/ if schema.DECISIVENESS
-        $attribute.entityReferenceName$ asc,
-$/ endif
-$/ if attribute.timeRange and schema.DECISIVENESS
-        $attribute.changingColumnName$ desc,
-$/ endif
+        $attribute.entityReferenceName$ asc,   $/ when schema.DECISIVENESS
+        $attribute.changingColumnName$ desc,   $/ when attribute.timeRange and schema.DECISIVENESS
         $attribute.positingColumnName$ desc,
 $/ if schema.PARTITIONING
         $attribute.positorColumnName$ asc

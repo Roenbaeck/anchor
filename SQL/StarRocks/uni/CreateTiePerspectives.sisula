@@ -11,23 +11,15 @@ $/ foreach tie in schema.ties
 $/ foreach perspective in tie.perspectives
 CREATE OR REPLACE VIEW `$tie.capsule$`.`$perspective.name$` AS
 SELECT
-$/ if schema.METADATA
-    t.`$tie.metadataColumnName$`,
-$/ endif
-$/ if tie.isHistorized
-    t.`$tie.changingColumnName$`,
-$/ endif
+    t.`$tie.metadataColumnName$`,   $/ when schema.METADATA
+    t.`$tie.changingColumnName$`,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,
-$/ endif
+    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,   $/ when role.knot.hasChecksum
     `k$role.name$`.`$role.knot.valueColumnName$` AS `$role.knotValueColumnName$`,
-$/ if schema.METADATA
-    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,
+    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,   $/ when schema.METADATA
 $/ endif
-$/ endif
-    t.`$role.columnName$`$/ if not role.last() ,$/ endif
+    t.`$role.columnName$`${not role.last() ? ","}$
 $/ endfor
 FROM
 $/ if tie.isHistorized
@@ -40,7 +32,7 @@ $/ if tie.identifiers
         row_number() OVER (
             PARTITION BY
 $/ foreach role in tie.identifiers
-                r.`$role.columnName$`$/ if not role.last() ,$/ endif
+                r.`$role.columnName$`${not role.last() ? ","}$
 $/ endfor
             ORDER BY
                 r.`$tie.changingColumnName$` DESC
@@ -52,7 +44,7 @@ $/ foreach role in tie.anchorRoles
             PARTITION BY r.`$role.columnName$`
             ORDER BY
                 r.`$tie.changingColumnName$` DESC
-        ) AS `latest$role.columnName$`$/ if not role.last() ,$/ endif
+        ) AS `latest$role.columnName$`${not role.last() ? ","}$
 $/ endfor
 $/ endif
     FROM
@@ -78,9 +70,7 @@ $/ if tie.identifiers
 $/ else
 $/ foreach role in tie.anchorRoles
     t.`latest$role.columnName$` = 1
-$/ if not role.last()
-AND
-$/ endif
+AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $/ endif
@@ -89,21 +79,15 @@ $/ endfor
 $/ if tie.isHistorized
 CREATE OR REPLACE VIEW `$tie.capsule$`.`d$tie.name$` AS
 SELECT
-$/ if schema.METADATA
-    t.`$tie.metadataColumnName$`,
-$/ endif
+    t.`$tie.metadataColumnName$`,   $/ when schema.METADATA
     t.`$tie.changingColumnName$`,
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,
-$/ endif
+    `k$role.name$`.`$role.knot.checksumColumnName$` AS `$role.knotChecksumColumnName$`,   $/ when role.knot.hasChecksum
     `k$role.name$`.`$role.knot.valueColumnName$` AS `$role.knotValueColumnName$`,
-$/ if schema.METADATA
-    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,
+    `k$role.name$`.`$role.knot.metadataColumnName$` AS `$role.knotMetadataColumnName$`,   $/ when schema.METADATA
 $/ endif
-$/ endif
-    t.`$role.columnName$`$/ if not role.last() ,$/ endif
+    t.`$role.columnName$`${not role.last() ? ","}$
 $/ endfor
 FROM
     `$tie.capsule$`.`$tie.name$` t

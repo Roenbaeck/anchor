@@ -32,9 +32,7 @@ BEGIN
         SELECT
             $attribute.identityColumnName$,
             $attribute.entityReferenceName$,
-$/ if attribute.compareByChecksum
-            $attribute.checksumColumnName$,
-$/ endif
+            $attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
             $attribute.valueColumnName$,
             $attribute.changingColumnName$
         FROM
@@ -56,9 +54,7 @@ BEGIN
         SELECT
             $attribute.identityColumnName$,
             $attribute.entityReferenceName$,
-$/ if attribute.compareByChecksum
-            $attribute.checksumColumnName$,
-$/ endif
+            $attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
             $attribute.valueColumnName$,
             $attribute.changingColumnName$
         FROM
@@ -79,9 +75,7 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.identityColumnName$,
             $attribute.positingColumnName$,
             $attribute.positorColumnName$,
@@ -107,34 +101,26 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.identityColumnName$,
             $attribute.positingColumnName$,
             $attribute.positorColumnName$,
             $attribute.reliabilityColumnName$,
             $attribute.assertionColumnName$,
             $attribute.entityReferenceName$,
-$/ if attribute.compareByChecksum
-            $attribute.checksumColumnName$,
-$/ endif
+            $attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
             $attribute.valueColumnName$,
             $attribute.changingColumnName$
         FROM (
             SELECT
-$/ if schema.METADATA
-                a.$attribute.metadataColumnName$,
-$/ endif
+                a.$attribute.metadataColumnName$,   $/ when schema.METADATA
                 p.$attribute.identityColumnName$,
                 a.$attribute.positingColumnName$,
                 a.$attribute.positorColumnName$,
                 a.$attribute.reliabilityColumnName$,
                 a.$attribute.assertionColumnName$,
                 p.$attribute.entityReferenceName$,
-$/ if attribute.compareByChecksum
-                p.$attribute.checksumColumnName$,
-$/ endif
+                p.$attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
                 p.$attribute.valueColumnName$,
                 p.$attribute.changingColumnName$,
                 ROW_NUMBER() OVER (
@@ -174,34 +160,26 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.identityColumnName$,
             $attribute.positingColumnName$,
             $attribute.positorColumnName$,
             $attribute.reliabilityColumnName$,
             $attribute.assertionColumnName$,
             $attribute.entityReferenceName$,
-$/ if attribute.compareByChecksum
-            $attribute.checksumColumnName$,
-$/ endif
+            $attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
             $attribute.valueColumnName$,
             $attribute.changingColumnName$
         FROM (
             SELECT
-$/ if schema.METADATA
-                a.$attribute.metadataColumnName$,
-$/ endif
+                a.$attribute.metadataColumnName$,   $/ when schema.METADATA
                 p.$attribute.identityColumnName$,
                 a.$attribute.positingColumnName$,
                 a.$attribute.positorColumnName$,
                 a.$attribute.reliabilityColumnName$,
                 a.$attribute.assertionColumnName$,
                 p.$attribute.entityReferenceName$,
-$/ if attribute.compareByChecksum
-                p.$attribute.checksumColumnName$,
-$/ endif
+                p.$attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
                 p.$attribute.valueColumnName$,
                 p.$attribute.changingColumnName$,
                 ROW_NUMBER() OVER (
@@ -241,33 +219,25 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.identityColumnName$,
             $attribute.positingColumnName$,
             $attribute.positorColumnName$,
             $attribute.reliabilityColumnName$,
             $attribute.assertionColumnName$,
             $attribute.entityReferenceName$,
-$/ if attribute.compareByChecksum
-            $attribute.checksumColumnName$,
-$/ endif
+            $attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
             $attribute.valueColumnName$
         FROM (
             SELECT
-$/ if schema.METADATA
-                a.$attribute.metadataColumnName$,
-$/ endif
+                a.$attribute.metadataColumnName$,   $/ when schema.METADATA
                 p.$attribute.identityColumnName$,
                 a.$attribute.positingColumnName$,
                 a.$attribute.positorColumnName$,
                 a.$attribute.reliabilityColumnName$,
                 a.$attribute.assertionColumnName$,
                 p.$attribute.entityReferenceName$,
-$/ if attribute.compareByChecksum
-                p.$attribute.checksumColumnName$,
-$/ endif
+                p.$attribute.checksumColumnName$,   $/ when attribute.compareByChecksum
                 p.$attribute.valueColumnName$,
                 ROW_NUMBER() OVER (
                     PARTITION BY

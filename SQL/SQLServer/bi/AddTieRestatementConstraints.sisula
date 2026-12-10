@@ -25,18 +25,12 @@ BEGIN
     DECLARE @message varchar(max);
     DECLARE @inserted TABLE (
         $tie.identityColumnName$ $/ if tie.identity $tie.identity$ $/ endif not null,
-$/ if schema.METADATA
-        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
         $tie.changingColumnName$ $tie.timeRange$ not null,
         $tie.positingColumnName$ $schema.metadata.positingRange$ not null,
         $tie.reliabilityColumnName$ $schema.metadata.reliabilityRange$ not null,
 $/ foreach role in tie.roles
-$/ if role.knot
-        $role.columnName$ $role.knot.identity$ not null,
-$/ else
-        $role.columnName$ $role.entity.identity$ not null,
-$/ endif
+        $role.columnName$ ${role.knot ? role.knot.identity : role.entity.identity}$ not null,
 $/ endfor
         primary key (
 $/ if tie.identifiers
@@ -59,26 +53,22 @@ $/ endif
     );
     INSERT INTO @inserted (
         $tie.identityColumnName$,
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.changingColumnName$,
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     )
     SELECT
         i.$tie.identityColumnName$,
-$/ if schema.METADATA
-        i.$tie.metadataColumnName$,
-$/ endif
+        i.$tie.metadataColumnName$,   $/ when schema.METADATA
         p.$tie.changingColumnName$,
         i.$tie.positingColumnName$,
         i.$tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
-        p.$role.columnName$$/ if not role.last() ,$/ endif
+        p.$role.columnName$${not role.last() ? ","}$
 $/ endfor
     FROM
         inserted i
@@ -88,36 +78,32 @@ $/ endfor
         p.$tie.identityColumnName$ = i.$tie.identityColumnName$; -- the posit has already been created
     INSERT INTO @inserted (
         $tie.identityColumnName$,
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.changingColumnName$,
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     )
     SELECT
         p.$tie.identityColumnName$,
-$/ if schema.METADATA
-        p.$tie.metadataColumnName$,
-$/ endif
+        p.$tie.metadataColumnName$,   $/ when schema.METADATA
         p.$tie.changingColumnName$,
         p.$tie.positingColumnName$,
         p.$tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
-        p.$role.columnName$$/ if not role.last() ,$/ endif
+        p.$role.columnName$${not role.last() ? ","}$
 $/ endfor
     FROM (
         SELECT DISTINCT
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-            $role.columnName$$/ if not role.last() ,$/ endif
+            $role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.values
-            $role.columnName$$/ if not role.last() ,$/ endif
+            $role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ endif
         FROM
@@ -129,16 +115,12 @@ $/ endif
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
         p.$role.columnName$ = i.$role.columnName$
-$/ if not role.last()
-    AND
-$/ endif
+    AND   $/ when not role.last()
 $/ endfor
 $/ else
 $/ foreach role in tie.values
         p.$role.columnName$ = i.$role.columnName$
-$/ if not role.last()
-    AND
-$/ endif
+    AND   $/ when not role.last()
 $/ endfor
 $/ endif
     LEFT JOIN

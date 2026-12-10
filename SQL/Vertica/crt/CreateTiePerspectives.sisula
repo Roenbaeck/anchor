@@ -11,24 +11,16 @@ CREATE OR REPLACE VIEW $tie.capsule$."$perspective.name$" AS
 SELECT
     t."$tie.positorColumnName$" AS "$schema.metadata.positorSuffix$",
     cast(null as $schema.metadata.reliabilityRange$) AS "$schema.metadata.reliabilitySuffix$",
-$/ if schema.METADATA
-    t."$tie.metadataColumnName$",
-$/ endif
+    t."$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "k$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",
-$/ endif
+    "k$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "k$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if schema.METADATA
-    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
-$/ endif
+    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
     t."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-    t."$tie.changingColumnName$",
-$/ endif
+    t."$tie.changingColumnName$",   $/ when tie.isHistorized
     t."$tie.positingColumnName$",
     t."$tie.positorColumnName$",
     t."$tie.reliabilityColumnName$",
@@ -43,12 +35,10 @@ $/ if tie.identifiers
             PARTITION BY
                 s."$tie.positorColumnName$",
 $/ foreach role in tie.identifiers
-                s."$role.columnName$"$/ if not role.last() ,$/ endif
+                s."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
             ORDER BY
-$/ if tie.isHistorized
-                s."$tie.changingColumnName$" DESC,
-$/ endif
+                s."$tie.changingColumnName$" DESC,   $/ when tie.isHistorized
                 s."$tie.positingColumnName$" DESC,
                 s."$tie.reliabilityColumnName$" DESC,
                 s."$tie.identityColumnName$" DESC
@@ -59,18 +49,16 @@ $/ foreach role in tie.anchorRoles
         row_number() OVER (
             PARTITION BY s."$tie.positorColumnName$", s."$role.columnName$"
             ORDER BY
-$/ if tie.isHistorized
-                s."$tie.changingColumnName$" DESC,
-$/ endif
+                s."$tie.changingColumnName$" DESC,   $/ when tie.isHistorized
                 s."$tie.positingColumnName$" DESC,
                 s."$tie.reliabilityColumnName$" DESC,
                 s."$tie.identityColumnName$" DESC
-        ) AS "latest$role.columnName$"$/ if not role.last() ,$/ endif
+        ) AS "latest$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 $/ endif
     FROM (
         SELECT
-            r.*$/ if tie.isHistorized ,$/ endif
+            r.*${tie.isHistorized ? ","}$
 $/ if tie.isHistorized
             -- the latest changing time with an assertion that is not a retraction, which supersedes those before it
             -- whatever its sign
@@ -79,11 +67,11 @@ $/ if tie.isHistorized
                     r."$tie.positorColumnName$",
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                    r."$role.columnName$"$/ if not role.last() ,$/ endif
+                    r."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-                    r."$role.columnName$"$/ if not role.last() ,$/ endif
+                    r."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 $/ endif
             ) AS "inEffect"
@@ -114,9 +102,7 @@ $/ if tie.identifiers
 $/ else
 $/ foreach role in tie.anchorRoles
     t."latest$role.columnName$" = 1
-$/ if not role.last()
-AND
-$/ endif
+AND   $/ when not role.last()
 $/ endfor
 $/ endif
 ;

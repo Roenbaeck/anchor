@@ -27,19 +27,13 @@ DECLARE
     _now $schema.metadata.chronon$ := $schema.metadata.now$::$schema.metadata.chronon$;
     _id $anchor.identity$;
 $/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-    _$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
+    _$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
 $/ endfor
 BEGIN
     _id := NEW."$anchor.identityColumnName$";
     IF _id IS NULL THEN
         INSERT INTO $anchor.capsule$."$anchor.name$" (
-$/ if schema.METADATA
-            "$anchor.metadataColumnName$"
-$/ else
-            "$anchor.dummyColumnName$"
-$/ endif
+            "${schema.METADATA ? anchor.metadataColumnName : anchor.dummyColumnName}$"
         )
         VALUES (
 $/ if schema.METADATA
@@ -73,22 +67,16 @@ $/ else
     IF NEW."$attribute.valueColumnName$" IS NOT NULL THEN
 $/ endif
         INSERT INTO $attribute.capsule$."$attribute.name$" (
-$/ if schema.METADATA
-            "$attribute.metadataColumnName$",
-$/ endif
+            "$attribute.metadataColumnName$",   $/ when schema.METADATA
             "$attribute.entityReferenceName$",
             "$attribute.valueColumnName$",
-$/ if attribute.isHistorized
-            "$attribute.changingColumnName$",
-$/ endif
+            "$attribute.changingColumnName$",   $/ when attribute.isHistorized
             "$attribute.positorColumnName$",
             "$attribute.positingColumnName$",
             "$attribute.reliabilityColumnName$"
         )
         VALUES (
-$/ if schema.METADATA
-            coalesce(NEW."$attribute.metadataColumnName$", NEW."$anchor.metadataColumnName$"),
-$/ endif
+            coalesce(NEW."$attribute.metadataColumnName$", NEW."$anchor.metadataColumnName$"),   $/ when schema.METADATA
 $/ if schema.IMPROVED
             coalesce(NEW."$attribute.entityReferenceName$", _id),
 $/ else
@@ -99,9 +87,7 @@ $/ if attribute.isKnotted
 $/ else
             NEW."$attribute.valueColumnName$",
 $/ endif
-$/ if attribute.isHistorized
-            coalesce(NEW."$attribute.changingColumnName$", _now),
-$/ endif
+            coalesce(NEW."$attribute.changingColumnName$", _now),   $/ when attribute.isHistorized
             coalesce(NEW."$attribute.positorColumnName$", NEW."$schema.metadata.positorSuffix$", 0),
             coalesce(NEW."$attribute.positingColumnName$", _now),
             coalesce(NEW."$attribute.reliabilityColumnName$", NEW."$schema.metadata.reliabilitySuffix$", 1)
@@ -128,9 +114,7 @@ DECLARE
     _positing $schema.metadata.positingRange$;
     _positor $schema.metadata.positorRange$;
 $/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-    _$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
+    _$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
 $/ endfor
 BEGIN
     IF NEW."$anchor.identityColumnName$" IS DISTINCT FROM OLD."$anchor.identityColumnName$" THEN
@@ -157,9 +141,7 @@ $/ endif
     END, 0);
     _positing := CASE
         WHEN NEW."$attribute.positingColumnName$" IS DISTINCT FROM OLD."$attribute.positingColumnName$" THEN NEW."$attribute.positingColumnName$"
-$/ if attribute.isHistorized
-        WHEN NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$" AND NEW."$attribute.valueColumnName$" IS NULL THEN NEW."$attribute.changingColumnName$"
-$/ endif
+        WHEN NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$" AND NEW."$attribute.valueColumnName$" IS NULL THEN NEW."$attribute.changingColumnName$"   $/ when attribute.isHistorized
         ELSE _now
     END;
 $/ if attribute.isKnotted
@@ -187,9 +169,7 @@ $/ endif
 $/ else
     IF NEW."$attribute.valueColumnName$" IS DISTINCT FROM OLD."$attribute.valueColumnName$"
 $/ endif
-$/ if attribute.isHistorized
-    OR NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$"
-$/ endif
+    OR NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$"   $/ when attribute.isHistorized
     OR NEW."$attribute.positingColumnName$" IS DISTINCT FROM OLD."$attribute.positingColumnName$"
     OR NEW."$attribute.reliabilityColumnName$" IS DISTINCT FROM OLD."$attribute.reliabilityColumnName$"
     OR NEW."$schema.metadata.reliabilitySuffix$" IS DISTINCT FROM OLD."$schema.metadata.reliabilitySuffix$"
@@ -201,24 +181,18 @@ $/ else
 $/ endif
             -- a statement that leaves everything as it is states nothing
             IF OLD."$attribute.valueColumnName$" IS NULL
-$/ if attribute.isHistorized
-            OR NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$"
-$/ endif
+            OR NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$"   $/ when attribute.isHistorized
             OR NEW."$attribute.positingColumnName$" IS DISTINCT FROM OLD."$attribute.positingColumnName$"
             OR OLD."$attribute.reliabilityColumnName$" IS DISTINCT FROM coalesce(_reliability, 1)
             OR OLD."$attribute.positorColumnName$" IS DISTINCT FROM _positor
 $/ if attribute.isKnotted
             OR OLD."$attribute.valueColumnName$" <> _$attribute.mnemonic$
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
             OR md5(OLD."$attribute.valueColumnName$"::text) <> md5(NEW."$attribute.valueColumnName$"::text)
-$/ else
-$/ if attribute.isComparable
+$/ elif attribute.isComparable
             OR OLD."$attribute.valueColumnName$" <> NEW."$attribute.valueColumnName$"
 $/ else
             OR OLD."$attribute.valueColumnName$"::text <> NEW."$attribute.valueColumnName$"::text
-$/ endif
-$/ endif
 $/ endif
             THEN
 $/ if not schema.DECISIVENESS
@@ -227,22 +201,16 @@ $/ if not attribute.isHistorized
                 IF OLD."$attribute.valueColumnName$" IS NOT NULL AND (
 $/ if attribute.isKnotted
                     OLD."$attribute.valueColumnName$" <> _$attribute.mnemonic$
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
                     md5(OLD."$attribute.valueColumnName$"::text) <> md5(NEW."$attribute.valueColumnName$"::text)
-$/ else
-$/ if attribute.isComparable
+$/ elif attribute.isComparable
                     OLD."$attribute.valueColumnName$" <> NEW."$attribute.valueColumnName$"
 $/ else
                     OLD."$attribute.valueColumnName$"::text <> NEW."$attribute.valueColumnName$"::text
 $/ endif
-$/ endif
-$/ endif
                 ) THEN
                     INSERT INTO $attribute.capsule$."$attribute.name$" (
-$/ if schema.METADATA
-                        "$attribute.metadataColumnName$",
-$/ endif
+                        "$attribute.metadataColumnName$",   $/ when schema.METADATA
                         "$attribute.entityReferenceName$",
                         "$attribute.valueColumnName$",
                         "$attribute.positorColumnName$",
@@ -250,9 +218,7 @@ $/ endif
                         "$attribute.reliabilityColumnName$"
                     )
                     SELECT
-$/ if schema.METADATA
-                        coalesce(NEW."$attribute.metadataColumnName$", NEW."$anchor.metadataColumnName$"),
-$/ endif
+                        coalesce(NEW."$attribute.metadataColumnName$", NEW."$anchor.metadataColumnName$"),   $/ when schema.METADATA
                         p."$attribute.entityReferenceName$",
                         p."$attribute.valueColumnName$",
                         _positor,
@@ -266,14 +232,10 @@ $/ endif
 $/ endif
 $/ endif
                 INSERT INTO $attribute.capsule$."$attribute.name$" (
-$/ if schema.METADATA
-                    "$attribute.metadataColumnName$",
-$/ endif
+                    "$attribute.metadataColumnName$",   $/ when schema.METADATA
                     "$attribute.entityReferenceName$",
                     "$attribute.valueColumnName$",
-$/ if attribute.isHistorized
-                    "$attribute.changingColumnName$",
-$/ endif
+                    "$attribute.changingColumnName$",   $/ when attribute.isHistorized
                     "$attribute.positorColumnName$",
                     "$attribute.positingColumnName$",
                     "$attribute.reliabilityColumnName$"
@@ -304,16 +266,12 @@ $/ if attribute.isHistorized
                         WHEN NEW."$attribute.changingColumnName$" IS DISTINCT FROM OLD."$attribute.changingColumnName$" THEN NEW."$attribute.changingColumnName$"
 $/ if attribute.isKnotted
                         WHEN OLD."$attribute.valueColumnName$" = _$attribute.mnemonic$ THEN NEW."$attribute.changingColumnName$"
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
                         WHEN md5(OLD."$attribute.valueColumnName$"::text) = md5(NEW."$attribute.valueColumnName$"::text) THEN NEW."$attribute.changingColumnName$"
-$/ else
-$/ if attribute.isComparable
+$/ elif attribute.isComparable
                         WHEN OLD."$attribute.valueColumnName$" = NEW."$attribute.valueColumnName$" THEN NEW."$attribute.changingColumnName$"
 $/ else
                         WHEN OLD."$attribute.valueColumnName$"::text = NEW."$attribute.valueColumnName$"::text THEN NEW."$attribute.changingColumnName$"
-$/ endif
-$/ endif
 $/ endif
                         ELSE _now
                     END,
@@ -337,14 +295,10 @@ $/ else
         IF NEW."$attribute.valueColumnName$" IS NULL AND OLD."$attribute.valueColumnName$" IS NOT NULL THEN
 $/ endif
             INSERT INTO $attribute.capsule$."$attribute.name$" (
-$/ if schema.METADATA
-                "$attribute.metadataColumnName$",
-$/ endif
+                "$attribute.metadataColumnName$",   $/ when schema.METADATA
                 "$attribute.entityReferenceName$",
                 "$attribute.valueColumnName$",
-$/ if attribute.isHistorized
-                "$attribute.changingColumnName$",
-$/ endif
+                "$attribute.changingColumnName$",   $/ when attribute.isHistorized
                 "$attribute.positorColumnName$",
                 "$attribute.positingColumnName$",
                 "$attribute.reliabilityColumnName$"
@@ -361,9 +315,7 @@ $/ if schema.METADATA
 $/ endif
                 p."$attribute.entityReferenceName$",
                 p."$attribute.valueColumnName$",
-$/ if attribute.isHistorized
-                p."$attribute.changingColumnName$",
-$/ endif
+                p."$attribute.changingColumnName$",   $/ when attribute.isHistorized
                 _positor,
                 _positing,
                 0
@@ -394,18 +346,14 @@ BEGIN
 $/ foreach attribute in anchor.attributes
     -- what is shown of $attribute.name$ is retracted
     INSERT INTO $attribute.capsule$."$attribute.annexName$" (
-$/ if schema.METADATA
-        "$attribute.metadataColumnName$",
-$/ endif
+        "$attribute.metadataColumnName$",   $/ when schema.METADATA
         "$attribute.identityColumnName$",
         "$attribute.positorColumnName$",
         "$attribute.positingColumnName$",
         "$attribute.reliabilityColumnName$"
     )
     SELECT
-$/ if schema.METADATA
-        OLD."$attribute.metadataColumnName$",
-$/ endif
+        OLD."$attribute.metadataColumnName$",   $/ when schema.METADATA
         OLD."$attribute.identityColumnName$",
         coalesce(OLD."$attribute.positorColumnName$", OLD."$schema.metadata.positorSuffix$", 0),
         _now,

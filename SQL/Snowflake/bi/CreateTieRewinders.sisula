@@ -60,9 +60,7 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."r$tie.annexName$" (
 )
 COPY GRANTS
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$tie.identityColumnName$" $tie.identity$,
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$
@@ -70,9 +68,7 @@ $/ endif
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    "$tie.metadataColumnName$",
-$/ endif
+    "$tie.metadataColumnName$",   $/ when schema.METADATA
     "$tie.identityColumnName$",
     "$tie.positingColumnName$",
     "$tie.reliabilityColumnName$"
@@ -83,39 +79,29 @@ WHERE
 $$
 ;
 CREATE OR REPLACE FUNCTION $tie.capsule$."r$tie.name$" (
-$/ if tie.isHistorized
-    changingTimepoint $tie.timeRange$,
-$/ endif
+    changingTimepoint $tie.timeRange$,   $/ when tie.isHistorized
     positingTimepoint $schema.metadata.positingRange$
 )
 COPY GRANTS
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$tie.identityColumnName$" $tie.identity$,
 $/ foreach role in tie.roles
     "$role.columnName$" $/ if role.entity $role.entity.identity$, $/ else $role.knot.identity$,$/ endif
 $/ endfor
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$
 )
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    a."$tie.metadataColumnName$",
-$/ endif
+    a."$tie.metadataColumnName$",   $/ when schema.METADATA
     p."$tie.identityColumnName$",
 $/ foreach role in tie.roles
     p."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-    p."$tie.changingColumnName$",
-$/ endif
+    p."$tie.changingColumnName$",   $/ when tie.isHistorized
     a."$tie.positingColumnName$",
     a."$tie.reliabilityColumnName$"
 FROM
@@ -136,39 +122,29 @@ QUALIFY
 $$
 ;
 CREATE OR REPLACE FUNCTION $tie.capsule$."f$tie.name$" (
-$/ if tie.isHistorized
-    changingTimepoint $tie.timeRange$,
-$/ endif
+    changingTimepoint $tie.timeRange$,   $/ when tie.isHistorized
     positingTimepoint $schema.metadata.positingRange$
 )
 COPY GRANTS
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$tie.identityColumnName$" $tie.identity$,
 $/ foreach role in tie.roles
     "$role.columnName$" $/ if role.entity $role.entity.identity$, $/ else $role.knot.identity$,$/ endif
 $/ endfor
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$
 )
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    a."$tie.metadataColumnName$",
-$/ endif
+    a."$tie.metadataColumnName$",   $/ when schema.METADATA
     p."$tie.identityColumnName$",
 $/ foreach role in tie.roles
     p."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-    p."$tie.changingColumnName$",
-$/ endif
+    p."$tie.changingColumnName$",   $/ when tie.isHistorized
     a."$tie.positingColumnName$",
     a."$tie.reliabilityColumnName$"
 FROM

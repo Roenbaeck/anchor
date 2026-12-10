@@ -7,56 +7,32 @@ $/ foreach tie in schema.ties
 -- Latest perspective -------------------------------------------------------------------------------------------------
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE VIEW $tie.capsule$."l$tie.name$" (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$",
-$/ endif
-$/ if tie.isDeletable
-    "$tie.deletableColumnName$",
-$/ endif
-$/ if tie.isHistorized
-    "$tie.changingColumnName$",
-$/ endif
+    "$tie.metadataColumnName$",   $/ when schema.METADATA
+    "$tie.deletableColumnName$",   $/ when tie.isDeletable
+    "$tie.changingColumnName$",   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$",
-$/ endif
+    "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$",
-$/ if role.knot.isEquivalent
-    "$role.knotEquivalentColumnName$",
+    "$role.knotEquivalentColumnName$",   $/ when role.knot.isEquivalent
+    "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$",
-$/ endif
-$/ endif
-    "$role.columnName$"$/ if not role.last() ,$/ endif
+    "$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 )
 AS
 SELECT
-$/ if schema.METADATA
-    tie."$tie.metadataColumnName$",
-$/ endif
-$/ if tie.isDeletable
-    NULL::boolean,
-$/ endif
-$/ if tie.isHistorized
-    tie."$tie.changingColumnName$",
-$/ endif
+    tie."$tie.metadataColumnName$",   $/ when schema.METADATA
+    NULL::boolean,   $/ when tie.isDeletable
+    tie."$tie.changingColumnName$",   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",
-$/ endif
+    "$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if role.knot.isEquivalent
-    "$role.name$"."$role.knot.equivalentColumnName$" AS "$role.knotEquivalentColumnName$",
+    "$role.name$"."$role.knot.equivalentColumnName$" AS "$role.knotEquivalentColumnName$",   $/ when role.knot.isEquivalent
+    "$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
-$/ endif
-$/ endif
-    tie."$role.columnName$"$/ if not role.last() ,$/ endif
+    tie."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 FROM
 $/ if tie.isHistorized
@@ -68,12 +44,12 @@ $/ if tie.identifiers
             max(t."$tie.changingColumnName$") OVER (
                 PARTITION BY
 $/ foreach role in tie.identifiers
-                    t."$role.columnName$"$/ if not role.last() ,$/ endif
+                    t."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
             ) AS "latest"
 $/ else
 $/ foreach role in tie.anchorRoles
-            max(t."$tie.changingColumnName$") OVER (PARTITION BY t."$role.columnName$") AS "latest$role.columnName$"$/ if not role.last() ,$/ endif
+            max(t."$tie.changingColumnName$") OVER (PARTITION BY t."$role.columnName$") AS "latest$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 $/ endif
         FROM
@@ -99,9 +75,7 @@ $/ if tie.identifiers
 $/ else
 $/ foreach role in tie.anchorRoles
     tie."$tie.changingColumnName$" = tie."latest$role.columnName$"
-$/ if not role.last()
-AND
-$/ endif
+AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $/ endif
@@ -112,51 +86,31 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."p$tie.name$" (
     changingTimepoint $schema.metadata.chronon$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" bytea,
-$/ endif
+    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if role.knot.isEquivalent
-    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,
+    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif$/ if not role.last() ,$/ endif
+    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
 $/ endfor
 )
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    tie."$tie.metadataColumnName$",
-$/ endif
-$/ if tie.isHistorized
-    tie."$tie.changingColumnName$",
-$/ endif
+    tie."$tie.metadataColumnName$",   $/ when schema.METADATA
+    tie."$tie.changingColumnName$",   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",
-$/ endif
+    "$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if role.knot.isEquivalent
-    "$role.name$"."$role.knot.equivalentColumnName$" AS "$role.knotEquivalentColumnName$",
+    "$role.name$"."$role.knot.equivalentColumnName$" AS "$role.knotEquivalentColumnName$",   $/ when role.knot.isEquivalent
+    "$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
-$/ endif
-$/ endif
-    tie."$role.columnName$"$/ if not role.last() ,$/ endif
+    tie."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 FROM
 $/ if tie.isHistorized
@@ -168,12 +122,12 @@ $/ if tie.identifiers
             max(t."$tie.changingColumnName$") OVER (
                 PARTITION BY
 $/ foreach role in tie.identifiers
-                    t."$role.columnName$"$/ if not role.last() ,$/ endif
+                    t."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
             ) AS "latest"
 $/ else
 $/ foreach role in tie.anchorRoles
-            max(t."$tie.changingColumnName$") OVER (PARTITION BY t."$role.columnName$") AS "latest$role.columnName$"$/ if not role.last() ,$/ endif
+            max(t."$tie.changingColumnName$") OVER (PARTITION BY t."$role.columnName$") AS "latest$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 $/ endif
         FROM
@@ -201,9 +155,7 @@ $/ if tie.identifiers
 $/ else
 $/ foreach role in tie.anchorRoles
     tie."$tie.changingColumnName$" = tie."latest$role.columnName$"
-$/ if not role.last()
-AND
-$/ endif
+AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $/ endif
@@ -224,47 +176,31 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."d$tie.name$" (
     intervalEnd $schema.metadata.chronon$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$tie.changingColumnName$" $tie.timeRange$,
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" bytea,
-$/ endif
+    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if role.knot.isEquivalent
-    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,
+    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif$/ if not role.last() ,$/ endif
+    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
 $/ endfor
 )
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    tie."$tie.metadataColumnName$",
-$/ endif
+    tie."$tie.metadataColumnName$",   $/ when schema.METADATA
     tie."$tie.changingColumnName$",
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",
-$/ endif
+    "$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if role.knot.isEquivalent
-    "$role.name$"."$role.knot.equivalentColumnName$" AS "$role.knotEquivalentColumnName$",
+    "$role.name$"."$role.knot.equivalentColumnName$" AS "$role.knotEquivalentColumnName$",   $/ when role.knot.isEquivalent
+    "$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
-$/ endif
-$/ endif
-    tie."$role.columnName$"$/ if not role.last() ,$/ endif
+    tie."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 FROM
     $tie.capsule$."$tie.name$" tie
@@ -290,51 +226,31 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."ep$tie.name$" (
     changingTimepoint $schema.metadata.chronon$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" bytea,
-$/ endif
+    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if role.knot.isEquivalent
-    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,
+    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif$/ if not role.last() ,$/ endif
+    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
 $/ endfor
 )
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    tie."$tie.metadataColumnName$",
-$/ endif
-$/ if tie.isHistorized
-    tie."$tie.changingColumnName$",
-$/ endif
+    tie."$tie.metadataColumnName$",   $/ when schema.METADATA
+    tie."$tie.changingColumnName$",   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",
-$/ endif
+    "$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if role.knot.isEquivalent
-    "$role.name$"."$role.knot.equivalentColumnName$" AS "$role.knotEquivalentColumnName$",
+    "$role.name$"."$role.knot.equivalentColumnName$" AS "$role.knotEquivalentColumnName$",   $/ when role.knot.isEquivalent
+    "$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
-$/ endif
-$/ endif
-    tie."$role.columnName$"$/ if not role.last() ,$/ endif
+    tie."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 FROM
 $/ if tie.isHistorized
@@ -346,12 +262,12 @@ $/ if tie.identifiers
             max(t."$tie.changingColumnName$") OVER (
                 PARTITION BY
 $/ foreach role in tie.identifiers
-                    t."$role.columnName$"$/ if not role.last() ,$/ endif
+                    t."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
             ) AS "latest"
 $/ else
 $/ foreach role in tie.anchorRoles
-            max(t."$tie.changingColumnName$") OVER (PARTITION BY t."$role.columnName$") AS "latest$role.columnName$"$/ if not role.last() ,$/ endif
+            max(t."$tie.changingColumnName$") OVER (PARTITION BY t."$role.columnName$") AS "latest$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 $/ endif
         FROM
@@ -379,9 +295,7 @@ $/ if tie.identifiers
 $/ else
 $/ foreach role in tie.anchorRoles
     tie."$tie.changingColumnName$" = tie."latest$role.columnName$"
-$/ if not role.last()
-AND
-$/ endif
+AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $/ endif
@@ -392,26 +306,16 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."el$tie.name$" (
     equivalent $schema.metadata.equivalentRange$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" bytea,
-$/ endif
+    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if role.knot.isEquivalent
-    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,
+    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif$/ if not role.last() ,$/ endif
+    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
 $/ endfor
 )
 AS
@@ -427,26 +331,16 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."en$tie.name$" (
     equivalent $schema.metadata.equivalentRange$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" bytea,
-$/ endif
+    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if role.knot.isEquivalent
-    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,
+    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif$/ if not role.last() ,$/ endif
+    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
 $/ endfor
 )
 AS
@@ -465,47 +359,31 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."ed$tie.name$" (
     intervalEnd $schema.metadata.chronon$
 )
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$tie.changingColumnName$" $tie.timeRange$,
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.knotChecksumColumnName$" bytea,
-$/ endif
+    "$role.knotChecksumColumnName$" bytea,   $/ when role.knot.hasChecksum
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if role.knot.isEquivalent
-    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,
+    "$role.knotEquivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when role.knot.isEquivalent
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif$/ if not role.last() ,$/ endif
+    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
 $/ endfor
 )
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    tie."$tie.metadataColumnName$",
-$/ endif
+    tie."$tie.metadataColumnName$",   $/ when schema.METADATA
     tie."$tie.changingColumnName$",
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",
-$/ endif
+    "$role.name$"."$role.knot.checksumColumnName$" AS "$role.knotChecksumColumnName$",   $/ when role.knot.hasChecksum
     "$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if role.knot.isEquivalent
-    "$role.name$"."$role.knot.equivalentColumnName$" AS "$role.knotEquivalentColumnName$",
+    "$role.name$"."$role.knot.equivalentColumnName$" AS "$role.knotEquivalentColumnName$",   $/ when role.knot.isEquivalent
+    "$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ if schema.METADATA
-    "$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
-$/ endif
-$/ endif
-    tie."$role.columnName$"$/ if not role.last() ,$/ endif
+    tie."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 FROM
     $tie.capsule$."$tie.name$" tie

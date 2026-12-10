@@ -28,14 +28,10 @@ DECLARE
     v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
     v_id $nexus.identity$;
 $/ foreach role in nexus.roles
-$/ if role.knot
-    v_$role.name$ $role.knot.identity$;
-$/ endif
+    v_$role.name$ $role.knot.identity$;   $/ when role.knot
 $/ endfor
 $/ foreach attribute in nexus.attributes
-$/ if attribute.isKnotted
-    v_$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
+    v_$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
 $/ endfor
 BEGIN
     v_id := :NEW.$nexus.identityColumnName$;
@@ -67,11 +63,7 @@ $/ endfor
 $/ foreach role in nexus.roles
             $role.columnName$,
 $/ endfor
-$/ if schema.METADATA
-            $nexus.metadataColumnName$
-$/ else
-            $nexus.dummyColumnName$
-$/ endif
+            ${schema.METADATA ? nexus.metadataColumnName : nexus.dummyColumnName}$
         )
         VALUES (
 $/ foreach role in nexus.roles
@@ -115,9 +107,7 @@ $/ else
 $/ endif
         $attribute.qualifier$ip_$attribute.name$(
             p_owner => COALESCE(:NEW.$attribute.entityReferenceName$, v_id),
-$/ if attribute.isHistorized
-            p_changing => COALESCE(:NEW.$attribute.changingColumnName$, v_now),
-$/ endif
+            p_changing => COALESCE(:NEW.$attribute.changingColumnName$, v_now),   $/ when attribute.isHistorized
 $/ if schema.METADATA
 $/ if attribute.isKnotted
             p_value => v_$attribute.mnemonic$,
@@ -125,12 +115,10 @@ $/ else
             p_value => :NEW.$attribute.valueColumnName$,
 $/ endif
             p_metadata => COALESCE(:NEW.$attribute.metadataColumnName$, :NEW.$nexus.metadataColumnName$)
-$/ else
-$/ if attribute.isKnotted
+$/ elif attribute.isKnotted
             p_value => v_$attribute.mnemonic$
 $/ else
             p_value => :NEW.$attribute.valueColumnName$
-$/ endif
 $/ endif
         );
     END IF;
@@ -146,9 +134,7 @@ FOR EACH ROW
 DECLARE
     v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
 $/ foreach attribute in nexus.attributes
-$/ if attribute.isKnotted
-    v_$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
+    v_$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
 $/ endfor
 BEGIN
     IF (:NEW.$nexus.identityColumnName$ <> :OLD.$nexus.identityColumnName$
@@ -273,12 +259,10 @@ $/ endif
                         THEN :NEW.$nexus.metadataColumnName$
                         ELSE :NEW.$attribute.metadataColumnName$
                     END, :NEW.$nexus.metadataColumnName$)
-$/ else
-$/ if attribute.isKnotted
+$/ elif attribute.isKnotted
                 p_value => v_$attribute.mnemonic$
 $/ else
                 p_value => :NEW.$attribute.valueColumnName$
-$/ endif
 $/ endif
             );
         END IF;
@@ -296,23 +280,15 @@ $/ endif
         INSERT INTO $attribute.qualifier$$attribute.deletionName$ (
             $attribute.entityReferenceName$,
             $attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.deletionTimeColumnName$
         )
         SELECT
             x.$attribute.entityReferenceName$,
             x.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-            x.$attribute.changingColumnName$,
-$/ endif
-$/ if schema.METADATA
-            x.$attribute.metadataColumnName$,
-$/ endif
+            x.$attribute.changingColumnName$,   $/ when attribute.isHistorized
+            x.$attribute.metadataColumnName$,   $/ when schema.METADATA
 $/ if attribute.isHistorized
             CAST(CASE WHEN :NEW.$attribute.changingColumnName$ <> :OLD.$attribute.changingColumnName$
                     OR (:NEW.$attribute.changingColumnName$ IS NULL AND :OLD.$attribute.changingColumnName$ IS NOT NULL)

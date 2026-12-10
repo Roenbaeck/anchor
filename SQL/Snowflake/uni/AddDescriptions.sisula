@@ -5,9 +5,7 @@
 -- created, since Snowflake does not allow comments on view columns to be added afterwards.
 --
 $- comment is describe(x), from derive.js: the description escaped for a Snowflake string literal.
-$/ if schema.hasComment
-COMMENT ON SCHEMA $schema.metadata.encapsulation$ IS '$schema.comment$';
-$/ endif
+COMMENT ON SCHEMA $schema.metadata.encapsulation$ IS '$schema.comment$';   $/ when schema.hasComment
 $/ foreach knot in schema.knots
 $/ if knot.hasComment
 $/ if schema.UNI and knot.isEquivalent
@@ -20,44 +18,20 @@ $/ endif
 $/ endfor
 $- The original shares this script with crt and bi, where values live in posit tables.
 $/ foreach attribute in schema.attributes
-$/ if attribute.hasComment
-$/ if schema.UNI
-COMMENT ON COLUMN $attribute.capsule$."$attribute.name$"."$attribute.valueColumnName$" IS '$attribute.comment$';
-$/ else
-COMMENT ON COLUMN $attribute.capsule$."$attribute.positName$"."$attribute.valueColumnName$" IS '$attribute.comment$';
-$/ endif
-$/ endif
+COMMENT ON COLUMN $attribute.capsule$."${schema.UNI ? attribute.name : attribute.positName}$"."$attribute.valueColumnName$" IS '$attribute.comment$';   $/ when attribute.hasComment
 $/ endfor
 $/ foreach anchor in schema.anchors
-$/ if anchor.hasComment
-COMMENT ON TABLE $anchor.capsule$."$anchor.name$" IS '$anchor.comment$';
-$/ endif
+COMMENT ON TABLE $anchor.capsule$."$anchor.name$" IS '$anchor.comment$';   $/ when anchor.hasComment
 $/ endfor
 $/ foreach nexus in schema.nexuses
-$/ if nexus.hasComment
-COMMENT ON TABLE $nexus.capsule$."$nexus.name$" IS '$nexus.comment$';
-$/ endif
+COMMENT ON TABLE $nexus.capsule$."$nexus.name$" IS '$nexus.comment$';   $/ when nexus.hasComment
 $/ foreach role in nexus.roles
-$/ if role.hasComment
-COMMENT ON COLUMN $nexus.capsule$."$nexus.name$"."$role.columnName$" IS '$role.comment$';
-$/ endif
+COMMENT ON COLUMN $nexus.capsule$."$nexus.name$"."$role.columnName$" IS '$role.comment$';   $/ when role.hasComment
 $/ endfor
 $/ endfor
 $/ foreach tie in schema.ties
-$/ if tie.hasComment
-$/ if schema.UNI
-COMMENT ON TABLE $tie.capsule$."$tie.name$" IS '$tie.comment$';
-$/ else
-COMMENT ON TABLE $tie.capsule$."$tie.positName$" IS '$tie.comment$';
-$/ endif
-$/ endif
+COMMENT ON TABLE $tie.capsule$."${schema.UNI ? tie.name : tie.positName}$" IS '$tie.comment$';   $/ when tie.hasComment
 $/ foreach role in tie.roles
-$/ if role.hasComment
-$/ if schema.UNI
-COMMENT ON COLUMN $tie.capsule$."$tie.name$"."$role.columnName$" IS '$role.comment$';
-$/ else
-COMMENT ON COLUMN $tie.capsule$."$tie.positName$"."$role.columnName$" IS '$role.comment$';
-$/ endif
-$/ endif
+COMMENT ON COLUMN $tie.capsule$."${schema.UNI ? tie.name : tie.positName}$"."$role.columnName$" IS '$role.comment$';   $/ when role.hasComment
 $/ endfor
 $/ endfor

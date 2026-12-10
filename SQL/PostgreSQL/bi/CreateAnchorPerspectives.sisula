@@ -11,38 +11,24 @@ CREATE OR REPLACE FUNCTION $anchor.capsule$."t$anchor.name$" (
 )
 RETURNS TABLE (
     "$anchor.identityColumnName$" $anchor.identity$,
-$/ if schema.METADATA
-    "$anchor.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$anchor.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    "$attribute.entityReferenceName$" $anchor.identity$,
-$/ endif
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.entityReferenceName$" $anchor.identity$,   $/ when schema.IMPROVED
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
-$/ if attribute.timeRange
-    "$attribute.changingColumnName$" $attribute.timeRange$,
-$/ endif
+    "$attribute.changingColumnName$" $attribute.timeRange$,   $/ when attribute.timeRange
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "$attribute.knotChecksumColumnName$" bytea,
-$/ endif
+    "$attribute.knotChecksumColumnName$" bytea,   $/ when attribute.knot.hasChecksum
     "$attribute.knotValueColumnName$" $attribute.knot.dataRange$,
-$/ if schema.METADATA
-    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,
+    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
 $/ if attribute.isKnotted
-    "$attribute.valueColumnName$" $attribute.knot.identity$$/ if not attribute.last() ,$/ endif
+    "$attribute.valueColumnName$" $attribute.knot.identity$${not attribute.last() ? ","}$
 $/ else
-    "$attribute.valueColumnName$" $attribute.dataRange$$/ if not attribute.last() ,$/ endif
+    "$attribute.valueColumnName$" $attribute.dataRange$${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
 )
@@ -50,35 +36,21 @@ AS
 $$
 SELECT
     "$anchor.mnemonic$"."$anchor.identityColumnName$",
-$/ if schema.METADATA
-    "$anchor.mnemonic$"."$anchor.metadataColumnName$",
-$/ endif
+    "$anchor.mnemonic$"."$anchor.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    "$attribute.mnemonic$"."$attribute.entityReferenceName$",
-$/ endif
-$/ if schema.METADATA
-    "$attribute.mnemonic$"."$attribute.metadataColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.entityReferenceName$",   $/ when schema.IMPROVED
+    "$attribute.mnemonic$"."$attribute.metadataColumnName$",   $/ when schema.METADATA
     "$attribute.mnemonic$"."$attribute.identityColumnName$",
-$/ if attribute.timeRange
-    "$attribute.mnemonic$"."$attribute.changingColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.changingColumnName$",   $/ when attribute.timeRange
     "$attribute.mnemonic$"."$attribute.positingColumnName$",
     "$attribute.mnemonic$"."$attribute.reliabilityColumnName$",
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "k$attribute.mnemonic$"."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",
-$/ endif
+    "k$attribute.mnemonic$"."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",   $/ when attribute.knot.hasChecksum
     "k$attribute.mnemonic$"."$attribute.knot.valueColumnName$" AS "$attribute.knotValueColumnName$",
-$/ if schema.METADATA
-    "k$attribute.mnemonic$"."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",
+    "k$attribute.mnemonic$"."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.mnemonic$"."$attribute.checksumColumnName$",
-$/ endif
-    "$attribute.mnemonic$"."$attribute.valueColumnName$"$/ if not attribute.last() ,$/ endif
+    "$attribute.mnemonic$"."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
+    "$attribute.mnemonic$"."$attribute.valueColumnName$"${not attribute.last() ? ","}$
 $/ endfor
 FROM
     $anchor.capsule$."$anchor.name$" "$anchor.mnemonic$"
@@ -89,18 +61,14 @@ LEFT JOIN (
         r.*
     FROM
         $attribute.capsule$."r$attribute.name$"(
-$/ if attribute.isHistorized
-            changingTimepoint::$attribute.timeRange$,
-$/ endif
+            changingTimepoint::$attribute.timeRange$,   $/ when attribute.isHistorized
             positingTimepoint::$schema.metadata.positingRange$
         ) r
     WHERE
         r."$attribute.reliabilityColumnName$" = 1
     ORDER BY
     r."$attribute.entityReferenceName$",
-$/ if attribute.isHistorized
-    r."$attribute.changingColumnName$" DESC,
-$/ endif
+    r."$attribute.changingColumnName$" DESC,   $/ when attribute.isHistorized
     r."$attribute.positingColumnName$" DESC
 ) "$attribute.mnemonic$"
 ON
@@ -111,9 +79,7 @@ LEFT JOIN
 ON
     "k$attribute.mnemonic$"."$attribute.knot.identityColumnName$" = "$attribute.mnemonic$"."$attribute.knotReferenceName$"
 $/ endif
-$/ if attribute.last()
-$$ LANGUAGE sql STABLE;
-$/ endif
+$$ LANGUAGE sql STABLE;   $/ when attribute.last()
 $/ endfor
 CREATE OR REPLACE VIEW $anchor.capsule$."l$anchor.name$" AS
 SELECT
@@ -131,38 +97,24 @@ CREATE OR REPLACE FUNCTION $anchor.capsule$."p$anchor.name$" (
 RETURNS TABLE (
     "$schema.metadata.reliabilitySuffix$" $schema.metadata.reliabilityRange$,
     "$anchor.identityColumnName$" $anchor.identity$,
-$/ if schema.METADATA
-    "$anchor.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$anchor.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    "$attribute.entityReferenceName$" $anchor.identity$,
-$/ endif
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.entityReferenceName$" $anchor.identity$,   $/ when schema.IMPROVED
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
-$/ if attribute.timeRange
-    "$attribute.changingColumnName$" $attribute.timeRange$,
-$/ endif
+    "$attribute.changingColumnName$" $attribute.timeRange$,   $/ when attribute.timeRange
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "$attribute.knotChecksumColumnName$" bytea,
-$/ endif
+    "$attribute.knotChecksumColumnName$" bytea,   $/ when attribute.knot.hasChecksum
     "$attribute.knotValueColumnName$" $attribute.knot.dataRange$,
-$/ if schema.METADATA
-    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,
+    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
 $/ if attribute.isKnotted
-    "$attribute.valueColumnName$" $attribute.knot.identity$$/ if not attribute.last() ,$/ endif
+    "$attribute.valueColumnName$" $attribute.knot.identity$${not attribute.last() ? ","}$
 $/ else
-    "$attribute.valueColumnName$" $attribute.dataRange$$/ if not attribute.last() ,$/ endif
+    "$attribute.valueColumnName$" $attribute.dataRange$${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
 )
@@ -171,35 +123,21 @@ $$
 SELECT
     cast(null as $schema.metadata.reliabilityRange$) as "$schema.metadata.reliabilitySuffix$",
     "$anchor.mnemonic$"."$anchor.identityColumnName$",
-$/ if schema.METADATA
-    "$anchor.mnemonic$"."$anchor.metadataColumnName$",
-$/ endif
+    "$anchor.mnemonic$"."$anchor.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    "$anchor.mnemonic$"."$attribute.entityReferenceName$",
-$/ endif
-$/ if schema.METADATA
-    "$anchor.mnemonic$"."$attribute.metadataColumnName$",
-$/ endif
+    "$anchor.mnemonic$"."$attribute.entityReferenceName$",   $/ when schema.IMPROVED
+    "$anchor.mnemonic$"."$attribute.metadataColumnName$",   $/ when schema.METADATA
     "$anchor.mnemonic$"."$attribute.identityColumnName$",
-$/ if attribute.timeRange
-    "$anchor.mnemonic$"."$attribute.changingColumnName$",
-$/ endif
+    "$anchor.mnemonic$"."$attribute.changingColumnName$",   $/ when attribute.timeRange
     "$anchor.mnemonic$"."$attribute.positingColumnName$",
     "$anchor.mnemonic$"."$attribute.reliabilityColumnName$",
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "$anchor.mnemonic$"."$attribute.knotChecksumColumnName$",
-$/ endif
+    "$anchor.mnemonic$"."$attribute.knotChecksumColumnName$",   $/ when attribute.knot.hasChecksum
     "$anchor.mnemonic$"."$attribute.knotValueColumnName$",
-$/ if schema.METADATA
-    "$anchor.mnemonic$"."$attribute.knotMetadataColumnName$",
+    "$anchor.mnemonic$"."$attribute.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$anchor.mnemonic$"."$attribute.checksumColumnName$",
-$/ endif
-    "$anchor.mnemonic$"."$attribute.valueColumnName$"$/ if not attribute.last() ,$/ endif
+    "$anchor.mnemonic$"."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
+    "$anchor.mnemonic$"."$attribute.valueColumnName$"${not attribute.last() ? ","}$
 $/ endfor
 FROM
     $anchor.capsule$."t$anchor.name$"(
@@ -226,38 +164,24 @@ CREATE OR REPLACE FUNCTION $anchor.capsule$."d$anchor.name$" (
 RETURNS TABLE (
     inspectedTimepoint $schema.metadata.chronon$,
     "$anchor.identityColumnName$" $anchor.identity$,
-$/ if schema.METADATA
-    "$anchor.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$anchor.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    "$attribute.entityReferenceName$" $anchor.identity$,
-$/ endif
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.entityReferenceName$" $anchor.identity$,   $/ when schema.IMPROVED
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
-$/ if attribute.timeRange
-    "$attribute.changingColumnName$" $attribute.timeRange$,
-$/ endif
+    "$attribute.changingColumnName$" $attribute.timeRange$,   $/ when attribute.timeRange
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "$attribute.knotChecksumColumnName$" bytea,
-$/ endif
+    "$attribute.knotChecksumColumnName$" bytea,   $/ when attribute.knot.hasChecksum
     "$attribute.knotValueColumnName$" $attribute.knot.dataRange$,
-$/ if schema.METADATA
-    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,
+    "$attribute.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" bytea,
-$/ endif
+    "$attribute.checksumColumnName$" bytea,   $/ when attribute.hasChecksum
 $/ if attribute.isKnotted
-    "$attribute.valueColumnName$" $attribute.knot.identity$$/ if not attribute.last() ,$/ endif
+    "$attribute.valueColumnName$" $attribute.knot.identity$${not attribute.last() ? ","}$
 $/ else
-    "$attribute.valueColumnName$" $attribute.dataRange$$/ if not attribute.last() ,$/ endif
+    "$attribute.valueColumnName$" $attribute.dataRange$${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
 )
@@ -269,35 +193,21 @@ $$
 SELECT
     timepoints.inspectedTimepoint,
     "$anchor.mnemonic$"."$anchor.identityColumnName$",
-$/ if schema.METADATA
-    "$anchor.mnemonic$"."$anchor.metadataColumnName$",
-$/ endif
+    "$anchor.mnemonic$"."$anchor.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    "$attribute.mnemonic$"."$attribute.entityReferenceName$",
-$/ endif
-$/ if schema.METADATA
-    "$attribute.mnemonic$"."$attribute.metadataColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.entityReferenceName$",   $/ when schema.IMPROVED
+    "$attribute.mnemonic$"."$attribute.metadataColumnName$",   $/ when schema.METADATA
     "$attribute.mnemonic$"."$attribute.identityColumnName$",
-$/ if attribute.timeRange
-    "$attribute.mnemonic$"."$attribute.changingColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.changingColumnName$",   $/ when attribute.timeRange
     "$attribute.mnemonic$"."$attribute.positingColumnName$",
     "$attribute.mnemonic$"."$attribute.reliabilityColumnName$",
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "k$attribute.mnemonic$"."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",
-$/ endif
+    "k$attribute.mnemonic$"."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",   $/ when attribute.knot.hasChecksum
     "k$attribute.mnemonic$"."$attribute.knot.valueColumnName$" AS "$attribute.knotValueColumnName$",
-$/ if schema.METADATA
-    "k$attribute.mnemonic$"."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",
+    "k$attribute.mnemonic$"."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.mnemonic$"."$attribute.checksumColumnName$",
-$/ endif
-    "$attribute.mnemonic$"."$attribute.valueColumnName$"$/ if not attribute.last() ,$/ endif
+    "$attribute.mnemonic$"."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
+    "$attribute.mnemonic$"."$attribute.valueColumnName$"${not attribute.last() ? ","}$
 $/ endfor
 FROM (
 $/ foreach historized in anchor.historizedAttributes
@@ -311,9 +221,7 @@ $/ foreach historized in anchor.historizedAttributes
         (selection IS NULL OR selection LIKE '%$historized.mnemonic$%')
     AND
         "$historized.changingColumnName$" BETWEEN intervalStart AND intervalEnd
-$/ if not historized.last()
-    UNION
-$/ endif
+    UNION   $/ when not historized.last()
 $/ endfor
 ) timepoints
 JOIN
