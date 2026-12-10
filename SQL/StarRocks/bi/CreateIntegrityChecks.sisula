@@ -64,16 +64,10 @@ $/ if nexus.roles
 -- $nexus.name$ integrity -------------------------------------------------------------------------------------------
 CREATE OR REPLACE VIEW `$nexus.capsule$`.`ic_$nexus.name$` AS
 $/ foreach role in nexus.roles
-$/ if not role.first()
-UNION ALL
-$/ endif
+UNION ALL   $/ when not role.first()
 SELECT
     '$nexus.name$' AS `Construct`,
-$/ if role.entity
-    'no row in $role.entity.name$ for $role.columnName$' AS `Violation`,
-$/ else
-    'no row in $role.knot.name$ for $role.columnName$' AS `Violation`,
-$/ endif
+    'no row in ${role.entity ? role.entity.name : role.knot.name}$ for $role.columnName$' AS `Violation`,
     CAST(json_object('$role.columnName$', CAST(c.`$role.columnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
     COUNT(*) AS `Occurrences`
 FROM
@@ -125,9 +119,7 @@ SELECT
     'duplicate unique key',
     CAST(json_object(
         '$attribute.entityReferenceName$', CAST(`$attribute.entityReferenceName$` AS VARCHAR),
-$/ if attribute.isHistorized
-        '$attribute.changingColumnName$', CAST(`$attribute.changingColumnName$` AS VARCHAR),
-$/ endif
+        '$attribute.changingColumnName$', CAST(`$attribute.changingColumnName$` AS VARCHAR),   $/ when attribute.isHistorized
         '$attribute.comparedColumnName$', CAST(`$attribute.comparedColumnName$` AS VARCHAR)
     ) AS VARCHAR),
     COUNT(*)
@@ -135,9 +127,7 @@ FROM
     `$attribute.capsule$`.`$attribute.positName$`
 GROUP BY
     `$attribute.entityReferenceName$`,
-$/ if attribute.isHistorized
-    `$attribute.changingColumnName$`,
-$/ endif
+    `$attribute.changingColumnName$`,   $/ when attribute.isHistorized
     `$attribute.comparedColumnName$`
 HAVING
     COUNT(*) > 1
@@ -205,9 +195,7 @@ SELECT
     'temporal duplicate' AS `Violation`,
     max(CAST(json_object(
         '$attribute.entityReferenceName$', CAST(`$attribute.entityReferenceName$` AS VARCHAR),
-$/ if attribute.isHistorized
-        '$attribute.changingColumnName$', CAST(`$attribute.changingColumnName$` AS VARCHAR),
-$/ endif
+        '$attribute.changingColumnName$', CAST(`$attribute.changingColumnName$` AS VARCHAR),   $/ when attribute.isHistorized
         '$attribute.positingColumnName$', CAST(`$attribute.positingColumnName$` AS VARCHAR),
         '$attribute.reliabilityColumnName$', CAST(`$attribute.reliabilityColumnName$` AS VARCHAR)
     ) AS VARCHAR)) AS `ViolationKey`,
@@ -216,9 +204,7 @@ FROM
     `$attribute.capsule$`.`$attribute.name$`
 GROUP BY
     `$attribute.entityReferenceName$`,
-$/ if attribute.isHistorized
-    `$attribute.changingColumnName$`,
-$/ endif
+    `$attribute.changingColumnName$`,   $/ when attribute.isHistorized
     `$attribute.positingColumnName$`,
     `$attribute.reliabilityColumnName$`
 HAVING
@@ -231,25 +217,19 @@ SELECT
     'more than one posit asserted at a time',
     CAST(json_object(
         '$attribute.entityReferenceName$', CAST(s.`$attribute.entityReferenceName$` AS VARCHAR),
-$/ if attribute.isHistorized
-        '$attribute.changingColumnName$', CAST(s.`$attribute.changingColumnName$` AS VARCHAR),
-$/ endif
+        '$attribute.changingColumnName$', CAST(s.`$attribute.changingColumnName$` AS VARCHAR),   $/ when attribute.isHistorized
         '$attribute.positingColumnName$', CAST(s.`$attribute.positingColumnName$` AS VARCHAR)
     ) AS VARCHAR),
     s.`asserted`
 FROM (
     SELECT
         c.`$attribute.entityReferenceName$`,
-$/ if attribute.isHistorized
-        c.`$attribute.changingColumnName$`,
-$/ endif
+        c.`$attribute.changingColumnName$`,   $/ when attribute.isHistorized
         c.`$attribute.positingColumnName$`,
         SUM(c.`asserted_change`) OVER (
             PARTITION BY
-                c.`$attribute.entityReferenceName$`$/ if attribute.isHistorized ,$/ endif
-$/ if attribute.isHistorized
-                c.`$attribute.changingColumnName$`
-$/ endif
+                c.`$attribute.entityReferenceName$`${attribute.isHistorized ? ","}$
+                c.`$attribute.changingColumnName$`   $/ when attribute.isHistorized
             ORDER BY
                 c.`$attribute.positingColumnName$`
             RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
@@ -257,9 +237,7 @@ $/ endif
     FROM (
         SELECT
             a.`$attribute.entityReferenceName$`,
-$/ if attribute.isHistorized
-            a.`$attribute.changingColumnName$`,
-$/ endif
+            a.`$attribute.changingColumnName$`,   $/ when attribute.isHistorized
             a.`$attribute.positingColumnName$`,
             a.`is_asserted` - COALESCE(LAG(a.`is_asserted`) OVER (
                 PARTITION BY a.`$attribute.identityColumnName$` ORDER BY a.`$attribute.positingColumnName$`
@@ -268,9 +246,7 @@ $/ endif
             SELECT
                 `$attribute.identityColumnName$`,
                 `$attribute.entityReferenceName$`,
-$/ if attribute.isHistorized
-                `$attribute.changingColumnName$`,
-$/ endif
+                `$attribute.changingColumnName$`,   $/ when attribute.isHistorized
                 `$attribute.positingColumnName$`,
                 IF(`$attribute.reliabilityColumnName$` = 1, 1, 0) AS `is_asserted`
             FROM
@@ -282,9 +258,7 @@ WHERE
     s.`asserted` > 1
 GROUP BY
     s.`$attribute.entityReferenceName$`,
-$/ if attribute.isHistorized
-    s.`$attribute.changingColumnName$`,
-$/ endif
+    s.`$attribute.changingColumnName$`,   $/ when attribute.isHistorized
     s.`$attribute.positingColumnName$`,
     s.`asserted`
 $/ if attribute.isHistorized and not attribute.isRestatable and attribute.isComparable
@@ -363,22 +337,18 @@ SELECT
     'duplicate unique key',
     CAST(json_object(
 $/ foreach role in tie.roles
-        '$role.columnName$', CAST(`$role.columnName$` AS VARCHAR)$/ if not role.last() or tie.isHistorized ,$/ endif
+        '$role.columnName$', CAST(`$role.columnName$` AS VARCHAR)${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
-$/ if tie.isHistorized
-        '$tie.changingColumnName$', CAST(`$tie.changingColumnName$` AS VARCHAR)
-$/ endif
+        '$tie.changingColumnName$', CAST(`$tie.changingColumnName$` AS VARCHAR)   $/ when tie.isHistorized
     ) AS VARCHAR),
     COUNT(*)
 FROM
     `$tie.capsule$`.`$tie.positName$`
 GROUP BY
 $/ foreach role in tie.roles
-    `$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+    `$role.columnName$`${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
-$/ if tie.isHistorized
-    `$tie.changingColumnName$`
-$/ endif
+    `$tie.changingColumnName$`   $/ when tie.isHistorized
 HAVING
     COUNT(*) > 1
 $/ if not tie.identifiers
@@ -388,19 +358,15 @@ SELECT
     '$tie.positName$',
     'duplicate unique key ($role.name$)',
     CAST(json_object(
-        '$role.columnName$', CAST(`$role.columnName$` AS VARCHAR)$/ if tie.isHistorized ,$/ endif
-$/ if tie.isHistorized
-        '$tie.changingColumnName$', CAST(`$tie.changingColumnName$` AS VARCHAR)
-$/ endif
+        '$role.columnName$', CAST(`$role.columnName$` AS VARCHAR)${tie.isHistorized ? ","}$
+        '$tie.changingColumnName$', CAST(`$tie.changingColumnName$` AS VARCHAR)   $/ when tie.isHistorized
     ) AS VARCHAR),
     COUNT(*)
 FROM
     `$tie.capsule$`.`$tie.positName$`
 GROUP BY
-    `$role.columnName$`$/ if tie.isHistorized ,$/ endif
-$/ if tie.isHistorized
-    `$tie.changingColumnName$`
-$/ endif
+    `$role.columnName$`${tie.isHistorized ? ","}$
+    `$tie.changingColumnName$`   $/ when tie.isHistorized
 HAVING
     COUNT(*) > 1
 $/ endfor
@@ -409,11 +375,7 @@ $/ foreach role in tie.roles
 UNION ALL
 SELECT
     '$tie.positName$',
-$/ if role.entity
-    'no row in $role.entity.name$ for $role.columnName$',
-$/ else
-    'no row in $role.knot.name$ for $role.columnName$',
-$/ endif
+    'no row in ${role.entity ? role.entity.name : role.knot.name}$ for $role.columnName$',
     CAST(json_object('$role.columnName$', CAST(c.`$role.columnName$` AS VARCHAR)) AS VARCHAR),
     COUNT(*)
 FROM
@@ -472,9 +434,7 @@ $/ foreach role in tie.roles
         '$role.columnName$', CAST(`$role.columnName$` AS VARCHAR),
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-        '$tie.changingColumnName$', CAST(`$tie.changingColumnName$` AS VARCHAR),
-$/ endif
+        '$tie.changingColumnName$', CAST(`$tie.changingColumnName$` AS VARCHAR),   $/ when tie.isHistorized
 $/ if tie.identifiers and tie.values
         '$tie.positingColumnName$', CAST(`$tie.positingColumnName$` AS VARCHAR),
         '$tie.reliabilityColumnName$', CAST(`$tie.reliabilityColumnName$` AS VARCHAR)
@@ -495,9 +455,7 @@ $/ foreach role in tie.roles
     `$role.columnName$`,
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-    `$tie.changingColumnName$`,
-$/ endif
+    `$tie.changingColumnName$`,   $/ when tie.isHistorized
 $/ if tie.identifiers and tie.values
     `$tie.positingColumnName$`,
     `$tie.reliabilityColumnName$`
@@ -523,9 +481,7 @@ $/ foreach role in tie.roles
         '$role.columnName$', CAST(s.`$role.columnName$` AS VARCHAR),
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-        '$tie.changingColumnName$', CAST(s.`$tie.changingColumnName$` AS VARCHAR),
-$/ endif
+        '$tie.changingColumnName$', CAST(s.`$tie.changingColumnName$` AS VARCHAR),   $/ when tie.isHistorized
         '$tie.positingColumnName$', CAST(s.`$tie.positingColumnName$` AS VARCHAR)
     ) AS VARCHAR),
     s.`asserted`
@@ -540,24 +496,20 @@ $/ foreach role in tie.roles
         c.`$role.columnName$`,
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-        c.`$tie.changingColumnName$`,
-$/ endif
+        c.`$tie.changingColumnName$`,   $/ when tie.isHistorized
         c.`$tie.positingColumnName$`,
         SUM(c.`asserted_change`) OVER (
             PARTITION BY
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                c.`$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+                c.`$role.columnName$`${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-                c.`$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+                c.`$role.columnName$`${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-                c.`$tie.changingColumnName$`
-$/ endif
+                c.`$tie.changingColumnName$`   $/ when tie.isHistorized
             ORDER BY
                 c.`$tie.positingColumnName$`
             RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
@@ -573,9 +525,7 @@ $/ foreach role in tie.roles
             a.`$role.columnName$`,
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-            a.`$tie.changingColumnName$`,
-$/ endif
+            a.`$tie.changingColumnName$`,   $/ when tie.isHistorized
             a.`$tie.positingColumnName$`,
             a.`is_asserted` - COALESCE(LAG(a.`is_asserted`) OVER (
                 PARTITION BY a.`$tie.identityColumnName$` ORDER BY a.`$tie.positingColumnName$`
@@ -592,9 +542,7 @@ $/ foreach role in tie.roles
                 `$role.columnName$`,
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-                `$tie.changingColumnName$`,
-$/ endif
+                `$tie.changingColumnName$`,   $/ when tie.isHistorized
                 `$tie.positingColumnName$`,
                 IF(`$tie.reliabilityColumnName$` = 1, 1, 0) AS `is_asserted`
             FROM
@@ -614,9 +562,7 @@ $/ foreach role in tie.roles
     s.`$role.columnName$`,
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-    s.`$tie.changingColumnName$`,
-$/ endif
+    s.`$tie.changingColumnName$`,   $/ when tie.isHistorized
     s.`$tie.positingColumnName$`,
     s.`asserted`
 $/ if tie.isHistorized and tie.identifiers and tie.values and not tie.isRestatable
@@ -643,7 +589,7 @@ $/ foreach role in tie.values
         LAG(e.`$role.columnName$`) OVER (
             PARTITION BY
 $/ foreach identifier in tie.identifiers
-                e.`$identifier.columnName$`$/ if not identifier.last() ,$/ endif
+                e.`$identifier.columnName$`${not identifier.last() ? ","}$
 $/ endfor
             ORDER BY
                 e.`$tie.changingColumnName$`, e.`$tie.identityColumnName$`
@@ -652,7 +598,7 @@ $/ endfor
         LAG(e.`$tie.changingColumnName$`) OVER (
             PARTITION BY
 $/ foreach identifier in tie.identifiers
-                e.`$identifier.columnName$`$/ if not identifier.last() ,$/ endif
+                e.`$identifier.columnName$`${not identifier.last() ? ","}$
 $/ endfor
             ORDER BY
                 e.`$tie.changingColumnName$`, e.`$tie.identityColumnName$`

@@ -22,9 +22,7 @@ $/ else
 $/ endif
     $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
     $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    $attribute.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($attribute.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,
-$/ endif
+    $attribute.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($attribute.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,   $/ when attribute.hasChecksum
     $attribute.changingColumnName$ $attribute.timeRange$ not null,
     constraint fk$attribute.positName$ foreign key (
         $attribute.entityReferenceName$
@@ -35,11 +33,7 @@ $/ endif
     constraint uq$attribute.positName$ unique clustered (
         $attribute.entityReferenceName$ asc,
         $attribute.changingColumnName$ desc,
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$ asc
-$/ else
-        $attribute.valueColumnName$ asc
-$/ endif
+        ${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$ asc
     )
 );
 GO
@@ -117,9 +111,7 @@ $/ else
 $/ endif
     $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
     $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    $attribute.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($attribute.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,
-$/ endif
+    $attribute.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($attribute.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,   $/ when attribute.hasChecksum
     constraint fk$attribute.positName$ foreign key (
         $attribute.entityReferenceName$
     ) references [$attribute.parent.capsule$].[$attribute.parent.name$]($attribute.parent.identityColumnName$),
@@ -128,11 +120,7 @@ $/ endif
     ),
     constraint uq$attribute.positName$ unique clustered (
         $attribute.entityReferenceName$ asc,
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$ asc
-$/ else
-        $attribute.valueColumnName$ asc
-$/ endif
+        ${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$ asc
     )
 );
 GO
@@ -145,9 +133,7 @@ CREATE TABLE [$attribute.capsule$].[$attribute.annexName$] (
     $attribute.identityColumnName$ $/ if attribute.identity $attribute.identity$ $/ endif not null,
     $attribute.positingColumnName$ $schema.metadata.positingRange$ not null,
     $attribute.reliabilityColumnName$ bit not null,
-$/ if schema.METADATA
-    $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+    $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint fk$attribute.annexName$ foreign key (
         $attribute.identityColumnName$
     ) references [$attribute.capsule$].[$attribute.positName$]($attribute.identityColumnName$),

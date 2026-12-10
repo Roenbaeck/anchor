@@ -15,9 +15,7 @@ $/ if schema.naturalKeys
 --                                          more than one key; part of IntegrityViolations
 --
 -- Nothing makes a key unique, so a lookup through a key view can find more than one identity when ic_key_ is not empty.
-$/ if schema.CRT
--- Every key is per positor, as the perspectives are.
-$/ endif
+-- Every key is per positor, as the perspectives are.   $/ when schema.CRT
 --
 $/ foreach key in schema.naturalKeys
 $/ if key.usable
@@ -38,7 +36,7 @@ $/ endif
 $/ endif
     `$key.of$`.`$key.identityColumnName$` AS `$key.identityColumnName$`,
 $/ foreach column in key.columns
-    `$column.alias$`.`$column.source$` AS `$column.name$`$/ if not column.last() ,$/ endif
+    `$column.alias$`.`$column.source$` AS `$column.name$`${not column.last() ? ","}$
 $/ endfor
 FROM
 $/ if key.perspective
@@ -84,7 +82,7 @@ $/ endif
 $/ endif
     `$key.of$`.`$key.identityColumnName$` AS `$key.identityColumnName$`,
 $/ foreach column in key.columns
-    `$column.alias$`.`$column.source$` AS `$column.name$`$/ if not column.last() ,$/ endif
+    `$column.alias$`.`$column.source$` AS `$column.name$`${not column.last() ? ","}$
 $/ endfor
 FROM
 $/ if key.perspective
@@ -124,11 +122,9 @@ SELECT
     '$key.name$' AS `Construct`,
     'duplicate natural key' AS `Violation`,
     CAST(json_object(
-$/ if schema.CRT
-        '$schema.metadata.positorSuffix$', CAST(`$schema.metadata.positorSuffix$` AS VARCHAR),
-$/ endif
+        '$schema.metadata.positorSuffix$', CAST(`$schema.metadata.positorSuffix$` AS VARCHAR),   $/ when schema.CRT
 $/ foreach match in key.matches
-        '$match.name$', CAST(`$match.name$` AS VARCHAR)$/ if not match.last() ,$/ endif
+        '$match.name$', CAST(`$match.name$` AS VARCHAR)${not match.last() ? ","}$
 $/ endfor
     ) AS VARCHAR) AS `ViolationKey`,
     COUNT(DISTINCT `$key.identityColumnName$`) AS `Occurrences`
@@ -136,17 +132,13 @@ FROM
     `$key.capsule$`.`$key.name$`
 WHERE
 $/ foreach match in key.matches
-$/ if not match.first()
-AND
-$/ endif
+AND   $/ when not match.first()
     `$match.name$` IS NOT NULL
 $/ endfor
 GROUP BY
-$/ if schema.CRT
-    `$schema.metadata.positorSuffix$`,
-$/ endif
+    `$schema.metadata.positorSuffix$`,   $/ when schema.CRT
 $/ foreach match in key.matches
-    `$match.name$`$/ if not match.last() ,$/ endif
+    `$match.name$`${not match.last() ? ","}$
 $/ endfor
 HAVING
     COUNT(DISTINCT `$key.identityColumnName$`) > 1
@@ -155,18 +147,14 @@ SELECT
     '$key.name$',
     'more than one natural key',
     CAST(json_object(
-$/ if schema.CRT
-        '$schema.metadata.positorSuffix$', CAST(`$schema.metadata.positorSuffix$` AS VARCHAR),
-$/ endif
+        '$schema.metadata.positorSuffix$', CAST(`$schema.metadata.positorSuffix$` AS VARCHAR),   $/ when schema.CRT
         '$key.identityColumnName$', CAST(`$key.identityColumnName$` AS VARCHAR)
     ) AS VARCHAR),
     COUNT(*)
 FROM
     `$key.capsule$`.`$key.name$`
 GROUP BY
-$/ if schema.CRT
-    `$schema.metadata.positorSuffix$`,
-$/ endif
+    `$schema.metadata.positorSuffix$`,   $/ when schema.CRT
     `$key.identityColumnName$`
 HAVING
     COUNT(*) > 1;

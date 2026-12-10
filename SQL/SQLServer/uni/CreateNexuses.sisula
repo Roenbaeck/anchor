@@ -15,23 +15,17 @@ $/ else
     $nexus.identityColumnName$ $nexus.identity$ not null,
 $/ endif
 $/ foreach role in nexus.roles
-$/ if role.entity
-    $role.columnName$ $role.entity.identity$ not null,
-$/ else
-    $role.columnName$ $role.knot.identity$ not null,
-$/ endif
+    $role.columnName$ ${role.entity ? role.entity.identity : role.knot.identity}$ not null,
 $/ endfor
 $/ foreach role in nexus.roles
     constraint $nexus.name$_fk$role.name$ foreign key (
         $role.columnName$
 $/ if role.entity
     ) references [$role.entity.capsule$].[$role.entity.name$]($role.entity.identityColumnName$),
-$/ else
-$/ if role.knot.isEquivalent
+$/ elif role.knot.isEquivalent
     ) references [$role.knot.capsule$].[$role.knot.identityName$]($role.knot.identityColumnName$),
 $/ else
     ) references [$role.knot.capsule$].[$role.knot.name$]($role.knot.identityColumnName$),
-$/ endif
 $/ endif
 $/ endfor
 $/ if schema.METADATA

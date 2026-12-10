@@ -15,23 +15,15 @@ IF Object_ID('$attribute.capsule$.r$attribute.name$','IF') IS NULL
 BEGIN
     EXEC('
     CREATE FUNCTION [$attribute.capsule$].[r$attribute.name$] (
-$/ if attribute.isEquivalent
-        @equivalent $schema.metadata.equivalentRange$,
-$/ endif
+        @equivalent $schema.metadata.equivalentRange$,   $/ when attribute.isEquivalent
         @changingTimepoint $attribute.timeRange$
     )
     RETURNS TABLE WITH SCHEMABINDING AS RETURN
     SELECT
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$,
-$/ endif
-$/ if not attribute.isKnotted and attribute.hasChecksum
-        $attribute.checksumColumnName$,
-$/ endif
+        $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
+        $attribute.checksumColumnName$,   $/ when not attribute.isKnotted and attribute.hasChecksum
         $attribute.valueColumnName$,
         $attribute.changingColumnName$
     FROM

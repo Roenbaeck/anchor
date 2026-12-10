@@ -21,12 +21,8 @@ BEGIN
         CREATE TABLE $knot.qualifier$$knot.name$ (
             $knot.identityColumnName$ $/ if knot.isGenerator $knot.identity$ default $knot.qualifier$$knot.identitySequenceName$.nextval not null, $/ else $knot.identity$ not null,$/ endif
             $knot.valueColumnName$ $knot.dataRange$ not null,
-$/ if knot.hasChecksum
-            $knot.checksumColumnName$ raw(16) generated always as (standard_hash($knot.valueColumnName$, 'MD5')) virtual,
-$/ endif
-$/ if schema.METADATA
-            $knot.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+            $knot.checksumColumnName$ raw(16) generated always as (standard_hash($knot.valueColumnName$, 'MD5')) virtual,   $/ when knot.hasChecksum
+            $knot.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
             constraint pk$knot.name$ primary key (
                 $knot.identityColumnName$
             ),

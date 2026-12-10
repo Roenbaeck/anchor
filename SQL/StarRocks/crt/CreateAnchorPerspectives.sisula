@@ -36,37 +36,23 @@ $/ if not perspective.isTraveling
     CAST(NULL AS $schema.metadata.reliabilityRange$) AS `$schema.metadata.reliabilitySuffix$`,
 $/ endif
     `$anchor.mnemonic$`.`$anchor.identityColumnName$`,
-$/ if schema.METADATA
-    `$anchor.mnemonic$`.`$anchor.metadataColumnName$`,
-$/ endif
+    `$anchor.mnemonic$`.`$anchor.metadataColumnName$`,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    `$attribute.mnemonic$`.`$attribute.entityReferenceName$`,
-$/ endif
-$/ if schema.METADATA
-    `$attribute.mnemonic$`.`$attribute.metadataColumnName$`,
-$/ endif
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$`,   $/ when schema.IMPROVED
+    `$attribute.mnemonic$`.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
     `$attribute.mnemonic$`.`$attribute.identityColumnName$`,
-$/ if attribute.isHistorized
-    `$attribute.mnemonic$`.`$attribute.changingColumnName$`,
-$/ endif
+    `$attribute.mnemonic$`.`$attribute.changingColumnName$`,   $/ when attribute.isHistorized
     `$attribute.mnemonic$`.`$attribute.positingColumnName$`,
     `$attribute.mnemonic$`.`$attribute.positorColumnName$`,
     `$attribute.mnemonic$`.`$attribute.reliabilityColumnName$`,
     `$attribute.mnemonic$`.`$attribute.assertionColumnName$`,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    `$attribute.mnemonic$`.`$attribute.knotChecksumColumnName$`,
-$/ endif
+    `$attribute.mnemonic$`.`$attribute.knotChecksumColumnName$`,   $/ when attribute.knot.hasChecksum
     `$attribute.mnemonic$`.`$attribute.knotValueColumnName$`,
-$/ if schema.METADATA
-    `$attribute.mnemonic$`.`$attribute.knotMetadataColumnName$`,
+    `$attribute.mnemonic$`.`$attribute.knotMetadataColumnName$`,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum and not attribute.isKnotted
-    `$attribute.mnemonic$`.`$attribute.checksumColumnName$`,
-$/ endif
-    `$attribute.mnemonic$`.`$attribute.valueColumnName$`$/ if not attribute.last() ,$/ endif
+    `$attribute.mnemonic$`.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
+    `$attribute.mnemonic$`.`$attribute.valueColumnName$`${not attribute.last() ? ","}$
 $/ endfor
 FROM
     `$anchor.capsule$`.`$anchor.name$` `$anchor.mnemonic$`
@@ -78,28 +64,18 @@ LEFT JOIN (
     SELECT
         y.`$attribute.entityReferenceName$`,
         y.`$attribute.positorColumnName$`,
-$/ if schema.METADATA
-        any_value(y.`$attribute.metadataColumnName$`) AS `$attribute.metadataColumnName$`,
-$/ endif
+        any_value(y.`$attribute.metadataColumnName$`) AS `$attribute.metadataColumnName$`,   $/ when schema.METADATA
         any_value(y.`$attribute.identityColumnName$`) AS `$attribute.identityColumnName$`,
-$/ if attribute.isHistorized
-        any_value(y.`$attribute.changingColumnName$`) AS `$attribute.changingColumnName$`,
-$/ endif
+        any_value(y.`$attribute.changingColumnName$`) AS `$attribute.changingColumnName$`,   $/ when attribute.isHistorized
         any_value(y.`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
         any_value(y.`$attribute.reliabilityColumnName$`) AS `$attribute.reliabilityColumnName$`,
         any_value(y.`$attribute.assertionColumnName$`) AS `$attribute.assertionColumnName$`,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-        any_value(k.`$attribute.knot.checksumColumnName$`) AS `$attribute.knotChecksumColumnName$`,
-$/ endif
+        any_value(k.`$attribute.knot.checksumColumnName$`) AS `$attribute.knotChecksumColumnName$`,   $/ when attribute.knot.hasChecksum
         any_value(k.`$attribute.knot.valueColumnName$`) AS `$attribute.knotValueColumnName$`,
-$/ if schema.METADATA
-        any_value(k.`$attribute.knot.metadataColumnName$`) AS `$attribute.knotMetadataColumnName$`,
+        any_value(k.`$attribute.knot.metadataColumnName$`) AS `$attribute.knotMetadataColumnName$`,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum and not attribute.isKnotted
-        any_value(y.`$attribute.checksumColumnName$`) AS `$attribute.checksumColumnName$`,
-$/ endif
+        any_value(y.`$attribute.checksumColumnName$`) AS `$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
         any_value(y.`$attribute.valueColumnName$`) AS `$attribute.valueColumnName$`
     FROM (
         -- the one to show, picked by a window
@@ -108,9 +84,7 @@ $/ endif
             row_number() OVER (
                 PARTITION BY x.`$attribute.positorColumnName$`, x.`$attribute.entityReferenceName$`
                 ORDER BY
-$/ if attribute.isHistorized
-                    x.`$attribute.changingColumnName$` DESC,
-$/ endif
+                    x.`$attribute.changingColumnName$` DESC,   $/ when attribute.isHistorized
                     x.`$attribute.positingColumnName$` DESC,
                     x.`$attribute.reliabilityColumnName$` DESC
             ) AS `shown`
@@ -119,16 +93,10 @@ $/ endif
             SELECT
                 p.`$attribute.identityColumnName$`,
                 p.`$attribute.entityReferenceName$`,
-$/ if attribute.isHistorized
-                p.`$attribute.changingColumnName$`,
-$/ endif
-$/ if attribute.hasChecksum and not attribute.isKnotted
-                p.`$attribute.checksumColumnName$`,
-$/ endif
+                p.`$attribute.changingColumnName$`,   $/ when attribute.isHistorized
+                p.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
                 p.`$attribute.valueColumnName$`,
-$/ if schema.METADATA
-                a.`$attribute.metadataColumnName$`,
-$/ endif
+                a.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
                 a.`$attribute.positorColumnName$`,
                 a.`$attribute.positingColumnName$`,
                 a.`$attribute.reliabilityColumnName$`,
@@ -149,9 +117,7 @@ $/ endif
                     `$attribute.identityColumnName$`,
                     `$attribute.positorColumnName$`,
                     max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
-$/ if schema.METADATA
-                    max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
-$/ endif
+                    max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,   $/ when schema.METADATA
                     max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`,
                     max_by(`$attribute.assertionColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.assertionColumnName$`
                 FROM
@@ -214,37 +180,23 @@ SELECT
     timepoints.`inspectedTimepoint`,
     timepoints.`mnemonic`,
     `$anchor.mnemonic$`.`$anchor.identityColumnName$`,
-$/ if schema.METADATA
-    `$anchor.mnemonic$`.`$anchor.metadataColumnName$`,
-$/ endif
+    `$anchor.mnemonic$`.`$anchor.metadataColumnName$`,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    `$attribute.mnemonic$`.`$attribute.entityReferenceName$`,
-$/ endif
-$/ if schema.METADATA
-    `$attribute.mnemonic$`.`$attribute.metadataColumnName$`,
-$/ endif
+    `$attribute.mnemonic$`.`$attribute.entityReferenceName$`,   $/ when schema.IMPROVED
+    `$attribute.mnemonic$`.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
     `$attribute.mnemonic$`.`$attribute.identityColumnName$`,
-$/ if attribute.isHistorized
-    `$attribute.mnemonic$`.`$attribute.changingColumnName$`,
-$/ endif
+    `$attribute.mnemonic$`.`$attribute.changingColumnName$`,   $/ when attribute.isHistorized
     `$attribute.mnemonic$`.`$attribute.positingColumnName$`,
     `$attribute.mnemonic$`.`$attribute.positorColumnName$`,
     `$attribute.mnemonic$`.`$attribute.reliabilityColumnName$`,
     `$attribute.mnemonic$`.`$attribute.assertionColumnName$`,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    `k$attribute.mnemonic$`.`$attribute.knot.checksumColumnName$` AS `$attribute.knotChecksumColumnName$`,
-$/ endif
+    `k$attribute.mnemonic$`.`$attribute.knot.checksumColumnName$` AS `$attribute.knotChecksumColumnName$`,   $/ when attribute.knot.hasChecksum
     `k$attribute.mnemonic$`.`$attribute.knot.valueColumnName$` AS `$attribute.knotValueColumnName$`,
-$/ if schema.METADATA
-    `k$attribute.mnemonic$`.`$attribute.knot.metadataColumnName$` AS `$attribute.knotMetadataColumnName$`,
+    `k$attribute.mnemonic$`.`$attribute.knot.metadataColumnName$` AS `$attribute.knotMetadataColumnName$`,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum and not attribute.isKnotted
-    `$attribute.mnemonic$`.`$attribute.checksumColumnName$`,
-$/ endif
-    `$attribute.mnemonic$`.`$attribute.valueColumnName$`$/ if not attribute.last() ,$/ endif
+    `$attribute.mnemonic$`.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
+    `$attribute.mnemonic$`.`$attribute.valueColumnName$`${not attribute.last() ? ","}$
 $/ endfor
 FROM
     `$schema.metadata.encapsulation$`.`_$schema.metadata.positorSuffix$` positors
@@ -261,9 +213,7 @@ $/ foreach historized in anchor.historizedAttributes
         (@selection IS NULL OR @selection LIKE '%$historized.mnemonic$%')
     AND
         h.`$historized.changingColumnName$` BETWEEN CAST(@intervalStart AS $historized.timeRange$) AND CAST(@intervalEnd AS $historized.timeRange$)
-$/ if not historized.last()
-    UNION
-$/ endif
+    UNION   $/ when not historized.last()
 $/ endfor
 ) timepoints
 ON
@@ -302,13 +252,9 @@ $/ if attribute.isHistorized
                     p.`$attribute.identityColumnName$`,
                     p.`$attribute.entityReferenceName$`,
                     p.`$attribute.changingColumnName$`,
-$/ if attribute.hasChecksum and not attribute.isKnotted
-                    p.`$attribute.checksumColumnName$`,
-$/ endif
+                    p.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
                     p.`$attribute.valueColumnName$`,
-$/ if schema.METADATA
-                    a.`$attribute.metadataColumnName$`,
-$/ endif
+                    a.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
                     a.`$attribute.positorColumnName$`,
                     a.`$attribute.positingColumnName$`,
                     a.`$attribute.reliabilityColumnName$`,
@@ -320,9 +266,7 @@ $/ endif
                         `$attribute.identityColumnName$`,
                         `$attribute.positorColumnName$`,
                         max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
-$/ if schema.METADATA
-                        max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
-$/ endif
+                        max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,   $/ when schema.METADATA
                         max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`,
                         max_by(`$attribute.assertionColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.assertionColumnName$`
                     FROM
@@ -358,13 +302,9 @@ $/ else
             SELECT
                 p.`$attribute.identityColumnName$`,
                 p.`$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum and not attribute.isKnotted
-                p.`$attribute.checksumColumnName$`,
-$/ endif
+                p.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum and not attribute.isKnotted
                 p.`$attribute.valueColumnName$`,
-$/ if schema.METADATA
-                a.`$attribute.metadataColumnName$`,
-$/ endif
+                a.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
                 a.`$attribute.positorColumnName$`,
                 a.`$attribute.positingColumnName$`,
                 a.`$attribute.reliabilityColumnName$`,
@@ -376,9 +316,7 @@ $/ endif
                     `$attribute.identityColumnName$`,
                     `$attribute.positorColumnName$`,
                     max(`$attribute.positingColumnName$`) AS `$attribute.positingColumnName$`,
-$/ if schema.METADATA
-                    max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,
-$/ endif
+                    max_by(`$attribute.metadataColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.metadataColumnName$`,   $/ when schema.METADATA
                     max_by(`$attribute.reliabilityColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.reliabilityColumnName$`,
                     max_by(`$attribute.assertionColumnName$`, `$attribute.positingColumnName$`) AS `$attribute.assertionColumnName$`
                 FROM

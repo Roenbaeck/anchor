@@ -1,3 +1,13 @@
+$/ define selectedColumns
+    tie.$schema.metadata.positorSuffix$,   $/ when schema.CRT
+$/ foreach role in tie.roles
+$/ if role.knot
+    tie.$role.knotValueColumnName$ AS [$role.businessName$]${not role.last() ? ","}$
+$/ else
+    tie.$role.columnName$ as [$role.businessColumnName$]${not role.last() ? ","}$
+$/ endif
+$/ endfor
+$/ enddefine
 $/ if schema.BUSINESS_VIEWS
 -- TIE TEMPORAL BUSINESS PERSPECTIVES ---------------------------------------------------------------------------------
 --
@@ -27,16 +37,7 @@ $/ foreach tie in schema.ties
 -----------------------------------------------------------------------------------------------------------------------
 CREATE VIEW [$tie.capsule$].[Latest_$tie.businessName$] AS
 SELECT
-$/ if schema.CRT
-    tie.$schema.metadata.positorSuffix$,
-$/ endif
-$/ foreach role in tie.roles
-$/ if role.knot
-    tie.$role.knotValueColumnName$ AS [$role.businessName$]$/ if not role.last() ,$/ endif
-$/ else
-    tie.$role.columnName$ as [$role.businessColumnName$]$/ if not role.last() ,$/ endif
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$tie.capsule$].[l$tie.name$] tie;
 GO
@@ -48,16 +49,7 @@ CREATE FUNCTION [$tie.capsule$].[Point_$tie.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    tie.$schema.metadata.positorSuffix$,
-$/ endif
-$/ foreach role in tie.roles
-$/ if role.knot
-    tie.$role.knotValueColumnName$ AS [$role.businessName$]$/ if not role.last() ,$/ endif
-$/ else
-    tie.$role.columnName$ as [$role.businessColumnName$]$/ if not role.last() ,$/ endif
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$tie.capsule$].[p$tie.name$](@changingTimepoint) tie
 GO
@@ -81,15 +73,13 @@ CREATE FUNCTION [$tie.capsule$].[Difference_$tie.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    tie.$tie.positorColumnName$ as [$schema.metadata.positorSuffix$],
-$/ endif
+    tie.$tie.positorColumnName$ as [$schema.metadata.positorSuffix$],   $/ when schema.CRT
     tie.$tie.changingColumnName$ as [Time_of_Change],
 $/ foreach role in tie.roles
 $/ if role.knot
-    tie.$role.knotValueColumnName$ AS [$role.businessName$]$/ if not role.last() ,$/ endif
+    tie.$role.knotValueColumnName$ AS [$role.businessName$]${not role.last() ? ","}$
 $/ else
-    tie.$role.columnName$ as [$role.businessColumnName$]$/ if not role.last() ,$/ endif
+    tie.$role.columnName$ as [$role.businessColumnName$]${not role.last() ? ","}$
 $/ endif
 $/ endfor
 FROM
@@ -105,16 +95,7 @@ CREATE FUNCTION [$tie.capsule$].[EQ_Latest_$tie.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    tie.$schema.metadata.positorSuffix$,
-$/ endif
-$/ foreach role in tie.roles
-$/ if role.knot
-    tie.$role.knotValueColumnName$ AS [$role.businessName$]$/ if not role.last() ,$/ endif
-$/ else
-    tie.$role.columnName$ as [$role.businessColumnName$]$/ if not role.last() ,$/ endif
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$tie.capsule$].[el$tie.name$](@equivalent) tie;
 GO
@@ -127,16 +108,7 @@ CREATE FUNCTION [$tie.capsule$].[EQ_Point_$tie.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    tie.$schema.metadata.positorSuffix$,
-$/ endif
-$/ foreach role in tie.roles
-$/ if role.knot
-    tie.$role.knotValueColumnName$ AS [$role.businessName$]$/ if not role.last() ,$/ endif
-$/ else
-    tie.$role.columnName$ as [$role.businessColumnName$]$/ if not role.last() ,$/ endif
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$tie.capsule$].[ep$tie.name$](@equivalent, @changingTimepoint) tie
 GO
@@ -163,15 +135,13 @@ CREATE FUNCTION [$tie.capsule$].[EQ_Difference_$tie.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    tie.$tie.positorColumnName$ as [$schema.metadata.positorSuffix$],
-$/ endif
+    tie.$tie.positorColumnName$ as [$schema.metadata.positorSuffix$],   $/ when schema.CRT
     tie.$tie.changingColumnName$ as [Time_of_Change],
 $/ foreach role in tie.roles
 $/ if role.knot
-    tie.$role.knotValueColumnName$ AS [$role.businessName$]$/ if not role.last() ,$/ endif
+    tie.$role.knotValueColumnName$ AS [$role.businessName$]${not role.last() ? ","}$
 $/ else
-    tie.$role.columnName$ as [$role.businessColumnName$]$/ if not role.last() ,$/ endif
+    tie.$role.columnName$ as [$role.businessColumnName$]${not role.last() ? ","}$
 $/ endif
 $/ endfor
 FROM

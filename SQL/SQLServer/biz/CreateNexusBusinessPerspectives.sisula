@@ -1,3 +1,22 @@
+$/ define selectedColumns
+    [$nexus.mnemonic$].$schema.metadata.positorSuffix$,   $/ when schema.CRT
+    [$nexus.mnemonic$].$nexus.identityColumnName$ as [$nexus.businessIdentityColumnName$],
+$/ foreach role in nexus.roles
+$/ if role.knot
+    [$nexus.mnemonic$].$role.knotValueColumnName$ AS [$role.businessName$]${not role.last() or nexus.attributes ? ","}$
+$/ else
+    [$nexus.mnemonic$].$role.columnName$ as [$role.businessColumnName$]${not role.last() or nexus.attributes ? ","}$
+$/ endif
+$/ endfor
+$/ foreach attribute in nexus.attributes
+$/ if attribute.isKnotted
+    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$],   $/ when schema.KNOT_ALIASES
+    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]${not attribute.last() ? ","}$
+$/ else
+    [$nexus.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]${not attribute.last() ? ","}$
+$/ endif
+$/ endfor
+$/ enddefine
 $/ if schema.BUSINESS_VIEWS
 -- NEXUS TEMPORAL BUSINESS PERSPECTIVES -----------------------------------------------------------------------------
 --
@@ -26,26 +45,24 @@ $/ if nexus.attributes
 -----------------------------------------------------------------------------------------------------------------------
 CREATE VIEW [$nexus.capsule$].[Latest_$nexus.businessName$] AS
 SELECT
-$/ if schema.CRT
-    [$nexus.mnemonic$].$schema.metadata.positorSuffix$,
-$/ endif
+    [$nexus.mnemonic$].$schema.metadata.positorSuffix$,   $/ when schema.CRT
     [$nexus.mnemonic$].$nexus.identityColumnName$ as [$nexus.businessIdentityColumnName$],
 $/ foreach role in nexus.roles
 $/ if role.knot
-    [$nexus.mnemonic$].$role.knotValueColumnName$ AS [$role.businessName$]$/ if not role.last() or nexus.attributes ,$/ endif
+    [$nexus.mnemonic$].$role.knotValueColumnName$ AS [$role.businessName$]${not role.last() or nexus.attributes ? ","}$
 $/ else
-    [$nexus.mnemonic$].$role.columnName$ as [$role.businessColumnName$]$/ if not role.last() or nexus.attributes ,$/ endif
+    [$nexus.mnemonic$].$role.columnName$ as [$role.businessColumnName$]${not role.last() or nexus.attributes ? ","}$
 $/ endif
 $/ endfor
 $/ foreach attribute in nexus.attributes
 $/ if attribute.isKnotted
 $/ if schema.KNOT_ALIASES
-    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$]$/ if not attribute.last() ,$/ endif
+    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$]${not attribute.last() ? ","}$
 $/ else
-    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]$/ if not attribute.last() ,$/ endif
+    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]${not attribute.last() ? ","}$
 $/ endif
 $/ else
-    [$nexus.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]$/ if not attribute.last() ,$/ endif
+    [$nexus.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
 FROM
@@ -59,27 +76,7 @@ CREATE FUNCTION [$nexus.capsule$].[Point_$nexus.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    [$nexus.mnemonic$].$schema.metadata.positorSuffix$,
-$/ endif
-    [$nexus.mnemonic$].$nexus.identityColumnName$ as [$nexus.businessIdentityColumnName$],
-$/ foreach role in nexus.roles
-$/ if role.knot
-    [$nexus.mnemonic$].$role.knotValueColumnName$ AS [$role.businessName$]$/ if not role.last() or nexus.attributes ,$/ endif
-$/ else
-    [$nexus.mnemonic$].$role.columnName$ as [$role.businessColumnName$]$/ if not role.last() or nexus.attributes ,$/ endif
-$/ endif
-$/ endfor
-$/ foreach attribute in nexus.attributes
-$/ if attribute.isKnotted
-$/ if schema.KNOT_ALIASES
-    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$],
-$/ endif
-    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]$/ if not attribute.last() ,$/ endif
-$/ else
-    [$nexus.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]$/ if not attribute.last() ,$/ endif
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$nexus.capsule$].[p$nexus.name$](@changingTimepoint) [$nexus.mnemonic$]
 GO
@@ -119,9 +116,7 @@ $/ foreach attribute in nexus.historizedAttributes
         (@selection is null OR @selection like '%$attribute.mnemonic$%')
     AND
         $attribute.changingColumnName$ BETWEEN @intervalStart AND @intervalEnd
-$/ if not attribute.last()
-    UNION
-$/ endif
+    UNION   $/ when not attribute.last()
 $/ endfor
 ) timepoints
 CROSS APPLY
@@ -139,27 +134,7 @@ CREATE FUNCTION [$nexus.capsule$].[EQ_Latest_$nexus.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    [$nexus.mnemonic$].$schema.metadata.positorSuffix$,
-$/ endif
-    [$nexus.mnemonic$].$nexus.identityColumnName$ as [$nexus.businessIdentityColumnName$],
-$/ foreach role in nexus.roles
-$/ if role.knot
-    [$nexus.mnemonic$].$role.knotValueColumnName$ AS [$role.businessName$]$/ if not role.last() or nexus.attributes ,$/ endif
-$/ else
-    [$nexus.mnemonic$].$role.columnName$ as [$role.businessColumnName$]$/ if not role.last() or nexus.attributes ,$/ endif
-$/ endif
-$/ endfor
-$/ foreach attribute in nexus.attributes
-$/ if attribute.isKnotted
-$/ if schema.KNOT_ALIASES
-    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$],
-$/ endif
-    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]$/ if not attribute.last() ,$/ endif
-$/ else
-    [$nexus.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]$/ if not attribute.last() ,$/ endif
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$nexus.capsule$].[el$nexus.name$](@equivalent) [$nexus.mnemonic$];
 GO
@@ -172,27 +147,7 @@ CREATE FUNCTION [$nexus.capsule$].[EQ_Point_$nexus.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    [$nexus.mnemonic$].$schema.metadata.positorSuffix$,
-$/ endif
-    [$nexus.mnemonic$].$nexus.identityColumnName$ as [$nexus.businessIdentityColumnName$],
-$/ foreach role in nexus.roles
-$/ if role.knot
-    [$nexus.mnemonic$].$role.knotValueColumnName$ AS [$role.businessName$]$/ if not role.last() or nexus.attributes ,$/ endif
-$/ else
-    [$nexus.mnemonic$].$role.columnName$ as [$role.businessColumnName$]$/ if not role.last() or nexus.attributes ,$/ endif
-$/ endif
-$/ endfor
-$/ foreach attribute in nexus.attributes
-$/ if attribute.isKnotted
-$/ if schema.KNOT_ALIASES
-    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$],
-$/ endif
-    [$nexus.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]$/ if not attribute.last() ,$/ endif
-$/ else
-    [$nexus.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]$/ if not attribute.last() ,$/ endif
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$nexus.capsule$].[ep$nexus.name$](@equivalent, @changingTimepoint) [$nexus.mnemonic$]
 GO
@@ -235,9 +190,7 @@ $/ foreach attribute in nexus.historizedAttributes
         (@selection is null OR @selection like '%$attribute.mnemonic$%')
     AND
         $attribute.changingColumnName$ BETWEEN @intervalStart AND @intervalEnd
-$/ if not attribute.last()
-    UNION
-$/ endif
+    UNION   $/ when not attribute.last()
 $/ endfor
 ) timepoints
 CROSS APPLY

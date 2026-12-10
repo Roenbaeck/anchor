@@ -36,12 +36,10 @@ $/ endif
         AND
 $/ if attribute.hasChecksum
             md5(x."$attribute.valueColumnName$"::text) = md5(NEW."$attribute.valueColumnName$"::text)
-$/ else
-$/ if attribute.isComparable
+$/ elif attribute.isComparable
             x."$attribute.valueColumnName$" = NEW."$attribute.valueColumnName$"
 $/ else
             x."$attribute.valueColumnName$"::text = NEW."$attribute.valueColumnName$"::text
-$/ endif
 $/ endif
     ) THEN
         RETURN NULL;
@@ -94,12 +92,10 @@ $/ endif
         WHERE
 $/ if attribute.hasChecksum
             md5(pre."$attribute.valueColumnName$"::text) = md5(NEW."$attribute.valueColumnName$"::text)
-$/ else
-$/ if attribute.isComparable
+$/ elif attribute.isComparable
             pre."$attribute.valueColumnName$" = NEW."$attribute.valueColumnName$"
 $/ else
             pre."$attribute.valueColumnName$"::text = NEW."$attribute.valueColumnName$"::text
-$/ endif
 $/ endif
     ) THEN
 $/ if attribute.isIdempotent
@@ -135,12 +131,10 @@ $/ endif
     AND
 $/ if attribute.hasChecksum
         md5(x."$attribute.valueColumnName$"::text) = md5(NEW."$attribute.valueColumnName$"::text);
-$/ else
-$/ if attribute.isComparable
+$/ elif attribute.isComparable
         x."$attribute.valueColumnName$" = NEW."$attribute.valueColumnName$";
 $/ else
         x."$attribute.valueColumnName$"::text = NEW."$attribute.valueColumnName$"::text;
-$/ endif
 $/ endif
 $/ else
     IF EXISTS (
@@ -166,12 +160,10 @@ $/ endif
         WHERE
 $/ if attribute.hasChecksum
             md5(fol."$attribute.valueColumnName$"::text) = md5(NEW."$attribute.valueColumnName$"::text)
-$/ else
-$/ if attribute.isComparable
+$/ elif attribute.isComparable
             fol."$attribute.valueColumnName$" = NEW."$attribute.valueColumnName$"
 $/ else
             fol."$attribute.valueColumnName$"::text = NEW."$attribute.valueColumnName$"::text
-$/ endif
 $/ endif
     ) THEN
         RAISE EXCEPTION 'Restatement in $attribute.name$ for: %', concat_ws(', ', NEW."$attribute.entityReferenceName$", NEW."$attribute.changingColumnName$");

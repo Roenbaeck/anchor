@@ -14,18 +14,10 @@ $/ if attribute.ignoredEncryptionGroup
 -- $attribute.name$ is in the encryption group $attribute.ignoredEncryptionGroup$, which is not used: this database does not encrypt
 -- in this temporalization, so the values are stored as they are
 $/ endif
-$/ if attribute.isHistorized and not attribute.isKnotted
--- Historized attribute table -----------------------------------------------------------------------------------------
-$/ endif
-$/ if attribute.isHistorized and attribute.isKnotted
--- Knotted historized attribute table ---------------------------------------------------------------------------------
-$/ endif
-$/ if not attribute.isHistorized and attribute.isKnotted
--- Knotted static attribute table -------------------------------------------------------------------------------------
-$/ endif
-$/ if not attribute.isHistorized and not attribute.isKnotted
--- Static attribute table ---------------------------------------------------------------------------------------------
-$/ endif
+-- Historized attribute table -----------------------------------------------------------------------------------------   $/ when attribute.isHistorized and not attribute.isKnotted
+-- Knotted historized attribute table ---------------------------------------------------------------------------------   $/ when attribute.isHistorized and attribute.isKnotted
+-- Knotted static attribute table -------------------------------------------------------------------------------------   $/ when not attribute.isHistorized and attribute.isKnotted
+-- Static attribute table ---------------------------------------------------------------------------------------------   $/ when not attribute.isHistorized and not attribute.isKnotted
 -- $attribute.name$ table (on $attribute.parent.name$)
 -----------------------------------------------------------------------------------------------------------------------
 $/ foreach note in attribute.keyNotes
@@ -33,12 +25,8 @@ $/ foreach note in attribute.keyNotes
 $/ endfor
 CREATE TABLE IF NOT EXISTS `$attribute.capsule$`.`$attribute.name$` (
     `$attribute.entityReferenceName$` $attribute.parent.identity$ NOT NULL,
-$/ if attribute.isHistorized
-    `$attribute.changingColumnName$` $attribute.timeRange$ NOT NULL,
-$/ endif
-$/ if schema.METADATA
-    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL,
-$/ endif
+    `$attribute.changingColumnName$` $attribute.timeRange$ NOT NULL,   $/ when attribute.isHistorized
+    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL,   $/ when schema.METADATA
 $/ if attribute.isKnotted
 $/ if attribute.hasComment
     `$attribute.knotReferenceName$` $attribute.knot.identity$ NOT NULL COMMENT '$attribute.comment$'
@@ -47,13 +35,11 @@ $/ else
 $/ endif
 $/ else
 $/ if attribute.hasComment
-    `$attribute.valueColumnName$` $attribute.dataRange$ NOT NULL COMMENT '$attribute.comment$'$/ if attribute.hasChecksum ,$/ endif
+    `$attribute.valueColumnName$` $attribute.dataRange$ NOT NULL COMMENT '$attribute.comment$'${attribute.hasChecksum ? ","}$
 $/ else
-    `$attribute.valueColumnName$` $attribute.dataRange$ NOT NULL$/ if attribute.hasChecksum ,$/ endif
+    `$attribute.valueColumnName$` $attribute.dataRange$ NOT NULL${attribute.hasChecksum ? ","}$
 $/ endif
-$/ if attribute.hasChecksum
-    `$attribute.checksumColumnName$` bigint AS xx_hash3_64(CAST(`$attribute.valueColumnName$` AS VARCHAR))
-$/ endif
+    `$attribute.checksumColumnName$` bigint AS xx_hash3_64(CAST(`$attribute.valueColumnName$` AS VARCHAR))   $/ when attribute.hasChecksum
 $/ endif
 )
 $/ if attribute.isHistorized
@@ -61,11 +47,11 @@ PRIMARY KEY (`$attribute.entityReferenceName$`, `$attribute.changingColumnName$`
 $/ else
 PRIMARY KEY (`$attribute.entityReferenceName$`)
 $/ endif
-DISTRIBUTED BY HASH(`$attribute.distributionColumnName$`) BUCKETS $schema.buckets$$/ if not attribute.properties ;$/ endif
+DISTRIBUTED BY HASH(`$attribute.distributionColumnName$`) BUCKETS $schema.buckets$${not attribute.properties ? ";"}$
 $/ if attribute.properties
 PROPERTIES (
 $/ foreach property in attribute.properties
-    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+    "$property.name$" = "$property.value$"${not property.last() ? ","}$
 $/ endfor
 );
 $/ endif

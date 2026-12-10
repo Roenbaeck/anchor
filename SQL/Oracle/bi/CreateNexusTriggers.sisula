@@ -29,9 +29,7 @@ DECLARE
     v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
     v_id $nexus.identity$;
 $/ foreach attribute in nexus.attributes
-$/ if attribute.isKnotted
-    v_$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
+    v_$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
 $/ endfor
 BEGIN
     v_id := :NEW.$nexus.identityColumnName$;
@@ -40,11 +38,7 @@ BEGIN
 $/ foreach role in nexus.roles
             $role.columnName$,
 $/ endfor
-$/ if schema.METADATA
-            $nexus.metadataColumnName$
-$/ else
-            $nexus.dummyColumnName$
-$/ endif
+            ${schema.METADATA ? nexus.metadataColumnName : nexus.dummyColumnName}$
         )
         VALUES (
 $/ foreach role in nexus.roles
@@ -68,15 +62,9 @@ $/ if attribute.isKnotted
             FROM
                 $attribute.knot.qualifier$$attribute.knot.name$ k
             WHERE
-$/ if attribute.knot.compareByChecksum
-                k.$attribute.knot.checksumColumnName$ = STANDARD_HASH(:NEW.$attribute.knotValueColumnName$, 'MD5')
-$/ endif
-$/ if attribute.knot.compareAsLob
-                DBMS_LOB.COMPARE(k.$attribute.knot.valueColumnName$, :NEW.$attribute.knotValueColumnName$) = 0
-$/ endif
-$/ if attribute.knot.compareAsIs
-                k.$attribute.knot.valueColumnName$ = :NEW.$attribute.knotValueColumnName$
-$/ endif
+                k.$attribute.knot.checksumColumnName$ = STANDARD_HASH(:NEW.$attribute.knotValueColumnName$, 'MD5')   $/ when attribute.knot.compareByChecksum
+                DBMS_LOB.COMPARE(k.$attribute.knot.valueColumnName$, :NEW.$attribute.knotValueColumnName$) = 0   $/ when attribute.knot.compareAsLob
+                k.$attribute.knot.valueColumnName$ = :NEW.$attribute.knotValueColumnName$   $/ when attribute.knot.compareAsIs
             FETCH FIRST 1 ROW ONLY
         ) LOOP
             v_$attribute.mnemonic$ := kv.$attribute.knot.identityColumnName$;
@@ -97,9 +85,7 @@ $/ if attribute.isKnotted
 $/ else
             p_value => :NEW.$attribute.valueColumnName$,
 $/ endif
-$/ if attribute.isHistorized
-            p_changing => COALESCE(:NEW.$attribute.changingColumnName$, v_now),
-$/ endif
+            p_changing => COALESCE(:NEW.$attribute.changingColumnName$, v_now),   $/ when attribute.isHistorized
             p_positing => COALESCE(:NEW.$attribute.positingColumnName$, v_now),
 $/ if schema.METADATA
             p_reliability => COALESCE(:NEW.$attribute.reliabilityColumnName$, :NEW.$schema.metadata.reliabilitySuffix$, 1),
@@ -134,12 +120,8 @@ $/ if schema.METADATA
     v_meta_diff BOOLEAN;
 $/ endif
 $/ foreach attribute in nexus.attributes
-$/ if attribute.isKnotted
-    v_$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
-$/ if attribute.isHistorized
-    v_$attribute.mnemonic$_changing $attribute.timeRange$;
-$/ endif
+    v_$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
+    v_$attribute.mnemonic$_changing $attribute.timeRange$;   $/ when attribute.isHistorized
 $/ endfor
 BEGIN
     IF (:NEW.$nexus.identityColumnName$ <> :OLD.$nexus.identityColumnName$
@@ -266,15 +248,9 @@ $/ endif
                 FROM
                     $attribute.knot.qualifier$$attribute.knot.name$ k
                 WHERE
-$/ if attribute.knot.compareByChecksum
-                    k.$attribute.knot.checksumColumnName$ = STANDARD_HASH(:NEW.$attribute.knotValueColumnName$, 'MD5')
-$/ endif
-$/ if attribute.knot.compareAsLob
-                    DBMS_LOB.COMPARE(k.$attribute.knot.valueColumnName$, :NEW.$attribute.knotValueColumnName$) = 0
-$/ endif
-$/ if attribute.knot.compareAsIs
-                    k.$attribute.knot.valueColumnName$ = :NEW.$attribute.knotValueColumnName$
-$/ endif
+                    k.$attribute.knot.checksumColumnName$ = STANDARD_HASH(:NEW.$attribute.knotValueColumnName$, 'MD5')   $/ when attribute.knot.compareByChecksum
+                    DBMS_LOB.COMPARE(k.$attribute.knot.valueColumnName$, :NEW.$attribute.knotValueColumnName$) = 0   $/ when attribute.knot.compareAsLob
+                    k.$attribute.knot.valueColumnName$ = :NEW.$attribute.knotValueColumnName$   $/ when attribute.knot.compareAsIs
                 FETCH FIRST 1 ROW ONLY
             ) LOOP
                 v_$attribute.mnemonic$ := kv.$attribute.knot.identityColumnName$;
@@ -285,9 +261,7 @@ $/ endif
 $/ else
     IF v_value_diff
 $/ endif
-$/ if attribute.isHistorized
-    OR v_changing_diff
-$/ endif
+    OR v_changing_diff   $/ when attribute.isHistorized
     OR v_positing_diff
     OR v_reliability_diff
     OR v_suffix_diff
@@ -313,9 +287,7 @@ $/ else
 $/ endif
             -- a statement that leaves everything as it is states nothing
             IF :OLD.$attribute.valueColumnName$ IS NULL
-$/ if attribute.isHistorized
-            OR v_changing_diff
-$/ endif
+            OR v_changing_diff   $/ when attribute.isHistorized
             OR v_positing_diff
             OR :OLD.$attribute.reliabilityColumnName$ IS NULL
             OR :OLD.$attribute.reliabilityColumnName$ <> COALESCE(v_reliability, 1)
@@ -336,9 +308,7 @@ $/ if attribute.isKnotted
 $/ else
                     p_value => :NEW.$attribute.valueColumnName$,
 $/ endif
-$/ if attribute.isHistorized
-                    p_changing => v_$attribute.mnemonic$_changing,
-$/ endif
+                    p_changing => v_$attribute.mnemonic$_changing,   $/ when attribute.isHistorized
                     p_positing => v_positing,
 $/ if schema.METADATA
                     p_reliability => COALESCE(v_reliability, 1),
@@ -365,9 +335,7 @@ $/ endif
                 SELECT
                     x.$attribute.entityReferenceName$,
                     x.$attribute.valueColumnName$
-$/ if attribute.isHistorized
-                    , x.$attribute.changingColumnName$
-$/ endif
+                    , x.$attribute.changingColumnName$   $/ when attribute.isHistorized
                 FROM
                     $attribute.qualifier$$attribute.positName$ x
                 WHERE
@@ -376,9 +344,7 @@ $/ endif
                 $attribute.qualifier$ip_$attribute.name$(
                     p_owner => p.$attribute.entityReferenceName$,
                     p_value => p.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-                    p_changing => p.$attribute.changingColumnName$,
-$/ endif
+                    p_changing => p.$attribute.changingColumnName$,   $/ when attribute.isHistorized
                     p_positing => v_positing,
 $/ if schema.METADATA
                     p_reliability => 0,
@@ -405,17 +371,13 @@ BEGIN
 $/ foreach attribute in nexus.attributes
     -- what is shown of $attribute.name$ is retracted
     INSERT INTO $attribute.qualifier$$attribute.annexName$ (
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.identityColumnName$,
         $attribute.positingColumnName$,
         $attribute.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        :OLD.$attribute.metadataColumnName$,
-$/ endif
+        :OLD.$attribute.metadataColumnName$,   $/ when schema.METADATA
         :OLD.$attribute.identityColumnName$,
         v_now,
         0

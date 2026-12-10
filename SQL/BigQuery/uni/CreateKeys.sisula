@@ -15,9 +15,7 @@ $/ if schema.naturalKeys
 --
 -- BigQuery does not enforce that a key is unique, so a lookup through a key view can find more than one identity
 -- when ic_key_ is not empty.
-$/ if schema.CRT
--- Every key is per positor, as the perspectives are.
-$/ endif
+-- Every key is per positor, as the perspectives are.   $/ when schema.CRT
 --
 $/ foreach key in schema.naturalKeys
 $/ if key.usable
@@ -28,12 +26,10 @@ $/ foreach note in key.notes
 $/ endfor
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE VIEW $key.capsule$.`$key.name$` (
-$/ if schema.CRT
-    `$schema.metadata.positorSuffix$`,
-$/ endif
+    `$schema.metadata.positorSuffix$`,   $/ when schema.CRT
     `$key.identityColumnName$`,
 $/ foreach column in key.columns
-    `$column.name$`$/ if not column.last() ,$/ endif
+    `$column.name$`${not column.last() ? ","}$
 $/ endfor
 )
 AS
@@ -47,7 +43,7 @@ $/ endif
 $/ endif
     `$key.of$`.`$key.identityColumnName$`,
 $/ foreach column in key.columns
-    `$column.alias$`.`$column.source$`$/ if not column.last() ,$/ endif
+    `$column.alias$`.`$column.source$`${not column.last() ? ","}$
 $/ endfor
 FROM
 $/ if key.perspective
@@ -96,7 +92,7 @@ $/ endif
 $/ endif
     `$key.of$`.`$key.identityColumnName$`,
 $/ foreach column in key.columns
-    `$column.alias$`.`$column.source$`$/ if not column.last() ,$/ endif
+    `$column.alias$`.`$column.source$`${not column.last() ? ","}$
 $/ endfor
 FROM
 $/ if key.perspective
@@ -143,11 +139,9 @@ SELECT
     '$key.name$',
     'duplicate natural key',
     TO_JSON_STRING(STRUCT(
-$/ if schema.CRT
-        `$schema.metadata.positorSuffix$` AS `$schema.metadata.positorSuffix$`,
-$/ endif
+        `$schema.metadata.positorSuffix$` AS `$schema.metadata.positorSuffix$`,   $/ when schema.CRT
 $/ foreach match in key.matches
-        `$match.name$` AS `$match.name$`$/ if not match.last() ,$/ endif
+        `$match.name$` AS `$match.name$`${not match.last() ? ","}$
 $/ endfor
     )),
     COUNT(DISTINCT `$key.identityColumnName$`)
@@ -155,17 +149,13 @@ FROM
     $key.capsule$.`$key.name$`
 WHERE
 $/ foreach match in key.matches
-$/ if not match.first()
-AND
-$/ endif
+AND   $/ when not match.first()
     `$match.name$` IS NOT NULL
 $/ endfor
 GROUP BY
-$/ if schema.CRT
-    `$schema.metadata.positorSuffix$`,
-$/ endif
+    `$schema.metadata.positorSuffix$`,   $/ when schema.CRT
 $/ foreach match in key.matches
-    `$match.name$`$/ if not match.last() ,$/ endif
+    `$match.name$`${not match.last() ? ","}$
 $/ endfor
 HAVING
     COUNT(DISTINCT `$key.identityColumnName$`) > 1
@@ -174,18 +164,14 @@ SELECT
     '$key.name$',
     'more than one natural key',
     TO_JSON_STRING(STRUCT(
-$/ if schema.CRT
-        `$schema.metadata.positorSuffix$` AS `$schema.metadata.positorSuffix$`,
-$/ endif
+        `$schema.metadata.positorSuffix$` AS `$schema.metadata.positorSuffix$`,   $/ when schema.CRT
         `$key.identityColumnName$` AS `$key.identityColumnName$`
     )),
     COUNT(*)
 FROM
     $key.capsule$.`$key.name$`
 GROUP BY
-$/ if schema.CRT
-    `$schema.metadata.positorSuffix$`,
-$/ endif
+    `$schema.metadata.positorSuffix$`,   $/ when schema.CRT
     `$key.identityColumnName$`
 HAVING
     COUNT(*) > 1;

@@ -26,21 +26,13 @@ BEGIN
     DECLARE @now $schema.metadata.chronon$;
     SET @now = $schema.metadata.now$;
     DECLARE @inserted TABLE (
-$/ if schema.METADATA
-        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
         $tie.statementTypeColumnName$ char(1) not null,
-$/ if tie.isHistorized
-        $tie.changingColumnName$ $tie.timeRange$ not null,
-$/ endif
+        $tie.changingColumnName$ $tie.timeRange$ not null,   $/ when tie.isHistorized
         $tie.positingColumnName$ $schema.metadata.positingRange$ not null,
         $tie.reliabilityColumnName$ $schema.metadata.reliabilityRange$ not null,
 $/ foreach role in tie.roles
-$/ if role.knot
-        $role.columnName$ $role.knot.identity$ not null,
-$/ else
-        $role.columnName$ $role.entity.identity$ not null,
-$/ endif
+        $role.columnName$ ${role.knot ? role.knot.identity : role.entity.identity}$ not null,
 $/ endfor
         primary key (
 $/ if tie.identifiers
@@ -52,9 +44,7 @@ $/ foreach role in tie.values
             $role.columnName$ asc,
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-            $tie.changingColumnName$ desc,
-$/ endif
+            $tie.changingColumnName$ desc,   $/ when tie.isHistorized
             $tie.positingColumnName$ desc
         )
     );
@@ -65,9 +55,7 @@ $/ endif
 $/ foreach role in tie.roles
             i.$role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-            ISNULL(i.$tie.changingColumnName$, @now) AS $tie.changingColumnName$,
-$/ endif
+            ISNULL(i.$tie.changingColumnName$, @now) AS $tie.changingColumnName$,   $/ when tie.isHistorized
             ISNULL(i.$tie.positingColumnName$, @now) AS $tie.positingColumnName$
         FROM
             inserted i
@@ -119,9 +107,7 @@ $/ endif
                     (
 $/ foreach role in tie.values
                         p.$role.columnName$ <> i.$role.columnName$
-$/ if not role.last()
-                    OR
-$/ endif
+                    OR   $/ when not role.last()
 $/ endfor
                     )
                 AND
@@ -146,9 +132,7 @@ $/ endif
                     (
 $/ foreach role in tie.values
                         j.$role.columnName$ <> i.$role.columnName$
-$/ if not role.last()
-                    OR
-$/ endif
+                    OR   $/ when not role.last()
 $/ endfor
                     )
                 AND
@@ -170,22 +154,18 @@ $/ endif
     END
     INSERT INTO @inserted
     SELECT
-$/ if schema.METADATA
-        ISNULL(i.$tie.metadataColumnName$, 0),
-$/ endif
+        ISNULL(i.$tie.metadataColumnName$, 0),   $/ when schema.METADATA
         CASE
             WHEN p.$tie.identityColumnName$ is null
             THEN 'P' -- new posit
             WHEN a.$tie.identityColumnName$ is null
             THEN 'A' -- new assertion
         END,
-$/ if tie.isHistorized
-        ISNULL(i.$tie.changingColumnName$, @now),
-$/ endif
+        ISNULL(i.$tie.changingColumnName$, @now),   $/ when tie.isHistorized
         ISNULL(i.$tie.positingColumnName$, @now),
         ISNULL(i.$tie.reliabilityColumnName$, 1),
 $/ foreach role in tie.roles
-        i.$role.columnName$$/ if not role.last() ,$/ endif
+        i.$role.columnName$${not role.last() ? ","}$
 $/ endfor
     FROM
         inserted i
@@ -194,9 +174,7 @@ $/ endfor
     ON
 $/ foreach role in tie.roles
         p.$role.columnName$ = i.$role.columnName$
-$/ if not role.last()
-    AND
-$/ endif
+    AND   $/ when not role.last()
 $/ endfor
 $/ if tie.isHistorized
     AND
@@ -213,41 +191,29 @@ $/ endif
     AND
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-        i.$role.columnName$ is not null$/ if role.last() ;$/ endif
-$/ if not role.last()
-    AND
-$/ endif
+        i.$role.columnName$ is not null${role.last() ? ";"}$
+    AND   $/ when not role.last()
 $/ endfor
 $/ else
 $/ foreach role in tie.values
-        i.$role.columnName$ is not null$/ if role.last() ;$/ endif
-$/ if not role.last()
-    AND
-$/ endif
+        i.$role.columnName$ is not null${role.last() ? ";"}$
+    AND   $/ when not role.last()
 $/ endfor
 $/ endif
     INSERT INTO @inserted
     SELECT
-$/ if schema.METADATA
-        x.$tie.metadataColumnName$,
-$/ endif
+        x.$tie.metadataColumnName$,   $/ when schema.METADATA
         'X', -- existing data
-$/ if tie.isHistorized
-        x.$tie.changingColumnName$,
-$/ endif
+        x.$tie.changingColumnName$,   $/ when tie.isHistorized
         x.$tie.positingColumnName$,
         x.$tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
-        x.$role.columnName$$/ if not role.last() ,$/ endif
+        x.$role.columnName$${not role.last() ? ","}$
 $/ endfor
     FROM (
         SELECT
-$/ if schema.METADATA
-            a.$tie.metadataColumnName$,
-$/ endif
-$/ if tie.isHistorized
-            p.$tie.changingColumnName$,
-$/ endif
+            a.$tie.metadataColumnName$,   $/ when schema.METADATA
+            p.$tie.changingColumnName$,   $/ when tie.isHistorized
             a.$tie.positingColumnName$,
             a.$tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
@@ -265,9 +231,7 @@ $/ foreach role in tie.values
                     p.$role.columnName$,
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-                    p.$tie.changingColumnName$,
-$/ endif
+                    p.$tie.changingColumnName$,   $/ when tie.isHistorized
                     a.$tie.positingColumnName$
                 ORDER BY
                     a.$tie.reliabilityColumnName$ DESC
@@ -276,11 +240,11 @@ $/ endif
             SELECT DISTINCT
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                $role.columnName$$/ if not role.last() ,$/ endif
+                $role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.values
-                $role.columnName$$/ if not role.last() ,$/ endif
+                $role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ endif
             FROM
@@ -292,16 +256,12 @@ $/ endif
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
             p.$role.columnName$ = i.$role.columnName$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
 $/ else
 $/ foreach role in tie.values
             p.$role.columnName$ = i.$role.columnName$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
 $/ endif
         JOIN
@@ -335,49 +295,37 @@ $/ endif
             n.$tie.positingColumnName$ = x.$tie.positingColumnName$
     );
     DECLARE @retracted TABLE (
-$/ if schema.METADATA
-        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
         $tie.statementTypeColumnName$ char(1) not null,
-$/ if tie.isHistorized
-        $tie.changingColumnName$ $tie.timeRange$ not null,
-$/ endif
+        $tie.changingColumnName$ $tie.timeRange$ not null,   $/ when tie.isHistorized
         $tie.positingColumnName$ $schema.metadata.positingRange$ not null,
         $tie.reliabilityColumnName$ $schema.metadata.reliabilityRange$ not null,
 $/ foreach role in tie.roles
 $/ if role.knot
-        $role.columnName$ $role.knot.identity$ not null$/ if not role.last() ,$/ endif
+        $role.columnName$ $role.knot.identity$ not null${not role.last() ? ","}$
 $/ else
-        $role.columnName$ $role.entity.identity$ not null$/ if not role.last() ,$/ endif
+        $role.columnName$ $role.entity.identity$ not null${not role.last() ? ","}$
 $/ endif
 $/ endfor
     );
     INSERT INTO @retracted (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.statementTypeColumnName$,
-$/ if tie.isHistorized
-        $tie.changingColumnName$,
-$/ endif
+        $tie.changingColumnName$,   $/ when tie.isHistorized
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     )
     SELECT
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.statementTypeColumnName$,
-$/ if tie.isHistorized
-        $tie.changingColumnName$,
-$/ endif
+        $tie.changingColumnName$,   $/ when tie.isHistorized
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     FROM (
         DELETE a
@@ -396,16 +344,12 @@ $/ endfor
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
                 p.$role.columnName$ = a.$role.columnName$
-$/ if not role.last()
-            AND
-$/ endif
+            AND   $/ when not role.last()
 $/ endfor
 $/ else
 $/ foreach role in tie.values
                 p.$role.columnName$ = a.$role.columnName$
-$/ if not role.last()
-            AND
-$/ endif
+            AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $/ if tie.isHistorized
@@ -426,16 +370,12 @@ $/ endif
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
                 p.$role.columnName$ = a.$role.columnName$
-$/ if not role.last()
-            AND
-$/ endif
+            AND   $/ when not role.last()
 $/ endfor
 $/ else
 $/ foreach role in tie.values
                 p.$role.columnName$ = a.$role.columnName$
-$/ if not role.last()
-            AND
-$/ endif
+            AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $/ if tie.isHistorized
@@ -475,21 +415,13 @@ $/ if not tie.isAssertive
     )
     BEGIN --- (only run if necessary) ---
     DECLARE @updated TABLE (
-$/ if schema.METADATA
-        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
-$/ if tie.isHistorized
-        $tie.changingColumnName$ $tie.timeRange$ not null,
-$/ endif
+        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
+        $tie.changingColumnName$ $tie.timeRange$ not null,   $/ when tie.isHistorized
         $tie.positingColumnName$ $schema.metadata.positingRange$ not null,
         previous_$tie.positingColumnName$ $schema.metadata.positingRange$ not null,
         $tie.reliabilityColumnName$ $schema.metadata.reliabilityRange$ not null,
 $/ foreach role in tie.roles
-$/ if role.knot
-        $role.columnName$ $role.knot.identity$ not null,
-$/ else
-        $role.columnName$ $role.entity.identity$ not null,
-$/ endif
+        $role.columnName$ ${role.knot ? role.knot.identity : role.entity.identity}$ not null,
 $/ endfor
         primary key (
 $/ if tie.identifiers
@@ -501,38 +433,28 @@ $/ foreach role in tie.values
             $role.columnName$ asc,
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-            $tie.changingColumnName$ desc,
-$/ endif
+            $tie.changingColumnName$ desc,   $/ when tie.isHistorized
             $tie.positingColumnName$ desc
         )
     );
     INSERT INTO @updated (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
-$/ if tie.isHistorized
-        $tie.changingColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
+        $tie.changingColumnName$,   $/ when tie.isHistorized
         $tie.positingColumnName$,
         previous_$tie.positingColumnName$,
         $tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     )
     SELECT
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
-$/ if tie.isHistorized
-        $tie.changingColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
+        $tie.changingColumnName$,   $/ when tie.isHistorized
         $tie.positingColumnName$,
         previous_$tie.positingColumnName$,
         $tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     FROM (
         DELETE a
@@ -598,16 +520,14 @@ $/ endif
 $/ if tie.isHistorized and tie.isIdempotent
     -- the new rows that only restate the previous version, which are skipped, though what they correct is retracted
     DECLARE @skipped TABLE (
-$/ if schema.METADATA
-        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
         $tie.changingColumnName$ $tie.timeRange$ not null,
         $tie.positingColumnName$ $schema.metadata.positingRange$ not null,
 $/ foreach role in tie.roles
 $/ if role.knot
-        $role.columnName$ $role.knot.identity$ not null$/ if not role.last() ,$/ endif
+        $role.columnName$ $role.knot.identity$ not null${not role.last() ? ","}$
 $/ else
-        $role.columnName$ $role.entity.identity$ not null$/ if not role.last() ,$/ endif
+        $role.columnName$ $role.entity.identity$ not null${not role.last() ? ","}$
 $/ endif
 $/ endfor
     );
@@ -621,39 +541,33 @@ $/ endfor
     )
     BEGIN --- (only run if necessary) ---
     DECLARE @restated TABLE (
-$/ if schema.METADATA
-        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+        $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
         $tie.statementTypeColumnName$ char(1) not null,
         $tie.changingColumnName$ $tie.timeRange$ not null,
         $tie.positingColumnName$ $schema.metadata.positingRange$ not null,
         $tie.reliabilityColumnName$ $schema.metadata.reliabilityRange$ not null,
 $/ foreach role in tie.roles
 $/ if role.knot
-        $role.columnName$ $role.knot.identity$ not null$/ if not role.last() ,$/ endif
+        $role.columnName$ $role.knot.identity$ not null${not role.last() ? ","}$
 $/ else
-        $role.columnName$ $role.entity.identity$ not null$/ if not role.last() ,$/ endif
+        $role.columnName$ $role.entity.identity$ not null${not role.last() ? ","}$
 $/ endif
 $/ endfor
     );
     INSERT INTO @skipped (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.changingColumnName$,
         $tie.positingColumnName$,
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     )
     SELECT
-$/ if schema.METADATA
-        a.$tie.metadataColumnName$,
-$/ endif
+        a.$tie.metadataColumnName$,   $/ when schema.METADATA
         a.$tie.changingColumnName$,
         a.$tie.positingColumnName$,
 $/ foreach role in tie.roles
-        a.$role.columnName$$/ if not role.last() ,$/ endif
+        a.$role.columnName$${not role.last() ? ","}$
 $/ endfor
     FROM
         @inserted a
@@ -685,24 +599,20 @@ $/ endif
         a.$tie.reliabilityColumnName$ = 1
 $/ foreach role in tie.roles
     AND
-        a.$role.columnName$ = pre.$role.columnName$$/ if role.last() ;$/ endif
+        a.$role.columnName$ = pre.$role.columnName$${role.last() ? ";"}$
 $/ endfor
     INSERT INTO @restated (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.statementTypeColumnName$,
         $tie.changingColumnName$,
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$,
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     )
     SELECT
-$/ if schema.METADATA
-        x.$tie.metadataColumnName$,
-$/ endif
+        x.$tie.metadataColumnName$,   $/ when schema.METADATA
         CASE
             WHEN x.previous_$tie.positingColumnName$ < x.$tie.positingColumnName$ THEN 'D' -- physical delete
             ELSE 'A' -- logical delete
@@ -714,7 +624,7 @@ $/ endif
         END,
         0, -- quench the existing restatements
 $/ foreach role in tie.roles
-        x.$role.columnName$$/ if not role.last() ,$/ endif
+        x.$role.columnName$${not role.last() ? ","}$
 $/ endfor
     FROM (
         DELETE a
@@ -748,9 +658,7 @@ $/ endif
         WHERE
 $/ foreach role in tie.roles
             a.$role.columnName$ = pre.$role.columnName$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
     ) x
     WHERE
@@ -773,9 +681,7 @@ $/ endfor
     ON
 $/ foreach role in tie.roles
         p.$role.columnName$ = i.$role.columnName$
-$/ if not role.last()
-    AND
-$/ endif
+    AND   $/ when not role.last()
 $/ endfor
     AND
         p.$tie.changingColumnName$ = i.$tie.changingColumnName$
@@ -791,19 +697,15 @@ $/ endif
     -- add the retractions
     INSERT INTO @inserted SELECT * FROM @retracted;
     INSERT INTO [$tie.capsule$].[$tie.positName$] (
-$/ if tie.isHistorized
-        $tie.changingColumnName$,
-$/ endif
+        $tie.changingColumnName$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     )
     SELECT DISTINCT -- a posit stated at several positing times is made once
-$/ if tie.isHistorized
-        $tie.changingColumnName$,
-$/ endif
+        $tie.changingColumnName$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
-        $role.columnName$$/ if not role.last() ,$/ endif
+        $role.columnName$${not role.last() ? ","}$
 $/ endfor
     FROM
         @inserted
@@ -820,9 +722,7 @@ $/ if not tie.isAssertive
     ON
 $/ foreach role in tie.roles
         p.$role.columnName$ = u.$role.columnName$
-$/ if not role.last()
-    AND
-$/ endif
+    AND   $/ when not role.last()
 $/ endfor
 $/ if tie.isHistorized
     AND
@@ -836,17 +736,13 @@ $/ endif
         a.$tie.positingColumnName$ = u.$tie.positingColumnName$;
 $/ endif
     INSERT INTO [$tie.capsule$].[$tie.annexName$] (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.identityColumnName$,
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        v.$tie.metadataColumnName$,
-$/ endif
+        v.$tie.metadataColumnName$,   $/ when schema.METADATA
         p.$tie.identityColumnName$,
         v.$tie.positingColumnName$,
         v.$tie.reliabilityColumnName$
@@ -857,9 +753,7 @@ $/ endif
     ON
 $/ foreach role in tie.roles
         p.$role.columnName$ = v.$role.columnName$
-$/ if not role.last()
-    AND
-$/ endif
+    AND   $/ when not role.last()
 $/ endfor
 $/ if tie.isHistorized
     AND
@@ -876,31 +770,23 @@ $/ endif
     -- that has other values (a correction), so that one posit at a time is asserted; also when the assertion is a
     -- restatement that an idempotent tie skips
     INSERT INTO [$tie.capsule$].[$tie.annexName$] (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.identityColumnName$,
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        v.$tie.metadataColumnName$,
-$/ endif
+        v.$tie.metadataColumnName$,   $/ when schema.METADATA
         e.$tie.identityColumnName$,
         v.$tie.positingColumnName$,
         0
     FROM (
         SELECT
-$/ if schema.METADATA
-            n.$tie.metadataColumnName$,
-$/ endif
-$/ if tie.isHistorized
-            n.$tie.changingColumnName$,
-$/ endif
+            n.$tie.metadataColumnName$,   $/ when schema.METADATA
+            n.$tie.changingColumnName$,   $/ when tie.isHistorized
             n.$tie.positingColumnName$,
 $/ foreach role in tie.roles
-            n.$role.columnName$$/ if not role.last() ,$/ endif
+            n.$role.columnName$${not role.last() ? ","}$
 $/ endfor
         FROM
             @inserted n
@@ -911,13 +797,11 @@ $/ endfor
 $/ if tie.isHistorized and tie.isIdempotent
         UNION ALL
         SELECT
-$/ if schema.METADATA
-            k.$tie.metadataColumnName$,
-$/ endif
+            k.$tie.metadataColumnName$,   $/ when schema.METADATA
             k.$tie.changingColumnName$,
             k.$tie.positingColumnName$,
 $/ foreach role in tie.roles
-            k.$role.columnName$$/ if not role.last() ,$/ endif
+            k.$role.columnName$${not role.last() ? ","}$
 $/ endfor
         FROM
             @skipped k
@@ -927,7 +811,7 @@ $/ endif
         SELECT TOP 1
             p.$tie.identityColumnName$,
 $/ foreach role in tie.values
-            p.$role.columnName$$/ if not role.last() ,$/ endif
+            p.$role.columnName$${not role.last() ? ","}$
 $/ endfor
         FROM
             [$tie.capsule$].[$tie.positName$] p
@@ -962,9 +846,7 @@ $/ endif
     WHERE (
 $/ foreach role in tie.values
         e.$role.columnName$ <> v.$role.columnName$
-$/ if not role.last()
-    OR
-$/ endif
+    OR   $/ when not role.last()
 $/ endfor
     )
     AND NOT EXISTS ( -- not if it has an assertion at the positing time already
@@ -991,12 +873,8 @@ BEGIN
     DECLARE @now $schema.metadata.chronon$;
     SET @now = $schema.metadata.now$;
     INSERT INTO [$tie.capsule$].[$tie.name$] (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
-$/ if tie.isHistorized
-        $tie.changingColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
+        $tie.changingColumnName$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
         $role.columnName$,
 $/ endfor
@@ -1004,12 +882,8 @@ $/ endfor
         $tie.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        i.$tie.metadataColumnName$,
-$/ endif
-$/ if tie.isHistorized
-        i.$tie.changingColumnName$,
-$/ endif
+        i.$tie.metadataColumnName$,   $/ when schema.METADATA
+        i.$tie.changingColumnName$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
         ISNULL(i.$role.columnName$, [$role.name$].$role.knot.identityColumnName$),
@@ -1026,7 +900,7 @@ $/ foreach role in tie.knotRoles
     LEFT JOIN
         [$role.knot.capsule$].[$role.knot.name$] [$role.name$]
     ON
-        [$role.name$].$role.knot.valueColumnName$ = i.$role.knotValueColumnName$$/ if role.last() ;$/ endif
+        [$role.name$].$role.knot.valueColumnName$ = i.$role.knotValueColumnName$${role.last() ? ";"}$
 $/ endfor
 $/ else
         inserted i;
@@ -1047,9 +921,7 @@ BEGIN
     -- whether a column is set is asked once, here: with UPDATE() in the statements below, which read inserted and
     -- deleted, SQL Server 2014 used gigabytes of memory to create a trigger like this one, and could run out
     DECLARE @updated_$tie.positingColumnName$ bit = CASE WHEN UPDATE($tie.positingColumnName$) THEN 1 ELSE 0 END;
-$/ if tie.isHistorized
-    DECLARE @updated_$tie.changingColumnName$ bit = CASE WHEN UPDATE($tie.changingColumnName$) THEN 1 ELSE 0 END;
-$/ endif
+    DECLARE @updated_$tie.changingColumnName$ bit = CASE WHEN UPDATE($tie.changingColumnName$) THEN 1 ELSE 0 END;   $/ when tie.isHistorized
 $/ foreach role in tie.knotRoles
     DECLARE @updated_$role.knotValueColumnName$ bit = CASE WHEN UPDATE($role.knotValueColumnName$) THEN 1 ELSE 0 END;
 $/ endfor
@@ -1061,23 +933,17 @@ $/ foreach role in tie.identifiers
 $/ endfor
     -- a value set to null retracts the shown posit
     INSERT INTO [$tie.capsule$].[$tie.annexName$] (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.identityColumnName$,
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        i.$tie.metadataColumnName$,
-$/ endif
+        i.$tie.metadataColumnName$,   $/ when schema.METADATA
         i.$tie.identityColumnName$,
         cast(ISNULL(CASE
             WHEN @updated_$tie.positingColumnName$ = 1 THEN i.$tie.positingColumnName$
-$/ if tie.isHistorized
-            WHEN @updated_$tie.changingColumnName$ = 1 THEN i.$tie.changingColumnName$
-$/ endif
+            WHEN @updated_$tie.changingColumnName$ = 1 THEN i.$tie.changingColumnName$   $/ when tie.isHistorized
         END, @now) as $schema.metadata.positingRange$),
         0
     FROM
@@ -1097,19 +963,13 @@ $/ if role.knot
 $/ else
         i.$role.columnName$ is null
 $/ endif
-$/ if not role.last()
-    OR
-$/ endif
+    OR   $/ when not role.last()
 $/ endfor
     );
     -- the other rows are statements, unless they leave everything as it is
     INSERT INTO [$tie.capsule$].[$tie.name$] (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
-$/ if tie.isHistorized
-        $tie.changingColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
+        $tie.changingColumnName$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
         $role.columnName$,
 $/ endfor
@@ -1117,9 +977,7 @@ $/ endfor
         $tie.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        i.$tie.metadataColumnName$,
-$/ endif
+        i.$tie.metadataColumnName$,   $/ when schema.METADATA
 $/ if tie.isHistorized
         cast(CASE
             WHEN @updated_$tie.changingColumnName$ = 1 THEN i.$tie.changingColumnName$
@@ -1169,9 +1027,7 @@ $/ endif
     AND
 $/ endfor
         ( -- a statement that leaves everything as it is states nothing
-$/ if tie.isHistorized
-            @updated_$tie.changingColumnName$ = 1 OR
-$/ endif
+            @updated_$tie.changingColumnName$ = 1 OR   $/ when tie.isHistorized
             @updated_$tie.positingColumnName$ = 1 OR
             NOT EXISTS (
                 SELECT TOP 1
@@ -1206,17 +1062,13 @@ BEGIN
     DECLARE @now $schema.metadata.chronon$;
     SET @now = $schema.metadata.now$;
     INSERT INTO [$tie.capsule$].[$tie.annexName$] (
-$/ if schema.METADATA
-        $tie.metadataColumnName$,
-$/ endif
+        $tie.metadataColumnName$,   $/ when schema.METADATA
         $tie.identityColumnName$,
         $tie.positingColumnName$,
         $tie.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        d.$tie.metadataColumnName$,
-$/ endif
+        d.$tie.metadataColumnName$,   $/ when schema.METADATA
         d.$tie.identityColumnName$,
         @now,
         0

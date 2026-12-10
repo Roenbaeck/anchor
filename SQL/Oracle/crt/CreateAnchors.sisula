@@ -19,9 +19,7 @@ BEGIN
     EXECUTE IMMEDIATE q'[
         CREATE TABLE $anchor.qualifier$$anchor.name$ (
             $anchor.identityColumnName$ $/ if anchor.isGenerator $anchor.identity$ default $anchor.qualifier$$anchor.identitySequenceName$.nextval not null, $/ else $anchor.identity$ not null,$/ endif
-$/ if schema.METADATA
-            $anchor.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+            $anchor.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
             constraint pk$anchor.name$ primary key (
                 $anchor.identityColumnName$
             )

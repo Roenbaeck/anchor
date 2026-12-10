@@ -75,9 +75,7 @@ DECLARE
     _positing $schema.metadata.positingRange$;
     _reliability $schema.metadata.reliabilityRange$;
     _held $schema.metadata.reliabilityRange$;
-$/ if tie.isHistorized
-    _changing $tie.timeRange$;
-$/ endif
+    _changing $tie.timeRange$;   $/ when tie.isHistorized
     _posit $tie.identity$;
     _other $tie.identity$;
     _following $tie.identity$;
@@ -86,9 +84,7 @@ BEGIN
     _positor := coalesce(NEW."$tie.positorColumnName$", 0);
     _positing := coalesce(NEW."$tie.positingColumnName$", _now);
     _reliability := coalesce(NEW."$tie.reliabilityColumnName$", 1);
-$/ if tie.isHistorized
-    _changing := coalesce(NEW."$tie.changingColumnName$", _now);
-$/ endif
+    _changing := coalesce(NEW."$tie.changingColumnName$", _now);   $/ when tie.isHistorized
     -- the posit, if there is one
     SELECT
         p."$tie.identityColumnName$"
@@ -126,9 +122,7 @@ $/ endif
 $/ foreach role in tie.roles
             NEW."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-            _changing,
-$/ endif
+            _changing,   $/ when tie.isHistorized
             _positor, _positing);
     END IF;
 $/ if schema.DECISIVENESS
@@ -156,9 +150,7 @@ $/ endif
             NOT (
 $/ foreach role in tie.values
                 p."$role.columnName$" = NEW."$role.columnName$"
-$/ if not role.last()
-                AND
-$/ endif
+                AND   $/ when not role.last()
 $/ endfor
             )
         AND
@@ -172,9 +164,7 @@ $/ endfor
 $/ foreach role in tie.roles
             NEW."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-            _changing,
-$/ endif
+            _changing,   $/ when tie.isHistorized
             _positor, _positing);
     END IF;
 $/ endif
@@ -204,18 +194,14 @@ $/ endif
             RETURN NULL;
         END IF;
         INSERT INTO $tie.capsule$."$tie.annexName$" (
-$/ if schema.METADATA
-            "$tie.metadataColumnName$",
-$/ endif
+            "$tie.metadataColumnName$",   $/ when schema.METADATA
             "$tie.identityColumnName$",
             "$tie.positorColumnName$",
             "$tie.positingColumnName$",
             "$tie.reliabilityColumnName$"
         )
         VALUES (
-$/ if schema.METADATA
-            coalesce(NEW."$tie.metadataColumnName$", 0),
-$/ endif
+            coalesce(NEW."$tie.metadataColumnName$", 0),   $/ when schema.METADATA
             _posit,
             _positor,
             _positing,
@@ -250,27 +236,21 @@ $/ endif
             NOT (
 $/ foreach role in tie.values
                 p."$role.columnName$" = NEW."$role.columnName$"
-$/ if not role.last()
-                AND
-$/ endif
+                AND   $/ when not role.last()
 $/ endfor
             )
         AND
             $tie.capsule$."ie_$tie.name$"(p."$tie.identityColumnName$", _positor, _positing)
     LOOP
         INSERT INTO $tie.capsule$."$tie.annexName$" (
-$/ if schema.METADATA
-            "$tie.metadataColumnName$",
-$/ endif
+            "$tie.metadataColumnName$",   $/ when schema.METADATA
             "$tie.identityColumnName$",
             "$tie.positorColumnName$",
             "$tie.positingColumnName$",
             "$tie.reliabilityColumnName$"
         )
         VALUES (
-$/ if schema.METADATA
-            coalesce(NEW."$tie.metadataColumnName$", 0),
-$/ endif
+            coalesce(NEW."$tie.metadataColumnName$", 0),   $/ when schema.METADATA
             _other,
             _positor,
             _positing,
@@ -289,7 +269,7 @@ $/ if tie.isIdempotent or not tie.isRestatable
         FROM (
             SELECT
 $/ foreach role in tie.roles
-                p."$role.columnName$"$/ if not role.last() ,$/ endif
+                p."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
             FROM
                 $tie.capsule$."$tie.positName$" p
@@ -317,9 +297,7 @@ $/ endif
         WHERE
 $/ foreach role in tie.roles
             pre."$role.columnName$" = NEW."$role.columnName$"
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
     ) THEN
 $/ if tie.isIdempotent
@@ -375,18 +353,14 @@ $/ endfor
 $/ if tie.isIdempotent
         -- (an idempotent tie retracts it)
         INSERT INTO $tie.capsule$."$tie.annexName$" (
-$/ if schema.METADATA
-            "$tie.metadataColumnName$",
-$/ endif
+            "$tie.metadataColumnName$",   $/ when schema.METADATA
             "$tie.identityColumnName$",
             "$tie.positorColumnName$",
             "$tie.positingColumnName$",
             "$tie.reliabilityColumnName$"
         )
         VALUES (
-$/ if schema.METADATA
-            coalesce(NEW."$tie.metadataColumnName$", 0),
-$/ endif
+            coalesce(NEW."$tie.metadataColumnName$", 0),   $/ when schema.METADATA
             _following,
             _positor,
             _positing,
@@ -409,11 +383,7 @@ $/ endif
 $/ foreach role in tie.roles
             "$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-            "$tie.changingColumnName$"
-$/ else
-            "$tie.identityColumnName$"
-$/ endif
+            "${tie.isHistorized ? tie.changingColumnName : tie.identityColumnName}$"
         )
         VALUES (
 $/ foreach role in tie.roles
@@ -428,18 +398,14 @@ $/ endif
         RETURNING "$tie.identityColumnName$" INTO _posit;
     END IF;
     INSERT INTO $tie.capsule$."$tie.annexName$" (
-$/ if schema.METADATA
-        "$tie.metadataColumnName$",
-$/ endif
+        "$tie.metadataColumnName$",   $/ when schema.METADATA
         "$tie.identityColumnName$",
         "$tie.positorColumnName$",
         "$tie.positingColumnName$",
         "$tie.reliabilityColumnName$"
     )
     VALUES (
-$/ if schema.METADATA
-        coalesce(NEW."$tie.metadataColumnName$", 0),
-$/ endif
+        coalesce(NEW."$tie.metadataColumnName$", 0),   $/ when schema.METADATA
         _posit,
         _positor,
         _positing,
@@ -464,9 +430,7 @@ $/ if tie.identifiers and tie.values
         WHERE
 $/ foreach role in tie.identifiers
             p."$role.columnName$" = NEW."$role.columnName$"
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
 $/ if tie.isHistorized
         AND
@@ -480,9 +444,7 @@ $/ endif
 $/ foreach role in tie.roles
             NEW."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-            _changing,
-$/ endif
+            _changing,   $/ when tie.isHistorized
             _positor, _positing);
     END IF;
 $/ endif
@@ -505,23 +467,17 @@ DECLARE
     _now $schema.metadata.chronon$ := $schema.metadata.now$::$schema.metadata.chronon$;
 BEGIN
     INSERT INTO $tie.capsule$."$tie.name$" (
-$/ if schema.METADATA
-        "$tie.metadataColumnName$",
-$/ endif
+        "$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
         "$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-        "$tie.changingColumnName$",
-$/ endif
+        "$tie.changingColumnName$",   $/ when tie.isHistorized
         "$tie.positorColumnName$",
         "$tie.positingColumnName$",
         "$tie.reliabilityColumnName$"
     )
     VALUES (
-$/ if schema.METADATA
-        NEW."$tie.metadataColumnName$",
-$/ endif
+        NEW."$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
         coalesce(NEW."$role.columnName$", (
@@ -537,9 +493,7 @@ $/ else
         NEW."$role.columnName$",
 $/ endif
 $/ endfor
-$/ if tie.isHistorized
-        coalesce(NEW."$tie.changingColumnName$", _now),
-$/ endif
+        coalesce(NEW."$tie.changingColumnName$", _now),   $/ when tie.isHistorized
         coalesce(NEW."$tie.positorColumnName$", NEW."$schema.metadata.positorSuffix$", 0),
         coalesce(NEW."$tie.positingColumnName$", _now),
         coalesce(NEW."$tie.reliabilityColumnName$", 1)
@@ -608,9 +562,7 @@ $/ else
         NEW."$role.columnName$" IS DISTINCT FROM OLD."$role.columnName$" OR
 $/ endif
 $/ endfor
-$/ if tie.isHistorized
-        NEW."$tie.changingColumnName$" IS DISTINCT FROM OLD."$tie.changingColumnName$" OR
-$/ endif
+        NEW."$tie.changingColumnName$" IS DISTINCT FROM OLD."$tie.changingColumnName$" OR   $/ when tie.isHistorized
         NEW."$tie.positingColumnName$" IS DISTINCT FROM OLD."$tie.positingColumnName$" OR
         NEW."$tie.reliabilityColumnName$" IS DISTINCT FROM OLD."$tie.reliabilityColumnName$"
     THEN
@@ -621,9 +573,7 @@ $/ if role.knot
 $/ else
             NEW."$role.columnName$" IS NOT NULL
 $/ endif
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
         THEN
 $/ if not schema.DECISIVENESS
@@ -636,15 +586,11 @@ $/ if role.knot
 $/ else
                 NEW."$role.columnName$" IS DISTINCT FROM OLD."$role.columnName$"
 $/ endif
-$/ if not role.last()
-                OR
-$/ endif
+                OR   $/ when not role.last()
 $/ endfor
             ) THEN
                 INSERT INTO $tie.capsule$."$tie.name$" (
-$/ if schema.METADATA
-                    "$tie.metadataColumnName$",
-$/ endif
+                    "$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
                     "$role.columnName$",
 $/ endfor
@@ -653,9 +599,7 @@ $/ endfor
                     "$tie.reliabilityColumnName$"
                 )
                 VALUES (
-$/ if schema.METADATA
-                    NEW."$tie.metadataColumnName$",
-$/ endif
+                    NEW."$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
                     OLD."$role.columnName$",
 $/ endfor
@@ -667,23 +611,17 @@ $/ endfor
 $/ endif
 $/ endif
             INSERT INTO $tie.capsule$."$tie.name$" (
-$/ if schema.METADATA
-                "$tie.metadataColumnName$",
-$/ endif
+                "$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
                 "$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-                "$tie.changingColumnName$",
-$/ endif
+                "$tie.changingColumnName$",   $/ when tie.isHistorized
                 "$tie.positorColumnName$",
                 "$tie.positingColumnName$",
                 "$tie.reliabilityColumnName$"
             )
             VALUES (
-$/ if schema.METADATA
-                NEW."$tie.metadataColumnName$",
-$/ endif
+                NEW."$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
 $/ if role.knot
                 _$role.name$,
@@ -702,9 +640,7 @@ $/ if role.knot
 $/ else
                         NEW."$role.columnName$" = OLD."$role.columnName$"
 $/ endif
-$/ if not role.last()
-                    AND
-$/ endif
+                    AND   $/ when not role.last()
 $/ endfor
                     THEN NEW."$tie.changingColumnName$"
                     ELSE _now
@@ -717,29 +653,21 @@ $/ endif
         ELSE
             -- logical delete by setting a value to null: the shown version is retracted
             INSERT INTO $tie.capsule$."$tie.name$" (
-$/ if schema.METADATA
-                "$tie.metadataColumnName$",
-$/ endif
+                "$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
                 "$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-                "$tie.changingColumnName$",
-$/ endif
+                "$tie.changingColumnName$",   $/ when tie.isHistorized
                 "$tie.positorColumnName$",
                 "$tie.positingColumnName$",
                 "$tie.reliabilityColumnName$"
             )
             VALUES (
-$/ if schema.METADATA
-                NEW."$tie.metadataColumnName$",
-$/ endif
+                NEW."$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
                 OLD."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-                OLD."$tie.changingColumnName$",
-$/ endif
+                OLD."$tie.changingColumnName$",   $/ when tie.isHistorized
                 _positor,
                 _positing,
                 0
@@ -767,29 +695,21 @@ DECLARE
 BEGIN
     -- what is shown is retracted
     INSERT INTO $tie.capsule$."$tie.name$" (
-$/ if schema.METADATA
-        "$tie.metadataColumnName$",
-$/ endif
+        "$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
         "$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-        "$tie.changingColumnName$",
-$/ endif
+        "$tie.changingColumnName$",   $/ when tie.isHistorized
         "$tie.positorColumnName$",
         "$tie.positingColumnName$",
         "$tie.reliabilityColumnName$"
     )
     VALUES (
-$/ if schema.METADATA
-        OLD."$tie.metadataColumnName$",
-$/ endif
+        OLD."$tie.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach role in tie.roles
         OLD."$role.columnName$",
 $/ endfor
-$/ if tie.isHistorized
-        OLD."$tie.changingColumnName$",
-$/ endif
+        OLD."$tie.changingColumnName$",   $/ when tie.isHistorized
         coalesce(OLD."$tie.positorColumnName$", OLD."$schema.metadata.positorSuffix$", 0),
         _now,
         0

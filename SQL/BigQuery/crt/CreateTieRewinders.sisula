@@ -3,6 +3,22 @@
 -- CRT rewinders over changing and positing time with positor-aware annex selection: the view of the positor given,
 -- or of all of them for null.
 --
+$/ define selectedColumns
+    a.`$tie.metadataColumnName$`,   $/ when schema.METADATA
+    p.`$tie.identityColumnName$`,
+$/ foreach role in tie.roles
+    p.`$role.columnName$`,
+$/ endfor
+    p.`$tie.changingColumnName$`,   $/ when tie.isHistorized
+    a.`$tie.positingColumnName$`,
+    a.`$tie.positorColumnName$`,
+    a.`$tie.reliabilityColumnName$`,
+    CASE
+        WHEN a.`$tie.reliabilityColumnName$` > $schema.metadata.deleteReliability$ THEN '+'
+        WHEN a.`$tie.reliabilityColumnName$` = $schema.metadata.deleteReliability$ THEN '?'
+        ELSE '-'
+    END AS `$tie.assertionColumnName$`
+$/ enddefine
 $/ foreach tie in schema.ties
 $/ if tie.isHistorized
 CREATE OR REPLACE TABLE FUNCTION $tie.capsule$.`r$tie.positName$` (
@@ -43,9 +59,7 @@ CREATE OR REPLACE TABLE FUNCTION $tie.capsule$.`r$tie.annexName$` (
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    `$tie.metadataColumnName$`,
-$/ endif
+    `$tie.metadataColumnName$`,   $/ when schema.METADATA
     `$tie.identityColumnName$`,
     `$tie.positingColumnName$`,
     `$tie.positorColumnName$`,
@@ -63,31 +77,12 @@ WHERE
 ;
 CREATE OR REPLACE TABLE FUNCTION $tie.capsule$.`r$tie.name$` (
     positor $schema.metadata.positorRange$,
-$/ if tie.isHistorized
-    changingTimepoint $tie.timeRange$,
-$/ endif
+    changingTimepoint $tie.timeRange$,   $/ when tie.isHistorized
     positingTimepoint $schema.metadata.positingRange$
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    a.`$tie.metadataColumnName$`,
-$/ endif
-    p.`$tie.identityColumnName$`,
-$/ foreach role in tie.roles
-    p.`$role.columnName$`,
-$/ endfor
-$/ if tie.isHistorized
-    p.`$tie.changingColumnName$`,
-$/ endif
-    a.`$tie.positingColumnName$`,
-    a.`$tie.positorColumnName$`,
-    a.`$tie.reliabilityColumnName$`,
-    CASE
-        WHEN a.`$tie.reliabilityColumnName$` > $schema.metadata.deleteReliability$ THEN '+'
-        WHEN a.`$tie.reliabilityColumnName$` = $schema.metadata.deleteReliability$ THEN '?'
-        ELSE '-'
-    END AS `$tie.assertionColumnName$`
+$/ use selectedColumns
 FROM
 $/ if tie.isHistorized
     $tie.capsule$.`r$tie.positName$`(changingTimepoint) p $--$
@@ -111,31 +106,12 @@ QUALIFY
 ;
 CREATE OR REPLACE TABLE FUNCTION $tie.capsule$.`f$tie.name$` (
     positor $schema.metadata.positorRange$,
-$/ if tie.isHistorized
-    changingTimepoint $tie.timeRange$,
-$/ endif
+    changingTimepoint $tie.timeRange$,   $/ when tie.isHistorized
     positingTimepoint $schema.metadata.positingRange$
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    a.`$tie.metadataColumnName$`,
-$/ endif
-    p.`$tie.identityColumnName$`,
-$/ foreach role in tie.roles
-    p.`$role.columnName$`,
-$/ endfor
-$/ if tie.isHistorized
-    p.`$tie.changingColumnName$`,
-$/ endif
-    a.`$tie.positingColumnName$`,
-    a.`$tie.positorColumnName$`,
-    a.`$tie.reliabilityColumnName$`,
-    CASE
-        WHEN a.`$tie.reliabilityColumnName$` > $schema.metadata.deleteReliability$ THEN '+'
-        WHEN a.`$tie.reliabilityColumnName$` = $schema.metadata.deleteReliability$ THEN '?'
-        ELSE '-'
-    END AS `$tie.assertionColumnName$`
+$/ use selectedColumns
 FROM
 $/ if tie.isHistorized
     $tie.capsule$.`f$tie.positName$`(changingTimepoint) p $--$

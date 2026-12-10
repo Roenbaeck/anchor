@@ -44,7 +44,7 @@ $/ endif
 $/ endif
     [$key.of$].$key.identityColumnName$,
 $/ foreach column in key.columns
-    [$column.alias$].$column.source$ AS $column.name$$/ if not column.last() ,$/ endif
+    [$column.alias$].$column.source$ AS $column.name$${not column.last() ? ","}$
 $/ endfor
 FROM
 $/ if key.perspective
@@ -97,7 +97,7 @@ $/ endif
 $/ endif
     [$key.of$].$key.identityColumnName$,
 $/ foreach column in key.columns
-    [$column.alias$].$column.source$ AS $column.name$$/ if not column.last() ,$/ endif
+    [$column.alias$].$column.source$ AS $column.name$${not column.last() ? ","}$
 $/ endfor
 FROM
 $/ if key.perspective
@@ -141,9 +141,7 @@ SELECT
     '$key.name$' AS Construct,
     'duplicate natural key' AS Violation,
     CONCAT(
-$/ if schema.CRT
-        '$schema.metadata.positorSuffix$=', d.$schema.metadata.positorSuffix$, ', ',
-$/ endif
+        '$schema.metadata.positorSuffix$=', d.$schema.metadata.positorSuffix$, ', ',   $/ when schema.CRT
 $/ foreach match in key.matches
 $/ if match.isChecksum
         '$match.name$=', CONVERT(varchar(max), d.$match.name$, 1)$/ if not match.last() , ', ',$/ endif
@@ -155,9 +153,7 @@ $/ endfor
     d.Occurrences
 FROM (
     SELECT
-$/ if schema.CRT
-        $schema.metadata.positorSuffix$,
-$/ endif
+        $schema.metadata.positorSuffix$,   $/ when schema.CRT
 $/ foreach match in key.matches
         $match.name$,
 $/ endfor
@@ -166,17 +162,13 @@ $/ endfor
         [$key.capsule$].[$key.name$]
     WHERE
 $/ foreach match in key.matches
-$/ if not match.first()
-    AND
-$/ endif
+    AND   $/ when not match.first()
         $match.name$ is not null
 $/ endfor
     GROUP BY
-$/ if schema.CRT
-        $schema.metadata.positorSuffix$,
-$/ endif
+        $schema.metadata.positorSuffix$,   $/ when schema.CRT
 $/ foreach match in key.matches
-        $match.name$$/ if not match.last() ,$/ endif
+        $match.name$${not match.last() ? ","}$
 $/ endfor
     HAVING
         COUNT(DISTINCT $key.identityColumnName$) > 1
@@ -186,25 +178,19 @@ SELECT
     '$key.name$',
     'more than one natural key',
     CONCAT(
-$/ if schema.CRT
-        '$schema.metadata.positorSuffix$=', d.$schema.metadata.positorSuffix$, ', ',
-$/ endif
+        '$schema.metadata.positorSuffix$=', d.$schema.metadata.positorSuffix$, ', ',   $/ when schema.CRT
         '$key.identityColumnName$=', d.$key.identityColumnName$
     ),
     d.Occurrences
 FROM (
     SELECT
-$/ if schema.CRT
-        $schema.metadata.positorSuffix$,
-$/ endif
+        $schema.metadata.positorSuffix$,   $/ when schema.CRT
         $key.identityColumnName$,
         COUNT(*) AS Occurrences
     FROM
         [$key.capsule$].[$key.name$]
     GROUP BY
-$/ if schema.CRT
-        $schema.metadata.positorSuffix$,
-$/ endif
+        $schema.metadata.positorSuffix$,   $/ when schema.CRT
         $key.identityColumnName$
     HAVING
         COUNT(*) > 1
@@ -219,25 +205,19 @@ IF Object_ID('$key.capsule$.$key.tableName$', 'U') IS NOT NULL
 DROP TABLE [$key.capsule$].[$key.tableName$];
 GO
 CREATE TABLE [$key.capsule$].[$key.tableName$] (
-$/ if schema.CRT
-    $schema.metadata.positorSuffix$ $schema.metadata.positorRange$ not null,
-$/ endif
+    $schema.metadata.positorSuffix$ $schema.metadata.positorRange$ not null,   $/ when schema.CRT
     $key.identityColumnName$ $key.identity$ not null,
 $/ foreach column in key.columns
     $column.name$ $column.type$ not null,
 $/ endfor
     constraint pk$key.tableName$ primary key (
-$/ if schema.CRT
-        $schema.metadata.positorSuffix$,
-$/ endif
+        $schema.metadata.positorSuffix$,   $/ when schema.CRT
         $key.identityColumnName$
     ),
     constraint uq$key.tableName$ unique (
-$/ if schema.CRT
-        $schema.metadata.positorSuffix$,
-$/ endif
+        $schema.metadata.positorSuffix$,   $/ when schema.CRT
 $/ foreach match in key.matches
-        $match.name$$/ if not match.last() ,$/ endif
+        $match.name$${not match.last() ? ","}$
 $/ endfor
     )
 );
@@ -252,29 +232,23 @@ BEGIN
     BEGIN TRANSACTION;
     DELETE FROM [$key.capsule$].[$key.tableName$];
     INSERT INTO [$key.capsule$].[$key.tableName$] (
-$/ if schema.CRT
-        $schema.metadata.positorSuffix$,
-$/ endif
+        $schema.metadata.positorSuffix$,   $/ when schema.CRT
         $key.identityColumnName$,
 $/ foreach column in key.columns
-        $column.name$$/ if not column.last() ,$/ endif
+        $column.name$${not column.last() ? ","}$
 $/ endfor
     )
     SELECT
-$/ if schema.CRT
-        $schema.metadata.positorSuffix$,
-$/ endif
+        $schema.metadata.positorSuffix$,   $/ when schema.CRT
         $key.identityColumnName$,
 $/ foreach column in key.columns
-        $column.name$$/ if not column.last() ,$/ endif
+        $column.name$${not column.last() ? ","}$
 $/ endfor
     FROM
         [$key.capsule$].[$key.name$]
     WHERE
 $/ foreach match in key.matches
-$/ if not match.first()
-    AND
-$/ endif
+    AND   $/ when not match.first()
         $match.name$ is not null
 $/ endfor
     ;

@@ -17,14 +17,10 @@ BEGIN
     CREATE VIEW [$knot.capsule$].[$knot.name$] WITH SCHEMABINDING
     AS
     SELECT
-$/ if schema.METADATA
-        v.$knot.metadataColumnName$,
-$/ endif
+        v.$knot.metadataColumnName$,   $/ when schema.METADATA
         i.$knot.identityColumnName$,
         v.$knot.equivalentColumnName$,
-$/ if knot.hasChecksum
-        v.$knot.checksumColumnName$,
-$/ endif
+        v.$knot.checksumColumnName$,   $/ when knot.hasChecksum
         v.$knot.valueColumnName$
     FROM
         [$knot.capsule$].[$knot.identityName$] i
@@ -43,14 +39,10 @@ BEGIN
     )
     RETURNS TABLE WITH SCHEMABINDING AS RETURN
     SELECT
-$/ if schema.METADATA
-        $knot.metadataColumnName$,
-$/ endif
+        $knot.metadataColumnName$,   $/ when schema.METADATA
         $knot.identityColumnName$,
         $knot.equivalentColumnName$,
-$/ if knot.hasChecksum
-        $knot.checksumColumnName$,
-$/ endif
+        $knot.checksumColumnName$,   $/ when knot.hasChecksum
         $knot.valueColumnName$
     FROM
         [$knot.capsule$].[$knot.name$]

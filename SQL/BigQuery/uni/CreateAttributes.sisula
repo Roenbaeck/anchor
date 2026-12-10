@@ -12,26 +12,16 @@ $/ if attribute.isHistorized and not attribute.isKnotted
 -- Historized attribute table -----------------------------------------------------------------------------------------
 -- $attribute.name$ table (on $attribute.parent.name$)
 -----------------------------------------------------------------------------------------------------------------------
-$/ if attribute.hasChecksum
--- the checksum is FARM_FINGERPRINT of the value, which the load fills in: a column cannot be computed from another
-$/ endif
+-- the checksum is FARM_FINGERPRINT of the value, which the load fills in: a column cannot be computed from another   $/ when attribute.hasChecksum
 CREATE TABLE IF NOT EXISTS $attribute.capsule$.`$attribute.name$` (
     `$attribute.entityReferenceName$` $attribute.parent.identity$ not null,
-$/ if attribute.isEquivalent
-    `$attribute.equivalentColumnName$` $schema.metadata.equivalentRange$ not null,
-$/ endif
+    `$attribute.equivalentColumnName$` $schema.metadata.equivalentRange$ not null,   $/ when attribute.isEquivalent
     `$attribute.valueColumnName$` $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    `$attribute.checksumColumnName$` int64,
-$/ endif
+    `$attribute.checksumColumnName$` int64,   $/ when attribute.hasChecksum
     `$attribute.changingColumnName$` $attribute.timeRange$ not null,
-$/ if schema.METADATA
-    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ not null,
-$/ endif
+    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     PRIMARY KEY (
-$/ if attribute.isEquivalent
-        `$attribute.equivalentColumnName$`,
-$/ endif
+        `$attribute.equivalentColumnName$`,   $/ when attribute.isEquivalent
         `$attribute.entityReferenceName$`,
         `$attribute.changingColumnName$`
     ) NOT ENFORCED,
@@ -48,9 +38,7 @@ CREATE TABLE IF NOT EXISTS $attribute.capsule$.`$attribute.name$` (
     `$attribute.entityReferenceName$` $attribute.parent.identity$ not null,
     `$attribute.knotReferenceName$` $attribute.knot.identity$ not null,
     `$attribute.changingColumnName$` $attribute.timeRange$ not null,
-$/ if schema.METADATA
-    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ not null,
-$/ endif
+    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     PRIMARY KEY (
         `$attribute.entityReferenceName$`,
         `$attribute.changingColumnName$`
@@ -69,9 +57,7 @@ $/ if not attribute.isHistorized and attribute.isKnotted
 CREATE TABLE IF NOT EXISTS $attribute.capsule$.`$attribute.name$` (
     `$attribute.entityReferenceName$` $attribute.parent.identity$ not null,
     `$attribute.knotReferenceName$` $attribute.knot.identity$ not null,
-$/ if schema.METADATA
-    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ not null,
-$/ endif
+    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     PRIMARY KEY (
         `$attribute.entityReferenceName$`
     ) NOT ENFORCED,
@@ -86,25 +72,15 @@ $/ if not attribute.isHistorized and not attribute.isKnotted
 -- Static attribute table ---------------------------------------------------------------------------------------------
 -- $attribute.name$ table (on $attribute.parent.name$)
 -----------------------------------------------------------------------------------------------------------------------
-$/ if attribute.hasChecksum
--- the checksum is FARM_FINGERPRINT of the value, which the load fills in: a column cannot be computed from another
-$/ endif
+-- the checksum is FARM_FINGERPRINT of the value, which the load fills in: a column cannot be computed from another   $/ when attribute.hasChecksum
 CREATE TABLE IF NOT EXISTS $attribute.capsule$.`$attribute.name$` (
     `$attribute.entityReferenceName$` $attribute.parent.identity$ not null,
-$/ if attribute.isEquivalent
-    `$attribute.equivalentColumnName$` $schema.metadata.equivalentRange$ not null,
-$/ endif
+    `$attribute.equivalentColumnName$` $schema.metadata.equivalentRange$ not null,   $/ when attribute.isEquivalent
     `$attribute.valueColumnName$` $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    `$attribute.checksumColumnName$` int64,
-$/ endif
-$/ if schema.METADATA
-    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ not null,
-$/ endif
+    `$attribute.checksumColumnName$` int64,   $/ when attribute.hasChecksum
+    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     PRIMARY KEY (
-$/ if attribute.isEquivalent
-        `$attribute.equivalentColumnName$`,
-$/ endif
+        `$attribute.equivalentColumnName$`,   $/ when attribute.isEquivalent
         `$attribute.entityReferenceName$`
     ) NOT ENFORCED,
     CONSTRAINT `fk$attribute.name$` FOREIGN KEY (`$attribute.entityReferenceName$`) REFERENCES

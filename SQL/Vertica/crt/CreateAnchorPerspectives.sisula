@@ -13,37 +13,23 @@ SELECT
     p."$schema.metadata.positorSuffix$",
     cast(null as $schema.metadata.reliabilityRange$) AS "$schema.metadata.reliabilitySuffix$",
     "$anchor.mnemonic$"."$anchor.identityColumnName$",
-$/ if schema.METADATA
-    "$anchor.mnemonic$"."$anchor.metadataColumnName$",
-$/ endif
+    "$anchor.mnemonic$"."$anchor.metadataColumnName$",   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-    "$attribute.mnemonic$"."$attribute.entityReferenceName$",
-$/ endif
-$/ if schema.METADATA
-    "$attribute.mnemonic$"."$attribute.metadataColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.entityReferenceName$",   $/ when schema.IMPROVED
+    "$attribute.mnemonic$"."$attribute.metadataColumnName$",   $/ when schema.METADATA
     "$attribute.mnemonic$"."$attribute.identityColumnName$",
-$/ if attribute.timeRange
-    "$attribute.mnemonic$"."$attribute.changingColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.changingColumnName$",   $/ when attribute.timeRange
     "$attribute.mnemonic$"."$attribute.positingColumnName$",
     "$attribute.mnemonic$"."$attribute.positorColumnName$",
     "$attribute.mnemonic$"."$attribute.reliabilityColumnName$",
     "$attribute.mnemonic$"."$attribute.assertionColumnName$",
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-    "$attribute.mnemonic$"."$attribute.knotChecksumColumnName$",
-$/ endif
+    "$attribute.mnemonic$"."$attribute.knotChecksumColumnName$",   $/ when attribute.knot.hasChecksum
     "$attribute.mnemonic$"."$attribute.knotValueColumnName$",
-$/ if schema.METADATA
-    "$attribute.mnemonic$"."$attribute.knotMetadataColumnName$",
+    "$attribute.mnemonic$"."$attribute.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.mnemonic$"."$attribute.checksumColumnName$",
-$/ endif
-    "$attribute.mnemonic$"."$attribute.valueColumnName$"$/ if not attribute.last() ,$/ endif
+    "$attribute.mnemonic$"."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
+    "$attribute.mnemonic$"."$attribute.valueColumnName$"${not attribute.last() ? ","}$
 $/ endfor
 FROM
     $anchor.capsule$."$anchor.name$" "$anchor.mnemonic$"
@@ -55,12 +41,8 @@ $/ if attribute.isKnotted
     -- the knot is joined in here, with what is shown for each positor
     SELECT
         y.*,
-$/ if attribute.knot.hasChecksum
-        k."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",
-$/ endif
-$/ if schema.METADATA
-        k."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",
-$/ endif
+        k."$attribute.knot.checksumColumnName$" AS "$attribute.knotChecksumColumnName$",   $/ when attribute.knot.hasChecksum
+        k."$attribute.knot.metadataColumnName$" AS "$attribute.knotMetadataColumnName$",   $/ when schema.METADATA
         k."$attribute.knot.valueColumnName$" AS "$attribute.knotValueColumnName$"
     FROM (
 $/ endif
@@ -69,7 +51,7 @@ $/ endif
         x.*
     FROM (
         SELECT
-            r.*$/ if attribute.isHistorized ,$/ endif
+            r.*${attribute.isHistorized ? ","}$
 $/ if attribute.isHistorized
             -- the latest changing time with an assertion that is not a retraction, which supersedes those before it
             -- whatever its sign
@@ -93,9 +75,7 @@ $/ endif
     LIMIT 1 OVER (
         PARTITION BY x."$attribute.positorColumnName$", x."$attribute.entityReferenceName$"
         ORDER BY
-$/ if attribute.isHistorized
-            x."$attribute.changingColumnName$" DESC,
-$/ endif
+            x."$attribute.changingColumnName$" DESC,   $/ when attribute.isHistorized
             x."$attribute.positingColumnName$" DESC,
             x."$attribute.reliabilityColumnName$" DESC
     )

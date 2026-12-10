@@ -32,19 +32,13 @@ DECLARE
     v_now $schema.metadata.chronon$ := CAST($schema.metadata.now$ AS $schema.metadata.chronon$);
     v_id $anchor.identity$;
 $/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-    v_$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
+    v_$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
 $/ endfor
 BEGIN
     v_id := :NEW.$anchor.identityColumnName$;
     IF v_id IS NULL THEN
         INSERT INTO $anchor.qualifier$$anchor.name$ (
-$/ if schema.METADATA
-            $anchor.metadataColumnName$
-$/ else
-            $anchor.dummyColumnName$
-$/ endif
+            ${schema.METADATA ? anchor.metadataColumnName : anchor.dummyColumnName}$
         )
         VALUES (
 $/ if schema.METADATA
@@ -90,9 +84,7 @@ $/ if attribute.isKnotted
 $/ else
             p_value => :NEW.$attribute.valueColumnName$,
 $/ endif
-$/ if attribute.isHistorized
-            p_changing => COALESCE(:NEW.$attribute.changingColumnName$, v_now),
-$/ endif
+            p_changing => COALESCE(:NEW.$attribute.changingColumnName$, v_now),   $/ when attribute.isHistorized
             p_positing => COALESCE(:NEW.$attribute.positingColumnName$, v_now),
 $/ if schema.METADATA
             p_reliability => COALESCE(:NEW.$attribute.reliabilityColumnName$, :NEW.$schema.metadata.reliabilitySuffix$, 1),
@@ -127,12 +119,8 @@ $/ if schema.METADATA
     v_meta_diff BOOLEAN;
 $/ endif
 $/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-    v_$attribute.mnemonic$ $attribute.knot.identity$;
-$/ endif
-$/ if attribute.isHistorized
-    v_$attribute.mnemonic$_changing $attribute.timeRange$;
-$/ endif
+    v_$attribute.mnemonic$ $attribute.knot.identity$;   $/ when attribute.isKnotted
+    v_$attribute.mnemonic$_changing $attribute.timeRange$;   $/ when attribute.isHistorized
 $/ endfor
 BEGIN
     IF (:NEW.$anchor.identityColumnName$ <> :OLD.$anchor.identityColumnName$
@@ -248,9 +236,7 @@ $/ endif
 $/ else
     IF v_value_diff
 $/ endif
-$/ if attribute.isHistorized
-    OR v_changing_diff
-$/ endif
+    OR v_changing_diff   $/ when attribute.isHistorized
     OR v_positing_diff
     OR v_reliability_diff
     OR v_suffix_diff
@@ -276,9 +262,7 @@ $/ else
 $/ endif
             -- a statement that leaves everything as it is states nothing
             IF :OLD.$attribute.valueColumnName$ IS NULL
-$/ if attribute.isHistorized
-            OR v_changing_diff
-$/ endif
+            OR v_changing_diff   $/ when attribute.isHistorized
             OR v_positing_diff
             OR :OLD.$attribute.reliabilityColumnName$ IS NULL
             OR :OLD.$attribute.reliabilityColumnName$ <> COALESCE(v_reliability, 1)
@@ -299,9 +283,7 @@ $/ if attribute.isKnotted
 $/ else
                     p_value => :NEW.$attribute.valueColumnName$,
 $/ endif
-$/ if attribute.isHistorized
-                    p_changing => v_$attribute.mnemonic$_changing,
-$/ endif
+                    p_changing => v_$attribute.mnemonic$_changing,   $/ when attribute.isHistorized
                     p_positing => v_positing,
 $/ if schema.METADATA
                     p_reliability => COALESCE(v_reliability, 1),
@@ -327,9 +309,7 @@ $/ endif
             $attribute.qualifier$ip_$attribute.name$(
                 p_owner => :OLD.$anchor.identityColumnName$,
                 p_value => :OLD.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-                p_changing => :OLD.$attribute.changingColumnName$,
-$/ endif
+                p_changing => :OLD.$attribute.changingColumnName$,   $/ when attribute.isHistorized
                 p_positing => v_positing,
 $/ if schema.METADATA
                 p_reliability => 0,
@@ -355,17 +335,13 @@ BEGIN
 $/ foreach attribute in anchor.attributes
     -- what is shown of $attribute.name$ is retracted
     INSERT INTO $attribute.qualifier$$attribute.annexName$ (
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.identityColumnName$,
         $attribute.positingColumnName$,
         $attribute.reliabilityColumnName$
     )
     SELECT
-$/ if schema.METADATA
-        :OLD.$attribute.metadataColumnName$,
-$/ endif
+        :OLD.$attribute.metadataColumnName$,   $/ when schema.METADATA
         :OLD.$attribute.identityColumnName$,
         v_now,
         0

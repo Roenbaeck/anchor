@@ -10,6 +10,22 @@
 -- @changingTimepoint the point in changing time to rewind to
 -- @positingTimepoint the point in positing time to rewind to
 --
+$/ define selectedColumns
+                a.$tie.metadataColumnName$,   $/ when schema.METADATA
+                p.$tie.identityColumnName$,
+$/ foreach role in tie.roles
+                p.$role.columnName$,
+$/ endfor
+                p.$tie.changingColumnName$,   $/ when tie.isHistorized
+                a.$tie.positingColumnName$,
+                a.$tie.reliabilityColumnName$,
+                ROW_NUMBER() OVER (
+                    PARTITION BY
+                        p.$tie.identityColumnName$
+                    ORDER BY
+                        a.$tie.positingColumnName$ DESC
+                ) AS rowNumber
+$/ enddefine
 $/ foreach tie in schema.ties
 $/ if tie.isHistorized
 -- Tie posit rewinder -------------------------------------------------------------------------------------------------
@@ -67,9 +83,7 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $tie.metadataColumnName$,
-$/ endif
+            $tie.metadataColumnName$,   $/ when schema.METADATA
             $tie.identityColumnName$,
             $tie.positingColumnName$,
             $tie.reliabilityColumnName$
@@ -83,9 +97,7 @@ END r$tie.annexName$;
 -- Tie assembled rewinder ---------------------------------------------------------------------------------------------
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION $tie.qualifier$r$tie.name$ (
-$/ if tie.isHistorized
-    changingTimepoint IN $tie.timeRangeType$,
-$/ endif
+    changingTimepoint IN $tie.timeRangeType$,   $/ when tie.isHistorized
     positingTimepoint IN $schema.metadata.positingRangeType$
 )
 RETURN VARCHAR2 SQL_MACRO
@@ -93,38 +105,17 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $tie.metadataColumnName$,
-$/ endif
+            $tie.metadataColumnName$,   $/ when schema.METADATA
             $tie.identityColumnName$,
 $/ foreach role in tie.roles
             $role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-            $tie.changingColumnName$,
-$/ endif
+            $tie.changingColumnName$,   $/ when tie.isHistorized
             $tie.positingColumnName$,
             $tie.reliabilityColumnName$
         FROM (
             SELECT
-$/ if schema.METADATA
-                a.$tie.metadataColumnName$,
-$/ endif
-                p.$tie.identityColumnName$,
-$/ foreach role in tie.roles
-                p.$role.columnName$,
-$/ endfor
-$/ if tie.isHistorized
-                p.$tie.changingColumnName$,
-$/ endif
-                a.$tie.positingColumnName$,
-                a.$tie.reliabilityColumnName$,
-                ROW_NUMBER() OVER (
-                    PARTITION BY
-                        p.$tie.identityColumnName$
-                    ORDER BY
-                        a.$tie.positingColumnName$ DESC
-                ) AS rowNumber
+$/ use selectedColumns
             FROM
                 $tie.qualifier$$tie.positName$ p
             JOIN
@@ -146,9 +137,7 @@ END r$tie.name$;
 -- Tie assembled forwarder --------------------------------------------------------------------------------------------
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION $tie.qualifier$f$tie.name$ (
-$/ if tie.isHistorized
-    changingTimepoint IN $tie.timeRangeType$,
-$/ endif
+    changingTimepoint IN $tie.timeRangeType$,   $/ when tie.isHistorized
     positingTimepoint IN $schema.metadata.positingRangeType$
 )
 RETURN VARCHAR2 SQL_MACRO
@@ -156,38 +145,17 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $tie.metadataColumnName$,
-$/ endif
+            $tie.metadataColumnName$,   $/ when schema.METADATA
             $tie.identityColumnName$,
 $/ foreach role in tie.roles
             $role.columnName$,
 $/ endfor
-$/ if tie.isHistorized
-            $tie.changingColumnName$,
-$/ endif
+            $tie.changingColumnName$,   $/ when tie.isHistorized
             $tie.positingColumnName$,
             $tie.reliabilityColumnName$
         FROM (
             SELECT
-$/ if schema.METADATA
-                a.$tie.metadataColumnName$,
-$/ endif
-                p.$tie.identityColumnName$,
-$/ foreach role in tie.roles
-                p.$role.columnName$,
-$/ endfor
-$/ if tie.isHistorized
-                p.$tie.changingColumnName$,
-$/ endif
-                a.$tie.positingColumnName$,
-                a.$tie.reliabilityColumnName$,
-                ROW_NUMBER() OVER (
-                    PARTITION BY
-                        p.$tie.identityColumnName$
-                    ORDER BY
-                        a.$tie.positingColumnName$ DESC
-                ) AS rowNumber
+$/ use selectedColumns
             FROM
                 $tie.qualifier$$tie.positName$ p
             JOIN

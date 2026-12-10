@@ -14,16 +14,12 @@ $/ if attribute.isHistorized and not attribute.isKnotted
 -- Historized attribute posit table -----------------------------------------------------------------------------------
 -- $attribute.positName$ table (on $attribute.parent.name$)
 -----------------------------------------------------------------------------------------------------------------------
-$/ if attribute.hasChecksum
--- the checksum is FARM_FINGERPRINT of the value, which the load fills in: a column cannot be computed from another
-$/ endif
+-- the checksum is FARM_FINGERPRINT of the value, which the load fills in: a column cannot be computed from another   $/ when attribute.hasChecksum
 CREATE TABLE IF NOT EXISTS $attribute.capsule$.`$attribute.positName$` (
     `$attribute.identityColumnName$` $/ if attribute.identity $attribute.identity$ $/ endif not null,
     `$attribute.entityReferenceName$` $attribute.parent.identity$ not null,
     `$attribute.valueColumnName$` $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    `$attribute.checksumColumnName$` int64,
-$/ endif
+    `$attribute.checksumColumnName$` int64,   $/ when attribute.hasChecksum
     `$attribute.changingColumnName$` $attribute.timeRange$ not null,
     PRIMARY KEY (
         `$attribute.identityColumnName$`
@@ -74,16 +70,12 @@ $/ if not attribute.isHistorized and not attribute.isKnotted
 -- Static attribute posit table ---------------------------------------------------------------------------------------
 -- $attribute.positName$ table (on $attribute.parent.name$)
 -----------------------------------------------------------------------------------------------------------------------
-$/ if attribute.hasChecksum
--- the checksum is FARM_FINGERPRINT of the value, which the load fills in: a column cannot be computed from another
-$/ endif
+-- the checksum is FARM_FINGERPRINT of the value, which the load fills in: a column cannot be computed from another   $/ when attribute.hasChecksum
 CREATE TABLE IF NOT EXISTS $attribute.capsule$.`$attribute.positName$` (
     `$attribute.identityColumnName$` $/ if attribute.identity $attribute.identity$ $/ endif not null,
     `$attribute.entityReferenceName$` $attribute.parent.identity$ not null,
     `$attribute.valueColumnName$` $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    `$attribute.checksumColumnName$` int64,
-$/ endif
+    `$attribute.checksumColumnName$` int64,   $/ when attribute.hasChecksum
     PRIMARY KEY (
         `$attribute.identityColumnName$`
     ) NOT ENFORCED,
@@ -99,9 +91,7 @@ CREATE TABLE IF NOT EXISTS $attribute.capsule$.`$attribute.annexName$` (
     `$attribute.identityColumnName$` $/ if attribute.identity $attribute.identity$ $/ endif not null,
     `$attribute.positingColumnName$` $schema.metadata.positingRange$ not null,
     `$attribute.reliabilityColumnName$` $schema.metadata.reliabilityRange$ not null,
-$/ if schema.METADATA
-    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ not null,
-$/ endif
+    `$attribute.metadataColumnName$` $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     PRIMARY KEY (
         `$attribute.identityColumnName$`,
         `$attribute.positingColumnName$`

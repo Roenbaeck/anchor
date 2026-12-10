@@ -10,18 +10,10 @@
 -- Oracle cannot make a table in a trigger without ending the transaction, so these are made here, not when needed.
 --
 $/ foreach tie in schema.ties
-$/ if tie.isHistorized and tie.isKnotted
--- Knotted historized tie table ---------------------------------------------------------------------------------------
-$/ endif
-$/ if tie.isHistorized and not tie.isKnotted
--- Historized tie table -----------------------------------------------------------------------------------------------
-$/ endif
-$/ if not tie.isHistorized and tie.isKnotted
--- Knotted static tie table -------------------------------------------------------------------------------------------
-$/ endif
-$/ if not tie.isHistorized and not tie.isKnotted
--- Static tie table ---------------------------------------------------------------------------------------------------
-$/ endif
+-- Knotted historized tie table ---------------------------------------------------------------------------------------   $/ when tie.isHistorized and tie.isKnotted
+-- Historized tie table -----------------------------------------------------------------------------------------------   $/ when tie.isHistorized and not tie.isKnotted
+-- Knotted static tie table -------------------------------------------------------------------------------------------   $/ when not tie.isHistorized and tie.isKnotted
+-- Static tie table ---------------------------------------------------------------------------------------------------   $/ when not tie.isHistorized and not tie.isKnotted
 -- $tie.name$ table (having $tie.roleCount$ roles)
 -----------------------------------------------------------------------------------------------------------------------
 BEGIN
@@ -30,12 +22,8 @@ BEGIN
 $/ foreach role in tie.roles
             $role.columnName$ $/ if role.entity $role.entity.identity$ not null, $/ else $role.knot.identity$ not null,$/ endif
 $/ endfor
-$/ if tie.isHistorized
-            $tie.changingColumnName$ $tie.timeRange$ not null,
-$/ endif
-$/ if schema.METADATA
-            $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+            $tie.changingColumnName$ $tie.timeRange$ not null,   $/ when tie.isHistorized
+            $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
 $/ foreach role in tie.roles
             constraint $tie.name$_fk$role.name$ foreign key (
                 $role.columnName$
@@ -62,16 +50,14 @@ $/ endif
             constraint pk$tie.name$ primary key (
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-                $role.columnName$$/ if not role.last() or tie.isHistorized ,$/ endif
+                $role.columnName$${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-                $role.columnName$$/ if not role.last() or tie.isHistorized ,$/ endif
+                $role.columnName$${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-                $tie.changingColumnName$
-$/ endif
+                $tie.changingColumnName$   $/ when tie.isHistorized
             )
         )
     ]';
@@ -90,17 +76,9 @@ BEGIN
 $/ foreach role in tie.roles
             $role.columnName$ $/ if role.entity $role.entity.identity$ not null, $/ else $role.knot.identity$ not null,$/ endif
 $/ endfor
-$/ if tie.isHistorized
-            $tie.changingColumnName$ $tie.timeRange$ not null,
-$/ endif
-$/ if schema.METADATA
-            $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
-$/ if tie.isHistorized
-            $tie.deletionTimeColumnName$ $tie.timeRange$ not null
-$/ else
-            $tie.deletionTimeColumnName$ $schema.metadata.chronon$ not null
-$/ endif
+            $tie.changingColumnName$ $tie.timeRange$ not null,   $/ when tie.isHistorized
+            $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
+            $tie.deletionTimeColumnName$ ${tie.isHistorized ? tie.timeRange : schema.metadata.chronon}$ not null
         )
     ]';
 EXCEPTION WHEN OTHERS THEN

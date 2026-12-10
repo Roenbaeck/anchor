@@ -15,36 +15,20 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."e$attribute.name$" (
 COPY GRANTS
 RETURNS TABLE (
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.isEquivalent
-    "$attribute.equivalentColumnName$" $schema.metadata.equivalentRange$,
-$/ endif
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" numeric(19,0),
-$/ endif
-$/ if attribute.isHistorized
-    "$attribute.changingColumnName$" $attribute.timeRange$,
-$/ endif
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.equivalentColumnName$" $schema.metadata.equivalentRange$,   $/ when attribute.isEquivalent
+    "$attribute.checksumColumnName$" numeric(19,0),   $/ when attribute.hasChecksum
+    "$attribute.changingColumnName$" $attribute.timeRange$,   $/ when attribute.isHistorized
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.valueColumnName$" $attribute.dataRange$
 )
 AS
 $$
     SELECT
         "$attribute.entityReferenceName$",
-$/ if attribute.isEquivalent
-        "$attribute.equivalentColumnName$",
-$/ endif
-$/ if attribute.hasChecksum
-        "$attribute.checksumColumnName$",
-$/ endif
-$/ if attribute.isHistorized
-        "$attribute.changingColumnName$",
-$/ endif
-$/ if schema.METADATA
-        "$attribute.metadataColumnName$",
-$/ endif
+        "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
+        "$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
+        "$attribute.changingColumnName$",   $/ when attribute.isHistorized
+        "$attribute.metadataColumnName$",   $/ when schema.METADATA
         "$attribute.valueColumnName$"
     FROM
         $attribute.capsule$."$attribute.name$"

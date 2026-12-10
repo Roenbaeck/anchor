@@ -20,13 +20,9 @@ BEGIN
         CREATE TABLE $attribute.qualifier$$attribute.name$ (
             $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
             $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-            $attribute.checksumColumnName$ raw(16) generated always as (standard_hash($attribute.valueColumnName$, 'MD5')) virtual,
-$/ endif
+            $attribute.checksumColumnName$ raw(16) generated always as (standard_hash($attribute.valueColumnName$, 'MD5')) virtual,   $/ when attribute.hasChecksum
             $attribute.changingColumnName$ $attribute.timeRange$ not null,
-$/ if schema.METADATA
-            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
             constraint fk$attribute.name$ foreign key (
                 $attribute.entityReferenceName$
             ) references $attribute.parent.qualifier$$attribute.parent.name$($attribute.parent.identityColumnName$),
@@ -51,9 +47,7 @@ BEGIN
             $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
             $attribute.knotReferenceName$ $attribute.knot.identity$ not null,
             $attribute.changingColumnName$ $attribute.timeRange$ not null,
-$/ if schema.METADATA
-            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
             constraint fk_A_$attribute.name$ foreign key (
                 $attribute.entityReferenceName$
             ) references $attribute.parent.qualifier$$attribute.parent.name$($attribute.parent.identityColumnName$),
@@ -80,9 +74,7 @@ BEGIN
         CREATE TABLE $attribute.qualifier$$attribute.name$ (
             $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
             $attribute.knotReferenceName$ $attribute.knot.identity$ not null,
-$/ if schema.METADATA
-            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
             constraint fk_A_$attribute.name$ foreign key (
                 $attribute.entityReferenceName$
             ) references $attribute.parent.qualifier$$attribute.parent.name$($attribute.parent.identityColumnName$),
@@ -108,12 +100,8 @@ BEGIN
         CREATE TABLE $attribute.qualifier$$attribute.name$ (
             $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
             $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-            $attribute.checksumColumnName$ raw(16) generated always as (standard_hash($attribute.valueColumnName$, 'MD5')) virtual,
-$/ endif
-$/ if schema.METADATA
-            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+            $attribute.checksumColumnName$ raw(16) generated always as (standard_hash($attribute.valueColumnName$, 'MD5')) virtual,   $/ when attribute.hasChecksum
+            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
             constraint fk$attribute.name$ foreign key (
                 $attribute.entityReferenceName$
             ) references $attribute.parent.qualifier$$attribute.parent.name$($attribute.parent.identityColumnName$),
@@ -141,17 +129,9 @@ $/ if attribute.isKnotted
 $/ else
             $attribute.valueColumnName$ $attribute.dataRange$ not null,
 $/ endif
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$ $attribute.timeRange$ not null,
-$/ endif
-$/ if schema.METADATA
-            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
-$/ if attribute.isHistorized
-            $attribute.deletionTimeColumnName$ $attribute.timeRange$ not null
-$/ else
-            $attribute.deletionTimeColumnName$ $schema.metadata.chronon$ not null
-$/ endif
+            $attribute.changingColumnName$ $attribute.timeRange$ not null,   $/ when attribute.isHistorized
+            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
+            $attribute.deletionTimeColumnName$ ${attribute.isHistorized ? attribute.timeRange : schema.metadata.chronon}$ not null
         )
     ]';
 EXCEPTION WHEN OTHERS THEN

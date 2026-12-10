@@ -8,16 +8,12 @@ $/ if attribute.ignoredEncryptionGroup
 -- in this temporalization, so the values are stored as they are
 $/ endif
 $/ if attribute.isHistorized and not attribute.isKnotted
-$/ if attribute.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START 1 INCREMENT 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START 1 INCREMENT 1;   $/ when attribute.isGenerator
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.positName$" (
     "$attribute.identityColumnName$" $/ if attribute.identity $attribute.identity$ $/ endif$/ if attribute.isGenerator default $attribute.capsule$."$attribute.identitySequenceName$".nextval not null, $/ else not null,$/ endif
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
     "$attribute.valueColumnName$" $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" numeric(19,0) default hash("$attribute.valueColumnName$"),
-$/ endif
+    "$attribute.checksumColumnName$" numeric(19,0) default hash("$attribute.valueColumnName$"),   $/ when attribute.hasChecksum
     "$attribute.changingColumnName$" $attribute.timeRange$ not null,
     constraint "fk$attribute.positName$" foreign key (
         "$attribute.entityReferenceName$"
@@ -37,9 +33,7 @@ $/ endif
 ) CLUSTER BY ("$attribute.entityReferenceName$");
 $/ endif
 $/ if attribute.isHistorized and attribute.isKnotted
-$/ if attribute.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START 1 INCREMENT 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START 1 INCREMENT 1;   $/ when attribute.isGenerator
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.positName$" (
     "$attribute.identityColumnName$" $/ if attribute.identity $attribute.identity$ $/ endif$/ if attribute.isGenerator default $attribute.capsule$."$attribute.identitySequenceName$".nextval not null, $/ else not null,$/ endif
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
@@ -62,9 +56,7 @@ CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.positName$" (
 ) CLUSTER BY ("$attribute.entityReferenceName$");
 $/ endif
 $/ if not attribute.isHistorized and attribute.isKnotted
-$/ if attribute.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START 1 INCREMENT 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START 1 INCREMENT 1;   $/ when attribute.isGenerator
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.positName$" (
     "$attribute.identityColumnName$" $/ if attribute.identity $attribute.identity$ $/ endif$/ if attribute.isGenerator default $attribute.capsule$."$attribute.identitySequenceName$".nextval not null, $/ else not null,$/ endif
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
@@ -85,16 +77,12 @@ CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.positName$" (
 ) CLUSTER BY ("$attribute.entityReferenceName$");
 $/ endif
 $/ if not attribute.isHistorized and not attribute.isKnotted
-$/ if attribute.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START 1 INCREMENT 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $attribute.capsule$."$attribute.identitySequenceName$" START 1 INCREMENT 1;   $/ when attribute.isGenerator
 CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.positName$" (
     "$attribute.identityColumnName$" $/ if attribute.identity $attribute.identity$ $/ endif$/ if attribute.isGenerator default $attribute.capsule$."$attribute.identitySequenceName$".nextval not null, $/ else not null,$/ endif
     "$attribute.entityReferenceName$" $attribute.parent.identity$ not null,
     "$attribute.valueColumnName$" $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" numeric(19,0) default hash("$attribute.valueColumnName$"),
-$/ endif
+    "$attribute.checksumColumnName$" numeric(19,0) default hash("$attribute.valueColumnName$"),   $/ when attribute.hasChecksum
     constraint "fk$attribute.positName$" foreign key (
         "$attribute.entityReferenceName$"
     ) references $attribute.parent.capsule$."$attribute.parent.name$"("$attribute.parent.identityColumnName$") RELY,
@@ -115,9 +103,7 @@ CREATE TABLE IF NOT EXISTS $attribute.capsule$."$attribute.annexName$" (
     "$attribute.identityColumnName$" $/ if attribute.identity $attribute.identity$ $/ endif not null,
     "$attribute.positingColumnName$" $schema.metadata.positingRange$ not null,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$ not null,
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint "fk$attribute.annexName$" foreign key (
         "$attribute.identityColumnName$"
     ) references $attribute.capsule$."$attribute.positName$"("$attribute.identityColumnName$") RELY,

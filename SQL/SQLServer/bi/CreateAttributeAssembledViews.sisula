@@ -15,18 +15,12 @@ BEGIN
     CREATE VIEW [$attribute.capsule$].[$attribute.name$]
     WITH SCHEMABINDING AS
     SELECT
-$/ if schema.METADATA
-        a.$attribute.metadataColumnName$,
-$/ endif
+        a.$attribute.metadataColumnName$,   $/ when schema.METADATA
         p.$attribute.identityColumnName$,
         p.$attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-        p.$attribute.checksumColumnName$,
-$/ endif
+        p.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         p.$attribute.valueColumnName$,
-$/ if attribute.timeRange
-        p.$attribute.changingColumnName$,
-$/ endif
+        p.$attribute.changingColumnName$,   $/ when attribute.timeRange
         a.$attribute.positingColumnName$,
         a.$attribute.reliabilityColumnName$
     FROM
@@ -42,9 +36,7 @@ $/ endif
     CREATE UNIQUE CLUSTERED INDEX [pk$attribute.name$]
     ON [$attribute.capsule$].[$attribute.name$] (
         $attribute.entityReferenceName$ asc,
-$/ if attribute.timeRange
-        $attribute.changingColumnName$ desc,
-$/ endif
+        $attribute.changingColumnName$ desc,   $/ when attribute.timeRange
         $attribute.positingColumnName$ desc,
         $attribute.reliabilityColumnName$ desc
     );
@@ -85,9 +77,7 @@ BEGIN
     CREATE UNIQUE CLUSTERED INDEX [pk$attribute.name$]
     ON [$attribute.capsule$].[$attribute.name$] (
         $attribute.entityReferenceName$ asc,
-$/ if attribute.timeRange
-        $attribute.changingColumnName$ desc,
-$/ endif
+        $attribute.changingColumnName$ desc,   $/ when attribute.timeRange
         $attribute.positingColumnName$ desc,
         $attribute.reliabilityColumnName$ desc
     )

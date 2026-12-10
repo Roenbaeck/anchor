@@ -11,50 +11,36 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."t$tie.name$" (
 COPY GRANTS
 RETURNS TABLE (
     "$tie.identityColumnName$" $tie.identity$,
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
 $/ foreach role in tie.roles
 $/ if role.knot
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif$/ if not role.last() ,$/ endif
+    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
 $/ endfor
 )
 AS
 $$
 SELECT
     t."$tie.identityColumnName$",
-$/ if schema.METADATA
-    t."$tie.metadataColumnName$",
-$/ endif
-$/ if tie.isHistorized
-    t."$tie.changingColumnName$",
-$/ endif
+    t."$tie.metadataColumnName$",   $/ when schema.METADATA
+    t."$tie.changingColumnName$",   $/ when tie.isHistorized
     t."$tie.positingColumnName$",
     t."$tie.reliabilityColumnName$",
 $/ foreach role in tie.roles
 $/ if role.knot
     "k$role.name$"."$role.knot.valueColumnName$" AS "$role.knotValueColumnName$",
-$/ if schema.METADATA
-    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",
+    "k$role.name$"."$role.knot.metadataColumnName$" AS "$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-    t."$role.columnName$"$/ if not role.last() ,$/ endif
+    t."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 FROM
     TABLE($tie.capsule$."r$tie.name$"(
-$/ if tie.isHistorized
-        changingTimepoint::$tie.timeRange$,
-$/ endif
+        changingTimepoint::$tie.timeRange$,   $/ when tie.isHistorized
         positingTimepoint::$schema.metadata.positingRange$
     )) t
 $/ foreach role in tie.knotRoles
@@ -72,12 +58,10 @@ $/ if tie.identifiers
     row_number() OVER (
         PARTITION BY
 $/ foreach role in tie.identifiers
-            t."$role.columnName$"$/ if not role.last() ,$/ endif
+            t."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
         ORDER BY
-$/ if tie.isHistorized
-            t."$tie.changingColumnName$" DESC,
-$/ endif
+            t."$tie.changingColumnName$" DESC,   $/ when tie.isHistorized
             t."$tie.positingColumnName$" DESC,
             t."$tie.identityColumnName$" DESC
     ) = 1
@@ -87,15 +71,11 @@ $/ foreach role in tie.anchorRoles
     row_number() OVER (
         PARTITION BY t."$role.columnName$"
         ORDER BY
-$/ if tie.isHistorized
-            t."$tie.changingColumnName$" DESC,
-$/ endif
+            t."$tie.changingColumnName$" DESC,   $/ when tie.isHistorized
             t."$tie.positingColumnName$" DESC,
             t."$tie.identityColumnName$" DESC
     ) = 1
-$/ if not role.last()
-AND
-$/ endif
+AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $$
@@ -115,44 +95,32 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."p$tie.name$" (
 COPY GRANTS
 RETURNS TABLE (
     "$tie.identityColumnName$" $tie.identity$,
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
-$/ if tie.isHistorized
-    "$tie.changingColumnName$" $tie.timeRange$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
+    "$tie.changingColumnName$" $tie.timeRange$,   $/ when tie.isHistorized
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
 $/ foreach role in tie.roles
 $/ if role.knot
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif$/ if not role.last() ,$/ endif
+    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
 $/ endfor
 )
 AS
 $$
 SELECT
     t."$tie.identityColumnName$",
-$/ if schema.METADATA
-    t."$tie.metadataColumnName$",
-$/ endif
-$/ if tie.isHistorized
-    t."$tie.changingColumnName$",
-$/ endif
+    t."$tie.metadataColumnName$",   $/ when schema.METADATA
+    t."$tie.changingColumnName$",   $/ when tie.isHistorized
     t."$tie.positingColumnName$",
     t."$tie.reliabilityColumnName$",
 $/ foreach role in tie.roles
 $/ if role.knot
     t."$role.knotValueColumnName$",
-$/ if schema.METADATA
-    t."$role.knotMetadataColumnName$",
+    t."$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-    t."$role.columnName$"$/ if not role.last() ,$/ endif
+    t."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 FROM
     TABLE($tie.capsule$."t$tie.name$"(
@@ -178,40 +146,32 @@ CREATE OR REPLACE FUNCTION $tie.capsule$."d$tie.name$" (
 COPY GRANTS
 RETURNS TABLE (
     "$tie.identityColumnName$" $tie.identity$,
-$/ if schema.METADATA
-    "$tie.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$tie.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$tie.changingColumnName$" $tie.timeRange$,
     "$tie.positingColumnName$" $schema.metadata.positingRange$,
     "$tie.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
 $/ foreach role in tie.roles
 $/ if role.knot
     "$role.knotValueColumnName$" $role.knot.dataRange$,
-$/ if schema.METADATA
-    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,
+    "$role.knotMetadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif$/ if not role.last() ,$/ endif
+    "$role.columnName$" $/ if role.entity $role.entity.identity$$/ else $role.knot.identity$$/ endif${not role.last() ? ","}$
 $/ endfor
 )
 AS
 $$
 SELECT
     t."$tie.identityColumnName$",
-$/ if schema.METADATA
-    t."$tie.metadataColumnName$",
-$/ endif
+    t."$tie.metadataColumnName$",   $/ when schema.METADATA
     t."$tie.changingColumnName$",
     t."$tie.positingColumnName$",
     t."$tie.reliabilityColumnName$",
 $/ foreach role in tie.roles
 $/ if role.knot
     t."$role.knotValueColumnName$",
-$/ if schema.METADATA
-    t."$role.knotMetadataColumnName$",
+    t."$role.knotMetadataColumnName$",   $/ when schema.METADATA
 $/ endif
-$/ endif
-    t."$role.columnName$"$/ if not role.last() ,$/ endif
+    t."$role.columnName$"${not role.last() ? ","}$
 $/ endfor
 FROM
     TABLE($tie.capsule$."t$tie.name$"(

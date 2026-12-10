@@ -13,18 +13,10 @@ $/ if attribute.ignoredEncryptionGroup
 -- $attribute.name$ is in the encryption group $attribute.ignoredEncryptionGroup$, which is not used: this database does not encrypt
 -- in this temporalization, so the values are stored as they are
 $/ endif
-$/ if attribute.isHistorized and not attribute.isKnotted
--- Historized attribute posit table -----------------------------------------------------------------------------------
-$/ endif
-$/ if attribute.isHistorized and attribute.isKnotted
--- Knotted historized attribute posit table ---------------------------------------------------------------------------
-$/ endif
-$/ if not attribute.isHistorized and attribute.isKnotted
--- Knotted static attribute posit table -------------------------------------------------------------------------------
-$/ endif
-$/ if not attribute.isHistorized and not attribute.isKnotted
--- Static attribute posit table ---------------------------------------------------------------------------------------
-$/ endif
+-- Historized attribute posit table -----------------------------------------------------------------------------------   $/ when attribute.isHistorized and not attribute.isKnotted
+-- Knotted historized attribute posit table ---------------------------------------------------------------------------   $/ when attribute.isHistorized and attribute.isKnotted
+-- Knotted static attribute posit table -------------------------------------------------------------------------------   $/ when not attribute.isHistorized and attribute.isKnotted
+-- Static attribute posit table ---------------------------------------------------------------------------------------   $/ when not attribute.isHistorized and not attribute.isKnotted
 -- $attribute.positName$ table (on $attribute.parent.name$)
 -----------------------------------------------------------------------------------------------------------------------
 $/ if attribute.isGenerator
@@ -44,13 +36,9 @@ $/ if attribute.isKnotted
             $attribute.knotReferenceName$ $attribute.knot.identity$ not null,
 $/ else
             $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-            $attribute.checksumColumnName$ raw(16) generated always as (standard_hash($attribute.valueColumnName$, 'MD5')) virtual,
+            $attribute.checksumColumnName$ raw(16) generated always as (standard_hash($attribute.valueColumnName$, 'MD5')) virtual,   $/ when attribute.hasChecksum
 $/ endif
-$/ endif
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$ $attribute.timeRange$ not null,
-$/ endif
+            $attribute.changingColumnName$ $attribute.timeRange$ not null,   $/ when attribute.isHistorized
 $/ if attribute.isKnotted
             constraint fk_A_$attribute.positName$ foreign key (
                 $attribute.entityReferenceName$
@@ -69,9 +57,7 @@ $/ if attribute.isComparable
             ),
             constraint uq$attribute.positName$ unique (
                 $attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-                $attribute.changingColumnName$,
-$/ endif
+                $attribute.changingColumnName$,   $/ when attribute.isHistorized
                 $attribute.comparedColumnName$
             )
 $/ else
@@ -102,9 +88,7 @@ BEGIN
                     else '-'
                 end
             ) virtual,
-$/ if schema.METADATA
-            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
             constraint fk$attribute.annexName$ foreign key (
                 $attribute.identityColumnName$
             ) references $attribute.qualifier$$attribute.positName$($attribute.identityColumnName$),

@@ -11,9 +11,7 @@ $/ foreach anchor in schema.anchors
 -----------------------------------------------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS $anchor.capsule$.`$anchor.name$` (
     `$anchor.identityColumnName$` $anchor.identity$ not null,
-$/ if schema.METADATA
-    `$anchor.metadataColumnName$` $schema.metadata.metadataType$ not null,
-$/ endif
+    `$anchor.metadataColumnName$` $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     PRIMARY KEY (
         `$anchor.identityColumnName$`
     ) NOT ENFORCED

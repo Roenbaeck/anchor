@@ -27,13 +27,9 @@ $/ if attribute.isKnotted
             $attribute.knotReferenceName$ $attribute.knot.identity$ not null,
 $/ else
             $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-            $attribute.checksumColumnName$ raw(16) generated always as (standard_hash($attribute.valueColumnName$, 'MD5')) virtual,
+            $attribute.checksumColumnName$ raw(16) generated always as (standard_hash($attribute.valueColumnName$, 'MD5')) virtual,   $/ when attribute.hasChecksum
 $/ endif
-$/ endif
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$ $attribute.timeRange$ not null,
-$/ endif
+            $attribute.changingColumnName$ $attribute.timeRange$ not null,   $/ when attribute.isHistorized
 $/ if attribute.isKnotted
             constraint fk_A_$attribute.positName$ foreign key (
                 $attribute.entityReferenceName$
@@ -52,9 +48,7 @@ $/ if attribute.isComparable
             ),
             constraint uq$attribute.positName$ unique (
                 $attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-                $attribute.changingColumnName$,
-$/ endif
+                $attribute.changingColumnName$,   $/ when attribute.isHistorized
                 $attribute.comparedColumnName$
             )
 $/ else
@@ -74,9 +68,7 @@ BEGIN
             $attribute.identityColumnName$ $attribute.identity$ not null,
             $attribute.positingColumnName$ $schema.metadata.positingRange$ not null,
             $attribute.reliabilityColumnName$ $schema.metadata.reliabilityRange$ not null,
-$/ if schema.METADATA
-            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+            $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
             constraint fk$attribute.annexName$ foreign key (
                 $attribute.identityColumnName$
             ) references $attribute.qualifier$$attribute.positName$($attribute.identityColumnName$),

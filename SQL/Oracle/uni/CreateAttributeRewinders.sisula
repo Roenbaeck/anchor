@@ -24,13 +24,9 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.entityReferenceName$,
-$/ if not attribute.isKnotted and attribute.hasChecksum
-            $attribute.checksumColumnName$,
-$/ endif
+            $attribute.checksumColumnName$,   $/ when not attribute.isKnotted and attribute.hasChecksum
             $attribute.valueColumnName$,
             $attribute.changingColumnName$
         FROM

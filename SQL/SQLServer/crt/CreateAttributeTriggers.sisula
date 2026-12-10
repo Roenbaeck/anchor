@@ -27,24 +27,14 @@ BEGIN
     DECLARE @currentVersion int;
     DECLARE @$attribute.name$ TABLE (
         $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
-$/ if schema.METADATA
-        $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$ $attribute.timeRange$ not null,
-$/ endif
+        $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
+        $attribute.changingColumnName$ $attribute.timeRange$ not null,   $/ when attribute.isHistorized
         $attribute.positorColumnName$ $schema.metadata.positorRange$ not null,
         $attribute.positingColumnName$ $schema.metadata.positingRange$ not null,
         $attribute.reliabilityColumnName$ $schema.metadata.reliabilityRange$ not null,
         $attribute.assertionColumnName$ char(1) not null,
-$/ if attribute.knotRange
-        $attribute.valueColumnName$ $attribute.knot.identity$ not null,
-$/ else
-        $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ endif
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$ varbinary(16) not null,
-$/ endif
+        $attribute.valueColumnName$ ${attribute.knotRange ? attribute.knot.identity : attribute.dataRange}$ not null,
+        $attribute.checksumColumnName$ varbinary(16) not null,   $/ when attribute.hasChecksum
         $attribute.versionColumnName$ bigint not null,
         $attribute.statementTypeColumnName$ char(1) not null,
         primary key(
@@ -54,25 +44,17 @@ $/ if schema.DECISIVENESS
             $attribute.entityReferenceName$
 $/ else
             $attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-            $attribute.checksumColumnName$ -- an indecisive positor may state alternatives in one insert
-$/ else
-            $attribute.valueColumnName$ -- an indecisive positor may state alternatives in one insert
-$/ endif
+            ${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$ -- an indecisive positor may state alternatives in one insert
 $/ endif
         )
     );
     -- another reliability at a positing time that already has an assertion of the posit by the positor is a contradiction
-$/ if schema.DECISIVENESS
-    -- and so, since a decisive positor holds one assertion at a time, is an assertion of another value at that time
-$/ endif
+    -- and so, since a decisive positor holds one assertion at a time, is an assertion of another value at that time   $/ when schema.DECISIVENESS
     DECLARE @message varchar(max);
     SET @message = (
         SELECT TOP 1
             i.$attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-            i.$attribute.changingColumnName$,
-$/ endif
+            i.$attribute.changingColumnName$,   $/ when attribute.isHistorized
             i.$attribute.positorColumnName$,
             i.$attribute.positingColumnName$
         FROM
@@ -176,12 +158,8 @@ $/ endif
     INSERT INTO @$attribute.name$
     SELECT
         i.$attribute.entityReferenceName$,
-$/ if schema.METADATA
-        i.$attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.isHistorized
-        i.$attribute.changingColumnName$,
-$/ endif
+        i.$attribute.metadataColumnName$,   $/ when schema.METADATA
+        i.$attribute.changingColumnName$,   $/ when attribute.isHistorized
         i.$attribute.positorColumnName$,
         i.$attribute.positingColumnName$,
         i.$attribute.reliabilityColumnName$,
@@ -192,17 +170,13 @@ $/ endif
             else '+' -- assume that unspecified reliability (NULL) means default
         end,
         i.$attribute.valueColumnName$,
-$/ if attribute.hasChecksum
-        $schema.metadata.encapsulation$.MD5(cast(i.$attribute.valueColumnName$ as varbinary(max))),
-$/ endif
+        $schema.metadata.encapsulation$.MD5(cast(i.$attribute.valueColumnName$ as varbinary(max))),   $/ when attribute.hasChecksum
         DENSE_RANK() OVER (
             PARTITION BY
                 i.$attribute.positorColumnName$,
                 i.$attribute.entityReferenceName$
             ORDER BY
-$/ if attribute.isHistorized
-                i.$attribute.changingColumnName$ ASC,
-$/ endif
+                i.$attribute.changingColumnName$ ASC,   $/ when attribute.isHistorized
                 i.$attribute.positingColumnName$ ASC,
                 i.$attribute.reliabilityColumnName$ ASC
         ),
@@ -273,17 +247,9 @@ $/ endif
 $/ if attribute.isHistorized
                     WHEN EXISTS (
                         SELECT
-$/ if attribute.hasChecksum
-                            v.$attribute.checksumColumnName$
-$/ else
-                            v.$attribute.valueColumnName$
-$/ endif
+                            v.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$
                         WHERE
-$/ if attribute.hasChecksum
-                            v.$attribute.checksumColumnName$ =
-$/ else
-                            v.$attribute.valueColumnName$ =
-$/ endif
+                            v.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$ =
                                 $attribute.capsule$.pre$attribute.name$ (
                                     v.$attribute.entityReferenceName$,
                                     v.$attribute.positorColumnName$,
@@ -299,17 +265,9 @@ $/ else
                     ) OR EXISTS (
 $/ endif
                         SELECT
-$/ if attribute.hasChecksum
-                            v.$attribute.checksumColumnName$
-$/ else
-                            v.$attribute.valueColumnName$
-$/ endif
+                            v.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$
                         WHERE
-$/ if attribute.hasChecksum
-                            v.$attribute.checksumColumnName$ =
-$/ else
-                            v.$attribute.valueColumnName$ =
-$/ endif
+                            v.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$ =
                                 $attribute.capsule$.fol$attribute.name$ (
                                     v.$attribute.entityReferenceName$,
                                     v.$attribute.positorColumnName$,
@@ -346,16 +304,12 @@ $/ endif
             v.$attribute.versionColumnName$ = @currentVersion;
         INSERT INTO [$attribute.capsule$].[$attribute.positName$] (
             $attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-            $attribute.changingColumnName$,
-$/ endif
+            $attribute.changingColumnName$,   $/ when attribute.isHistorized
             $attribute.valueColumnName$
         )
         SELECT
             v.$attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-            v.$attribute.changingColumnName$,
-$/ endif
+            v.$attribute.changingColumnName$,   $/ when attribute.isHistorized
             v.$attribute.valueColumnName$
         FROM
             @$attribute.name$ v
@@ -390,18 +344,14 @@ $/ endif
 $/ if attribute.isHistorized and attribute.isIdempotent
         -- retract the following versions that the new ones make restatements
         INSERT INTO [$attribute.capsule$].[$attribute.annexName$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.identityColumnName$,
             $attribute.positorColumnName$,
             $attribute.positingColumnName$,
             $attribute.reliabilityColumnName$
         )
         SELECT
-$/ if schema.METADATA
-            v.$attribute.metadataColumnName$,
-$/ endif
+            v.$attribute.metadataColumnName$,   $/ when schema.METADATA
             fol.$attribute.identityColumnName$,
             v.$attribute.positorColumnName$,
             v.$attribute.positingColumnName$,
@@ -411,11 +361,7 @@ $/ endif
         CROSS APPLY (
             SELECT TOP 1
                 f.$attribute.identityColumnName$,
-$/ if attribute.hasChecksum
-                f.$attribute.checksumColumnName$
-$/ else
-                f.$attribute.valueColumnName$
-$/ endif
+                f.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$
             FROM
                 [$attribute.capsule$].[f$attribute.name$](
                     v.$attribute.positorColumnName$,
@@ -444,18 +390,14 @@ $/ else
 $/ endif
 $/ endif
         INSERT INTO [$attribute.capsule$].[$attribute.annexName$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.identityColumnName$,
             $attribute.positorColumnName$,
             $attribute.positingColumnName$,
             $attribute.reliabilityColumnName$
         )
         SELECT
-$/ if schema.METADATA
-            v.$attribute.metadataColumnName$,
-$/ endif
+            v.$attribute.metadataColumnName$,   $/ when schema.METADATA
             p.$attribute.identityColumnName$,
             v.$attribute.positorColumnName$,
             v.$attribute.positingColumnName$,
@@ -490,9 +432,7 @@ $/ endif
         SET @message = (
             SELECT TOP 1
                 v.$attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-                v.$attribute.changingColumnName$,
-$/ endif
+                v.$attribute.changingColumnName$,   $/ when attribute.isHistorized
                 v.$attribute.positorColumnName$,
                 v.$attribute.positingColumnName$
             FROM
@@ -558,18 +498,14 @@ $/ else
         -- retracts at its positing time the posit in effect for the positor when that has another value (a correction)
 $/ endif
         INSERT INTO [$attribute.capsule$].[$attribute.annexName$] (
-$/ if schema.METADATA
-            $attribute.metadataColumnName$,
-$/ endif
+            $attribute.metadataColumnName$,   $/ when schema.METADATA
             $attribute.identityColumnName$,
             $attribute.positorColumnName$,
             $attribute.positingColumnName$,
             $attribute.reliabilityColumnName$
         )
         SELECT
-$/ if schema.METADATA
-            v.$attribute.metadataColumnName$,
-$/ endif
+            v.$attribute.metadataColumnName$,   $/ when schema.METADATA
             e.$attribute.identityColumnName$,
             v.$attribute.positorColumnName$,
             v.$attribute.positingColumnName$,
@@ -579,11 +515,7 @@ $/ endif
         CROSS APPLY (
             SELECT TOP 1
                 p.$attribute.identityColumnName$,
-$/ if attribute.hasChecksum
-                p.$attribute.checksumColumnName$
-$/ else
-                p.$attribute.valueColumnName$
-$/ endif
+                p.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$
             FROM
                 [$attribute.capsule$].[$attribute.positName$] p
             JOIN

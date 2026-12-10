@@ -1,3 +1,15 @@
+$/ define selectedColumns
+    [$anchor.mnemonic$].$schema.metadata.positorSuffix$,   $/ when schema.CRT
+    [$anchor.mnemonic$].$anchor.identityColumnName$ as [$anchor.businessIdentityColumnName$],
+$/ foreach attribute in anchor.attributes
+$/ if attribute.isKnotted
+    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$],   $/ when schema.KNOT_ALIASES
+    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]${not attribute.last() ? ","}$
+$/ else
+    [$anchor.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]${not attribute.last() ? ","}$
+$/ endif
+$/ endfor
+$/ enddefine
 $/ if schema.BUSINESS_VIEWS
 -- ANCHOR TEMPORAL BUSINESS PERSPECTIVES ------------------------------------------------------------------------------
 --
@@ -31,19 +43,17 @@ $/ if anchor.attributes
 -----------------------------------------------------------------------------------------------------------------------
 CREATE VIEW [$anchor.capsule$].[Latest_$anchor.businessName$] AS
 SELECT
-$/ if schema.CRT
-    [$anchor.mnemonic$].$schema.metadata.positorSuffix$,
-$/ endif
+    [$anchor.mnemonic$].$schema.metadata.positorSuffix$,   $/ when schema.CRT
     [$anchor.mnemonic$].$anchor.identityColumnName$ as [$anchor.businessIdentityColumnName$],
 $/ foreach attribute in anchor.attributes
 $/ if attribute.isKnotted
 $/ if schema.KNOT_ALIASES
-    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$]$/ if not attribute.last() ,$/ endif
+    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$]${not attribute.last() ? ","}$
 $/ else
-    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]$/ if not attribute.last() ,$/ endif
+    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]${not attribute.last() ? ","}$
 $/ endif
 $/ else
-    [$anchor.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]$/ if not attribute.last() ,$/ endif
+    [$anchor.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]${not attribute.last() ? ","}$
 $/ endif
 $/ endfor
 FROM
@@ -57,20 +67,7 @@ CREATE FUNCTION [$anchor.capsule$].[Point_$anchor.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    [$anchor.mnemonic$].$schema.metadata.positorSuffix$,
-$/ endif
-    [$anchor.mnemonic$].$anchor.identityColumnName$ as [$anchor.businessIdentityColumnName$],
-$/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-$/ if schema.KNOT_ALIASES
-    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$],
-$/ endif
-    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]$/ if not attribute.last() ,$/ endif
-$/ else
-    [$anchor.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]$/ if not attribute.last() ,$/ endif
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$anchor.capsule$].[p$anchor.name$](@changingTimepoint) [$anchor.mnemonic$]
 GO
@@ -110,9 +107,7 @@ $/ foreach attribute in anchor.historizedAttributes
         (@selection is null OR @selection like '%$attribute.mnemonic$%')
     AND
         $attribute.changingColumnName$ BETWEEN @intervalStart AND @intervalEnd
-$/ if not attribute.last()
-    UNION
-$/ endif
+    UNION   $/ when not attribute.last()
 $/ endfor
 ) timepoints
 CROSS APPLY
@@ -130,20 +125,7 @@ CREATE FUNCTION [$anchor.capsule$].[EQ_Latest_$anchor.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    [$anchor.mnemonic$].$schema.metadata.positorSuffix$,
-$/ endif
-    [$anchor.mnemonic$].$anchor.identityColumnName$ as [$anchor.businessIdentityColumnName$],
-$/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-$/ if schema.KNOT_ALIASES
-    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$],
-$/ endif
-    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]$/ if not attribute.last() ,$/ endif
-$/ else
-    [$anchor.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]$/ if not attribute.last() ,$/ endif
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$anchor.capsule$].[el$anchor.name$](@equivalent) [$anchor.mnemonic$];
 GO
@@ -156,20 +138,7 @@ CREATE FUNCTION [$anchor.capsule$].[EQ_Point_$anchor.businessName$] (
 )
 RETURNS TABLE AS RETURN
 SELECT
-$/ if schema.CRT
-    [$anchor.mnemonic$].$schema.metadata.positorSuffix$,
-$/ endif
-    [$anchor.mnemonic$].$anchor.identityColumnName$ as [$anchor.businessIdentityColumnName$],
-$/ foreach attribute in anchor.attributes
-$/ if attribute.isKnotted
-$/ if schema.KNOT_ALIASES
-    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.businessName$],
-$/ endif
-    [$anchor.mnemonic$].$attribute.knotValueColumnName$ as [$attribute.knotBusinessName$]$/ if not attribute.last() ,$/ endif
-$/ else
-    [$anchor.mnemonic$].$attribute.valueColumnName$ as [$attribute.businessName$]$/ if not attribute.last() ,$/ endif
-$/ endif
-$/ endfor
+$/ use selectedColumns
 FROM
     [$anchor.capsule$].[ep$anchor.name$](@equivalent, @changingTimepoint) [$anchor.mnemonic$]
 GO
@@ -212,9 +181,7 @@ $/ foreach attribute in anchor.historizedAttributes
         (@selection is null OR @selection like '%$attribute.mnemonic$%')
     AND
         $attribute.changingColumnName$ BETWEEN @intervalStart AND @intervalEnd
-$/ if not attribute.last()
-    UNION
-$/ endif
+    UNION   $/ when not attribute.last()
 $/ endfor
 ) timepoints
 CROSS APPLY

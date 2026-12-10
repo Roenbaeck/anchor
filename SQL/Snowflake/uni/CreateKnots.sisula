@@ -12,9 +12,7 @@ $/ if schema.EQUIVALENCE and knot.isEquivalent
 -- Knot identity table ------------------------------------------------------------------------------------------------
 -- $knot.identityName$ table
 -----------------------------------------------------------------------------------------------------------------------
-$/ if knot.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $knot.capsule$."$knot.identitySequenceName$" START 1 INCREMENT 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $knot.capsule$."$knot.identitySequenceName$" START 1 INCREMENT 1;   $/ when knot.isGenerator
 CREATE TABLE IF NOT EXISTS $knot.capsule$."$knot.identityName$" (
     "$knot.identityColumnName$" $/ if knot.isGenerator $knot.identity$ default $knot.capsule$."$knot.identitySequenceName$".nextval not null, $/ else $knot.identity$ not null,$/ endif
     $/ if schema.METADATA "$knot.metadataColumnName$" $schema.metadata.metadataType$ not null, $/ else "$knot.dummyColumnName$" boolean null,$/ endif
@@ -29,9 +27,7 @@ CREATE TABLE IF NOT EXISTS $knot.capsule$."$knot.equivalentName$" (
     "$knot.identityColumnName$" $knot.identity$ not null,
     "$knot.equivalentColumnName$" $schema.metadata.equivalentRange$ not null,
     "$knot.valueColumnName$" $knot.dataRange$ not null,
-$/ if knot.hasChecksum
-    "$knot.checksumColumnName$" numeric(19,0) default hash("$knot.valueColumnName$"),
-$/ endif
+    "$knot.checksumColumnName$" numeric(19,0) default hash("$knot.valueColumnName$"),   $/ when knot.hasChecksum
     $/ if schema.METADATA "$knot.metadataColumnName$" $schema.metadata.metadataType$ not null, $/ else "$knot.dummyColumnName$" boolean null,$/ endif
     constraint "fk$knot.equivalentName$" foreign key (
         "$knot.identityColumnName$"
@@ -49,18 +45,12 @@ $/ else
 -- Knot table ---------------------------------------------------------------------------------------------------------
 -- $knot.name$ table
 -----------------------------------------------------------------------------------------------------------------------
-$/ if knot.isGenerator
-CREATE SEQUENCE IF NOT EXISTS $knot.capsule$."$knot.identitySequenceName$" START 1 INCREMENT 1;
-$/ endif
+CREATE SEQUENCE IF NOT EXISTS $knot.capsule$."$knot.identitySequenceName$" START 1 INCREMENT 1;   $/ when knot.isGenerator
 CREATE TABLE IF NOT EXISTS $knot.capsule$."$knot.name$" (
     "$knot.identityColumnName$" $/ if knot.isGenerator $knot.identity$ default $knot.capsule$."$knot.identitySequenceName$".nextval not null, $/ else $knot.identity$ not null,$/ endif
     "$knot.valueColumnName$" $knot.dataRange$ not null,
-$/ if knot.hasChecksum
-    "$knot.checksumColumnName$" numeric(19,0) default hash("$knot.valueColumnName$"),
-$/ endif
-$/ if schema.METADATA
-    "$knot.metadataColumnName$" $schema.metadata.metadataType$ not null,
-$/ endif
+    "$knot.checksumColumnName$" numeric(19,0) default hash("$knot.valueColumnName$"),   $/ when knot.hasChecksum
+    "$knot.metadataColumnName$" $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint "pk$knot.name$" primary key (
         "$knot.identityColumnName$"
     ) RELY,

@@ -36,12 +36,10 @@ AS
 $$
 $/ if attribute.hasChecksum
     SELECT md5(l::text) = md5(r::text)
-$/ else
-$/ if attribute.isComparable
+$/ elif attribute.isComparable
     SELECT l = r
 $/ else
     SELECT l::text = r::text
-$/ endif
 $/ endif
 $$ LANGUAGE sql IMMUTABLE;
 -- Insert trigger -----------------------------------------------------------------------------------------------------
@@ -55,18 +53,14 @@ DECLARE
     _now $schema.metadata.chronon$ := $schema.metadata.now$::$schema.metadata.chronon$;
     _positing $schema.metadata.positingRange$;
     _reliability $schema.metadata.reliabilityRange$;
-$/ if attribute.isHistorized
-    _changing $attribute.timeRange$;
-$/ endif
+    _changing $attribute.timeRange$;   $/ when attribute.isHistorized
     _posit $attribute.identity$;
     _other $attribute.identity$;
     _following $attribute.identity$;
 BEGIN
     _positing := coalesce(NEW."$attribute.positingColumnName$", _now);
     _reliability := coalesce(NEW."$attribute.reliabilityColumnName$", 1);
-$/ if attribute.isHistorized
-    _changing := coalesce(NEW."$attribute.changingColumnName$", _now);
-$/ endif
+    _changing := coalesce(NEW."$attribute.changingColumnName$", _now);   $/ when attribute.isHistorized
     -- the posit, if there is one
     SELECT
         p."$attribute.identityColumnName$"
@@ -98,9 +92,7 @@ $/ endif
             a."$attribute.reliabilityColumnName$" <> _reliability
     ) THEN
         RAISE EXCEPTION 'Contradiction in $attribute.name$ for: %', concat_ws(', ', NEW."$attribute.entityReferenceName$",
-$/ if attribute.isHistorized
-            _changing,
-$/ endif
+            _changing,   $/ when attribute.isHistorized
             _positing);
     END IF;
     IF _reliability = 1 AND EXISTS (
@@ -126,9 +118,7 @@ $/ endif
             a."$attribute.reliabilityColumnName$" = 1
     ) THEN
         RAISE EXCEPTION 'Contradiction in $attribute.name$ for: %', concat_ws(', ', NEW."$attribute.entityReferenceName$",
-$/ if attribute.isHistorized
-            _changing,
-$/ endif
+            _changing,   $/ when attribute.isHistorized
             _positing);
     END IF;
     -- the identical (the posit and the assertion are there already) states nothing
@@ -163,17 +153,13 @@ $/ endif
             RETURN NULL;
         END IF;
         INSERT INTO $attribute.capsule$."$attribute.annexName$" (
-$/ if schema.METADATA
-            "$attribute.metadataColumnName$",
-$/ endif
+            "$attribute.metadataColumnName$",   $/ when schema.METADATA
             "$attribute.identityColumnName$",
             "$attribute.positingColumnName$",
             "$attribute.reliabilityColumnName$"
         )
         VALUES (
-$/ if schema.METADATA
-            coalesce(NEW."$attribute.metadataColumnName$", 0),
-$/ endif
+            coalesce(NEW."$attribute.metadataColumnName$", 0),   $/ when schema.METADATA
             _posit,
             _positing,
             _reliability
@@ -229,17 +215,13 @@ $/ endif
             ), false)
     LOOP
         INSERT INTO $attribute.capsule$."$attribute.annexName$" (
-$/ if schema.METADATA
-            "$attribute.metadataColumnName$",
-$/ endif
+            "$attribute.metadataColumnName$",   $/ when schema.METADATA
             "$attribute.identityColumnName$",
             "$attribute.positingColumnName$",
             "$attribute.reliabilityColumnName$"
         )
         VALUES (
-$/ if schema.METADATA
-            coalesce(NEW."$attribute.metadataColumnName$", 0),
-$/ endif
+            coalesce(NEW."$attribute.metadataColumnName$", 0),   $/ when schema.METADATA
             _other,
             _positing,
             0
@@ -323,17 +305,13 @@ $/ endif
 $/ if attribute.isIdempotent
         -- (an idempotent attribute retracts it)
         INSERT INTO $attribute.capsule$."$attribute.annexName$" (
-$/ if schema.METADATA
-            "$attribute.metadataColumnName$",
-$/ endif
+            "$attribute.metadataColumnName$",   $/ when schema.METADATA
             "$attribute.identityColumnName$",
             "$attribute.positingColumnName$",
             "$attribute.reliabilityColumnName$"
         )
         VALUES (
-$/ if schema.METADATA
-            coalesce(NEW."$attribute.metadataColumnName$", 0),
-$/ endif
+            coalesce(NEW."$attribute.metadataColumnName$", 0),   $/ when schema.METADATA
             _following,
             _positing,
             0
@@ -349,32 +327,24 @@ $/ endif
     IF _posit IS NULL THEN
         INSERT INTO $attribute.capsule$."$attribute.positName$" (
             "$attribute.entityReferenceName$",
-$/ if attribute.isHistorized
-            "$attribute.changingColumnName$",
-$/ endif
+            "$attribute.changingColumnName$",   $/ when attribute.isHistorized
             "$attribute.valueColumnName$"
         )
         VALUES (
             NEW."$attribute.entityReferenceName$",
-$/ if attribute.isHistorized
-            _changing,
-$/ endif
+            _changing,   $/ when attribute.isHistorized
             NEW."$attribute.valueColumnName$"
         )
         RETURNING "$attribute.identityColumnName$" INTO _posit;
     END IF;
     INSERT INTO $attribute.capsule$."$attribute.annexName$" (
-$/ if schema.METADATA
-        "$attribute.metadataColumnName$",
-$/ endif
+        "$attribute.metadataColumnName$",   $/ when schema.METADATA
         "$attribute.identityColumnName$",
         "$attribute.positingColumnName$",
         "$attribute.reliabilityColumnName$"
     )
     VALUES (
-$/ if schema.METADATA
-        coalesce(NEW."$attribute.metadataColumnName$", 0),
-$/ endif
+        coalesce(NEW."$attribute.metadataColumnName$", 0),   $/ when schema.METADATA
         _posit,
         _positing,
         _reliability

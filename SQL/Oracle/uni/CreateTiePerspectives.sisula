@@ -15,50 +15,30 @@ $/ foreach tie in schema.ties
 -- Latest perspective -------------------------------------------------------------------------------------------------
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE VIEW $tie.qualifier$l$tie.name$ (
-$/ if schema.METADATA
-    $tie.metadataColumnName$,
-$/ endif
-$/ if tie.isDeletable
-    $tie.deletableColumnName$,
-$/ endif
-$/ if tie.isHistorized
-    $tie.changingColumnName$,
-$/ endif
+    $tie.metadataColumnName$,   $/ when schema.METADATA
+    $tie.deletableColumnName$,   $/ when tie.isDeletable
+    $tie.changingColumnName$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    $role.knotChecksumColumnName$,
-$/ endif
+    $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
     $role.knotValueColumnName$,
-$/ if schema.METADATA
-    $role.knotMetadataColumnName$,
+    $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-    $role.columnName$$/ if not role.last() ,$/ endif
+    $role.columnName$${not role.last() ? ","}$
 $/ endfor
 )
 AS
 SELECT
-$/ if schema.METADATA
-    tie.$tie.metadataColumnName$,
-$/ endif
-$/ if tie.isDeletable
-    CAST(NULL AS number(1)),
-$/ endif
-$/ if tie.isHistorized
-    tie.$tie.changingColumnName$,
-$/ endif
+    tie.$tie.metadataColumnName$,   $/ when schema.METADATA
+    CAST(NULL AS number(1)),   $/ when tie.isDeletable
+    tie.$tie.changingColumnName$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-    "$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,
-$/ endif
+    "$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
     "$role.name$".$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if schema.METADATA
-    "$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
+    "$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-    tie.$role.columnName$$/ if not role.last() ,$/ endif
+    tie.$role.columnName$${not role.last() ? ","}$
 $/ endfor
 FROM
 $/ if tie.isHistorized
@@ -69,12 +49,12 @@ $/ if tie.identifiers
             MAX(t.$tie.changingColumnName$) OVER (
                 PARTITION BY
 $/ foreach role in tie.identifiers
-                    t.$role.columnName$$/ if not role.last() ,$/ endif
+                    t.$role.columnName$${not role.last() ? ","}$
 $/ endfor
             ) AS latestTime
 $/ else
 $/ foreach role in tie.anchorRoles
-            MAX(t.$tie.changingColumnName$) OVER (PARTITION BY t.$role.columnName$) AS latest$role.columnName$$/ if not role.last() ,$/ endif
+            MAX(t.$tie.changingColumnName$) OVER (PARTITION BY t.$role.columnName$) AS latest$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ endif
         FROM
@@ -96,9 +76,7 @@ $/ if tie.identifiers
 $/ else
 $/ foreach role in tie.anchorRoles
     tie.$tie.changingColumnName$ = tie.latest$role.columnName$
-$/ if not role.last()
-AND
-$/ endif
+AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $/ endif
@@ -113,23 +91,15 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            tie.$tie.metadataColumnName$,
-$/ endif
-$/ if tie.isHistorized
-            tie.$tie.changingColumnName$,
-$/ endif
+            tie.$tie.metadataColumnName$,   $/ when schema.METADATA
+            tie.$tie.changingColumnName$,   $/ when tie.isHistorized
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-            "$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,
-$/ endif
+            "$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
             "$role.name$".$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if schema.METADATA
-            "$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
+            "$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-            tie.$role.columnName$$/ if not role.last() ,$/ endif
+            tie.$role.columnName$${not role.last() ? ","}$
 $/ endfor
         FROM
 $/ if tie.isHistorized
@@ -140,12 +110,12 @@ $/ if tie.identifiers
                     MAX(t.$tie.changingColumnName$) OVER (
                         PARTITION BY
 $/ foreach role in tie.identifiers
-                            t.$role.columnName$$/ if not role.last() ,$/ endif
+                            t.$role.columnName$${not role.last() ? ","}$
 $/ endfor
                     ) AS latestTime
 $/ else
 $/ foreach role in tie.anchorRoles
-                    MAX(t.$tie.changingColumnName$) OVER (PARTITION BY t.$role.columnName$) AS latest$role.columnName$$/ if not role.last() ,$/ endif
+                    MAX(t.$tie.changingColumnName$) OVER (PARTITION BY t.$role.columnName$) AS latest$role.columnName$${not role.last() ? ","}$
 $/ endfor
 $/ endif
                 FROM
@@ -169,9 +139,7 @@ $/ if tie.identifiers
 $/ else
 $/ foreach role in tie.anchorRoles
             tie.$tie.changingColumnName$ = tie.latest$role.columnName$
-$/ if not role.last()
-        AND
-$/ endif
+        AND   $/ when not role.last()
 $/ endfor
 $/ endif
 $/ endif
@@ -199,21 +167,15 @@ IS
 BEGIN
     RETURN q'[
         SELECT
-$/ if schema.METADATA
-            tie.$tie.metadataColumnName$,
-$/ endif
+            tie.$tie.metadataColumnName$,   $/ when schema.METADATA
             tie.$tie.changingColumnName$,
 $/ foreach role in tie.roles
 $/ if role.knot
-$/ if role.knot.hasChecksum
-            "$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,
-$/ endif
+            "$role.name$".$role.knot.checksumColumnName$ AS $role.knotChecksumColumnName$,   $/ when role.knot.hasChecksum
             "$role.name$".$role.knot.valueColumnName$ AS $role.knotValueColumnName$,
-$/ if schema.METADATA
-            "$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,
+            "$role.name$".$role.knot.metadataColumnName$ AS $role.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-            tie.$role.columnName$$/ if not role.last() ,$/ endif
+            tie.$role.columnName$${not role.last() ? ","}$
 $/ endfor
         FROM
             $tie.qualifier$$tie.name$ tie

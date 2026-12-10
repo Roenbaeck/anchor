@@ -7,18 +7,10 @@
 -- Ties must have at least two anchor roles and zero or more knot roles.
 --
 $/ foreach tie in schema.ties
-$/ if tie.isHistorized and tie.isKnotted
--- Knotted historized tie table ---------------------------------------------------------------------------------------
-$/ endif
-$/ if tie.isHistorized and not tie.isKnotted
--- Historized tie table -----------------------------------------------------------------------------------------------
-$/ endif
-$/ if not tie.isHistorized and tie.isKnotted
--- Knotted static tie table -------------------------------------------------------------------------------------------
-$/ endif
-$/ if not tie.isHistorized and not tie.isKnotted
--- Static tie table ---------------------------------------------------------------------------------------------------
-$/ endif
+-- Knotted historized tie table ---------------------------------------------------------------------------------------   $/ when tie.isHistorized and tie.isKnotted
+-- Historized tie table -----------------------------------------------------------------------------------------------   $/ when tie.isHistorized and not tie.isKnotted
+-- Knotted static tie table -------------------------------------------------------------------------------------------   $/ when not tie.isHistorized and tie.isKnotted
+-- Static tie table ---------------------------------------------------------------------------------------------------   $/ when not tie.isHistorized and not tie.isKnotted
 -- $tie.positName$ table (having $tie.roleCount$ roles)
 -----------------------------------------------------------------------------------------------------------------------
 IF Object_ID('$tie.capsule$.$tie.positName$', 'U') IS NULL
@@ -29,15 +21,9 @@ $/ else
     $tie.identityColumnName$ $/ if tie.identity $tie.identity$ $/ endif not null,
 $/ endif
 $/ foreach role in tie.roles
-$/ if role.entity
-    $role.columnName$ $role.entity.identity$ not null,
-$/ else
-    $role.columnName$ $role.knot.identity$ not null,
-$/ endif
+    $role.columnName$ ${role.entity ? role.entity.identity : role.knot.identity}$ not null,
 $/ endfor
-$/ if tie.timeRange
-    $tie.changingColumnName$ $tie.timeRange$ not null,
-$/ endif
+    $tie.changingColumnName$ $tie.timeRange$ not null,   $/ when tie.timeRange
 $/ foreach role in tie.roles
     constraint $tie.positName$_fk$role.name$ foreign key (
         $role.columnName$
@@ -66,13 +52,11 @@ $/ endif
     ),
     constraint uq$tie.name$ unique clustered (
 $/ foreach role in tie.identifiers
-        $role.columnName$ asc$/ if not role.last() or tie.values or tie.isHistorized ,$/ endif
+        $role.columnName$ asc${not role.last() or tie.values or tie.isHistorized ? ","}$
 $/ endfor
-$/ if tie.isHistorized
-        $tie.changingColumnName$ desc$/ if tie.values ,$/ endif
-$/ endif
+        $tie.changingColumnName$ desc${tie.values ? ","}$$/ when tie.isHistorized
 $/ foreach role in tie.values
-        $role.columnName$ asc$/ if not role.last() ,$/ endif
+        $role.columnName$ asc${not role.last() ? ","}$
 $/ endfor
     )
 );
@@ -92,9 +76,7 @@ CREATE TABLE [$tie.capsule$].[$tie.annexName$] (
             when $tie.reliabilityColumnName$ < $schema.metadata.deleteReliability$ then '-'
         end
     as char(1)) persisted,
-$/ if schema.METADATA
-    $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+    $tie.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint fk$tie.annexName$ foreign key (
         $tie.identityColumnName$
     ) references [$tie.capsule$].[$tie.positName$]($tie.identityColumnName$),

@@ -15,16 +15,12 @@ BEGIN
     CREATE VIEW [$tie.capsule$].[$tie.name$]
     WITH SCHEMABINDING AS
     SELECT
-$/ if schema.METADATA
-        a.$tie.metadataColumnName$,
-$/ endif
+        a.$tie.metadataColumnName$,   $/ when schema.METADATA
         p.$tie.identityColumnName$,
 $/ foreach role in tie.roles
         p.$role.columnName$,
 $/ endfor
-$/ if tie.timeRange
-        p.$tie.changingColumnName$,
-$/ endif
+        p.$tie.changingColumnName$,   $/ when tie.timeRange
         a.$tie.positingColumnName$,
         a.$tie.reliabilityColumnName$
     FROM
@@ -52,9 +48,7 @@ $/ foreach role in tie.roles
         $role.columnName$ asc,
 $/ endfor
 $/ endif
-$/ if tie.timeRange
-        $tie.changingColumnName$ desc,
-$/ endif
+        $tie.changingColumnName$ desc,   $/ when tie.timeRange
 $/ if tie.identifiers and tie.values
         $tie.positingColumnName$ desc,
         $tie.reliabilityColumnName$ desc
@@ -102,9 +96,7 @@ BEGIN
 $/ foreach role in tie.identifiers
         $role.columnName$ asc,
 $/ endfor
-$/ if tie.timeRange
-        $tie.changingColumnName$ desc,
-$/ endif
+        $tie.changingColumnName$ desc,   $/ when tie.timeRange
         $tie.positingColumnName$ desc,
         $tie.reliabilityColumnName$ desc
     )

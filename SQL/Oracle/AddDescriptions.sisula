@@ -22,18 +22,12 @@ $/ endif
 $/ endif
 $/ endfor
 $/ foreach anchor in schema.anchors
-$/ if anchor.hasComment
-COMMENT ON TABLE $anchor.qualifier$$anchor.name$ IS '$anchor.comment$';
-$/ endif
+COMMENT ON TABLE $anchor.qualifier$$anchor.name$ IS '$anchor.comment$';   $/ when anchor.hasComment
 $/ endfor
 $/ foreach nexus in schema.nexuses
-$/ if nexus.hasComment
-COMMENT ON TABLE $nexus.qualifier$$nexus.name$ IS '$nexus.comment$';
-$/ endif
+COMMENT ON TABLE $nexus.qualifier$$nexus.name$ IS '$nexus.comment$';   $/ when nexus.hasComment
 $/ foreach role in nexus.roles
-$/ if role.hasComment
-COMMENT ON COLUMN $nexus.qualifier$$nexus.name$.$role.columnName$ IS '$role.comment$';
-$/ endif
+COMMENT ON COLUMN $nexus.qualifier$$nexus.name$.$role.columnName$ IS '$role.comment$';   $/ when role.hasComment
 $/ endfor
 $/ endfor
 $/ foreach tie in schema.ties

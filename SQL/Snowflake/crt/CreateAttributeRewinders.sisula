@@ -22,9 +22,7 @@ COPY GRANTS
 RETURNS TABLE (
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" numeric(19,0),
-$/ endif
+    "$attribute.checksumColumnName$" numeric(19,0),   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$, $/ else $attribute.dataRange$,$/ endif
     "$attribute.changingColumnName$" $attribute.timeRange$
 )
@@ -33,9 +31,7 @@ $$
 SELECT
     "$attribute.identityColumnName$",
     "$attribute.entityReferenceName$",
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$",
-$/ endif
+    "$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$",
     "$attribute.changingColumnName$"
 FROM
@@ -53,9 +49,7 @@ COPY GRANTS
 RETURNS TABLE (
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" numeric(19,0),
-$/ endif
+    "$attribute.checksumColumnName$" numeric(19,0),   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$, $/ else $attribute.dataRange$,$/ endif
     "$attribute.changingColumnName$" $attribute.timeRange$
 )
@@ -64,9 +58,7 @@ $$
 SELECT
     "$attribute.identityColumnName$",
     "$attribute.entityReferenceName$",
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$",
-$/ endif
+    "$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$",
     "$attribute.changingColumnName$"
 FROM
@@ -83,9 +75,7 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."r$attribute.annexName$" (
 )
 COPY GRANTS
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
@@ -95,9 +85,7 @@ $/ endif
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$",
-$/ endif
+    "$attribute.metadataColumnName$",   $/ when schema.METADATA
     "$attribute.identityColumnName$",
     "$attribute.positingColumnName$",
     "$attribute.positorColumnName$",
@@ -119,36 +107,28 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."r$attribute.name$" (
 )
 COPY GRANTS
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
     "$attribute.assertionColumnName$" string,
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" numeric(19,0),
-$/ endif
+    "$attribute.checksumColumnName$" numeric(19,0),   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$, $/ else $attribute.dataRange$,$/ endif
     "$attribute.changingColumnName$" $attribute.timeRange$
 )
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    a."$attribute.metadataColumnName$",
-$/ endif
+    a."$attribute.metadataColumnName$",   $/ when schema.METADATA
     p."$attribute.identityColumnName$",
     a."$attribute.positingColumnName$",
     a."$attribute.positorColumnName$",
     a."$attribute.reliabilityColumnName$",
     a."$attribute.assertionColumnName$",
     p."$attribute.entityReferenceName$",
-$/ if attribute.hasChecksum
-    p."$attribute.checksumColumnName$",
-$/ endif
+    p."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
     p."$attribute.valueColumnName$",
     p."$attribute.changingColumnName$"
 FROM
@@ -175,36 +155,28 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."f$attribute.name$" (
 )
 COPY GRANTS
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
     "$attribute.assertionColumnName$" string,
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" numeric(19,0),
-$/ endif
+    "$attribute.checksumColumnName$" numeric(19,0),   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$, $/ else $attribute.dataRange$,$/ endif
     "$attribute.changingColumnName$" $attribute.timeRange$
 )
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    a."$attribute.metadataColumnName$",
-$/ endif
+    a."$attribute.metadataColumnName$",   $/ when schema.METADATA
     p."$attribute.identityColumnName$",
     a."$attribute.positingColumnName$",
     a."$attribute.positorColumnName$",
     a."$attribute.reliabilityColumnName$",
     a."$attribute.assertionColumnName$",
     p."$attribute.entityReferenceName$",
-$/ if attribute.hasChecksum
-    p."$attribute.checksumColumnName$",
-$/ endif
+    p."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
     p."$attribute.valueColumnName$",
     p."$attribute.changingColumnName$"
 FROM
@@ -234,12 +206,10 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."pre$attribute.name$" (
 COPY GRANTS
 $/ if attribute.isKnotted
 RETURNS $attribute.knot.identity$
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
 RETURNS numeric(19,0)
 $/ else
 RETURNS $attribute.dataRange$
-$/ endif
 $/ endif
 AS
 $$
@@ -271,12 +241,10 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."fol$attribute.name$" (
 COPY GRANTS
 $/ if attribute.isKnotted
 RETURNS $attribute.knot.identity$
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
 RETURNS numeric(19,0)
 $/ else
 RETURNS $attribute.dataRange$
-$/ endif
 $/ endif
 AS
 $$
@@ -305,35 +273,27 @@ CREATE OR REPLACE FUNCTION $attribute.capsule$."r$attribute.name$" (
 )
 COPY GRANTS
 RETURNS TABLE (
-$/ if schema.METADATA
-    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,
-$/ endif
+    "$attribute.metadataColumnName$" $schema.metadata.metadataType$,   $/ when schema.METADATA
     "$attribute.identityColumnName$" $attribute.identity$,
     "$attribute.positingColumnName$" $schema.metadata.positingRange$,
     "$attribute.positorColumnName$" $schema.metadata.positorRange$,
     "$attribute.reliabilityColumnName$" $schema.metadata.reliabilityRange$,
     "$attribute.assertionColumnName$" string,
     "$attribute.entityReferenceName$" $attribute.parent.identity$,
-$/ if attribute.hasChecksum
-    "$attribute.checksumColumnName$" numeric(19,0),
-$/ endif
+    "$attribute.checksumColumnName$" numeric(19,0),   $/ when attribute.hasChecksum
     "$attribute.valueColumnName$" $/ if attribute.isKnotted $attribute.knot.identity$ $/ else $attribute.dataRange$$/ endif
 )
 AS
 $$
 SELECT
-$/ if schema.METADATA
-    a."$attribute.metadataColumnName$",
-$/ endif
+    a."$attribute.metadataColumnName$",   $/ when schema.METADATA
     p."$attribute.identityColumnName$",
     a."$attribute.positingColumnName$",
     a."$attribute.positorColumnName$",
     a."$attribute.reliabilityColumnName$",
     a."$attribute.assertionColumnName$",
     p."$attribute.entityReferenceName$",
-$/ if attribute.hasChecksum
-    p."$attribute.checksumColumnName$",
-$/ endif
+    p."$attribute.checksumColumnName$",   $/ when attribute.hasChecksum
     p."$attribute.valueColumnName$"
 FROM
     $attribute.capsule$."$attribute.positName$" p

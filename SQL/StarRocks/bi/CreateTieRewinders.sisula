@@ -34,9 +34,7 @@ WHERE
 $/ endif
 CREATE OR REPLACE VIEW `$tie.capsule$`.`r$tie.annexName$` AS
 SELECT
-$/ if schema.METADATA
-    `$tie.metadataColumnName$`,
-$/ endif
+    `$tie.metadataColumnName$`,   $/ when schema.METADATA
     `$tie.identityColumnName$`,
     `$tie.positingColumnName$`,
     `$tie.reliabilityColumnName$`
@@ -47,16 +45,12 @@ WHERE
 ;
 CREATE OR REPLACE VIEW `$tie.capsule$`.`r$tie.name$` AS
 SELECT
-$/ if schema.METADATA
-    a.`$tie.metadataColumnName$`,
-$/ endif
+    a.`$tie.metadataColumnName$`,   $/ when schema.METADATA
     p.`$tie.identityColumnName$`,
 $/ foreach role in tie.roles
     p.`$role.columnName$`,
 $/ endfor
-$/ if tie.isHistorized
-    p.`$tie.changingColumnName$`,
-$/ endif
+    p.`$tie.changingColumnName$`,   $/ when tie.isHistorized
     a.`$tie.positingColumnName$`,
     a.`$tie.reliabilityColumnName$`
 FROM
@@ -66,9 +60,7 @@ JOIN (
     SELECT
         `$tie.identityColumnName$`,
         max(`$tie.positingColumnName$`) AS `$tie.positingColumnName$`,
-$/ if schema.METADATA
-        max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,
-$/ endif
+        max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,   $/ when schema.METADATA
         max_by(`$tie.reliabilityColumnName$`, `$tie.positingColumnName$`) AS `$tie.reliabilityColumnName$`
     FROM
         `$tie.capsule$`.`$tie.annexName$`
@@ -87,9 +79,7 @@ $/ endif
 $/ if tie.isHistorized
 CREATE OR REPLACE VIEW `$tie.capsule$`.`f$tie.name$` AS
 SELECT
-$/ if schema.METADATA
-    a.`$tie.metadataColumnName$`,
-$/ endif
+    a.`$tie.metadataColumnName$`,   $/ when schema.METADATA
     p.`$tie.identityColumnName$`,
 $/ foreach role in tie.roles
     p.`$role.columnName$`,
@@ -104,9 +94,7 @@ JOIN (
     SELECT
         `$tie.identityColumnName$`,
         max(`$tie.positingColumnName$`) AS `$tie.positingColumnName$`,
-$/ if schema.METADATA
-        max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,
-$/ endif
+        max_by(`$tie.metadataColumnName$`, `$tie.positingColumnName$`) AS `$tie.metadataColumnName$`,   $/ when schema.METADATA
         max_by(`$tie.reliabilityColumnName$`, `$tie.positingColumnName$`) AS `$tie.reliabilityColumnName$`
     FROM
         `$tie.capsule$`.`$tie.annexName$`

@@ -24,99 +24,51 @@ BEGIN
     DECLARE @message varchar(max);
     DECLARE @$attribute.name$ TABLE (
         $attribute.entityReferenceName$ $attribute.parentIdentityRange$ not null,
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,
-$/ endif
-$/ if schema.METADATA
-        $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$ $attribute.timeRange$ not null,
-$/ endif
-$/ if attribute.knotRange
-        $attribute.valueColumnName$ $attribute.knot.identity$ not null,
-$/ else
-        $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ endif
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$ varbinary(16) not null,
-$/ endif
+        $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,   $/ when attribute.isEquivalent
+        $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
+        $attribute.changingColumnName$ $attribute.timeRange$ not null,   $/ when attribute.isHistorized
+        $attribute.valueColumnName$ ${attribute.knotRange ? attribute.knot.identity : attribute.dataRange}$ not null,
+        $attribute.checksumColumnName$ varbinary(16) not null,   $/ when attribute.hasChecksum
         primary key(
             $attribute.entityReferenceName$ asc,
-$/ if attribute.timeRange
-            $attribute.changingColumnName$ desc
-$/ endif
+            $attribute.changingColumnName$ desc   $/ when attribute.timeRange
         )
     );
     INSERT INTO @$attribute.name$ (
         $attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$,
-$/ endif
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$,
-$/ endif
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$,
-$/ endif
+        $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
+        $attribute.changingColumnName$,   $/ when attribute.isHistorized
+        $attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         $attribute.valueColumnName$
     )
     SELECT
         $attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$,
-$/ endif
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$,
-$/ endif
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$,
-$/ endif
+        $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
+        $attribute.changingColumnName$,   $/ when attribute.isHistorized
+        $attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         $attribute.valueColumnName$
     FROM
         inserted;
     INSERT INTO @$attribute.name$ (
         $attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$,
-$/ endif
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$,
-$/ endif
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$,
-$/ endif
+        $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
+        $attribute.changingColumnName$,   $/ when attribute.isHistorized
+        $attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         $attribute.valueColumnName$
     )
     SELECT
         p.$attribute.entityReferenceName$,
-$/ if attribute.isEquivalent
-        p.$attribute.equivalentColumnName$,
-$/ endif
-$/ if schema.METADATA
-        p.$attribute.metadataColumnName$,
-$/ endif
-$/ if attribute.isHistorized
-        p.$attribute.changingColumnName$,
-$/ endif
-$/ if attribute.hasChecksum
-        p.$attribute.checksumColumnName$,
-$/ endif
+        p.$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
+        p.$attribute.metadataColumnName$,   $/ when schema.METADATA
+        p.$attribute.changingColumnName$,   $/ when attribute.isHistorized
+        p.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         p.$attribute.valueColumnName$
     FROM (
         SELECT DISTINCT
-$/ if attribute.isEquivalent
-            $attribute.equivalentColumnName$,
-$/ endif
+            $attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
             $attribute.entityReferenceName$
         FROM
             @$attribute.name$
@@ -124,12 +76,8 @@ $/ endif
     JOIN
         [$attribute.capsule$].[$attribute.name$] p
     ON
-$/ if attribute.isEquivalent
-        p.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$
-$/ endif
-$/ if attribute.isEquivalent
-    AND
-$/ endif
+        p.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$   $/ when attribute.isEquivalent
+    AND   $/ when attribute.isEquivalent
         p.$attribute.entityReferenceName$ = i.$attribute.entityReferenceName$
     WHERE NOT EXISTS (
         SELECT TOP 1
@@ -137,19 +85,11 @@ $/ endif
         FROM
             @$attribute.name$ x
         WHERE
-$/ if attribute.isEquivalent
-            p.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$
-$/ endif
-$/ if attribute.isEquivalent
-        AND
-$/ endif
+            p.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$   $/ when attribute.isEquivalent
+        AND   $/ when attribute.isEquivalent
             x.$attribute.entityReferenceName$ = p.$attribute.entityReferenceName$
-$/ if attribute.isHistorized
-        AND
-$/ endif
-$/ if attribute.isHistorized
-            x.$attribute.changingColumnName$ = p.$attribute.changingColumnName$
-$/ endif
+        AND   $/ when attribute.isHistorized
+            x.$attribute.changingColumnName$ = p.$attribute.changingColumnName$   $/ when attribute.isHistorized
     );
     -- check previous values
     SET @message = (
@@ -159,27 +99,15 @@ $/ endif
             @$attribute.name$ i
         CROSS APPLY (
             SELECT TOP 1
-$/ if attribute.isEquivalent
-                h.$attribute.equivalentColumnName$,
-$/ endif
+                h.$attribute.equivalentColumnName$,   $/ when attribute.isEquivalent
                 h.$attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-                h.$attribute.changingColumnName$,
-$/ endif
-$/ if attribute.hasChecksum
-                h.$attribute.checksumColumnName$
-$/ else
-                h.$attribute.valueColumnName$
-$/ endif
+                h.$attribute.changingColumnName$,   $/ when attribute.isHistorized
+                h.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$
             FROM
                 @$attribute.name$ h
             WHERE
-$/ if attribute.isEquivalent
-                h.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$
-$/ endif
-$/ if attribute.isEquivalent
-            AND
-$/ endif
+                h.$attribute.equivalentColumnName$ = i.$attribute.equivalentColumnName$   $/ when attribute.isEquivalent
+            AND   $/ when attribute.isEquivalent
                 h.$attribute.entityReferenceName$ = i.$attribute.entityReferenceName$
             AND
                 h.$attribute.changingColumnName$ < i.$attribute.changingColumnName$

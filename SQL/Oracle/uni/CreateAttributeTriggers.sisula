@@ -21,9 +21,7 @@ $/ foreach attribute in schema.attributes
 -----------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE $attribute.qualifier$ip_$attribute.name$ (
     p_owner IN $attribute.qualifier$$attribute.name$.$attribute.entityReferenceName$%TYPE,
-$/ if attribute.isHistorized
-    p_changing IN $attribute.qualifier$$attribute.name$.$attribute.changingColumnName$%TYPE,
-$/ endif
+    p_changing IN $attribute.qualifier$$attribute.name$.$attribute.changingColumnName$%TYPE,   $/ when attribute.isHistorized
 $/ if schema.METADATA
     p_value IN $attribute.qualifier$$attribute.name$.$attribute.valueColumnName$%TYPE,
     p_metadata IN $attribute.qualifier$$attribute.name$.$attribute.metadataColumnName$%TYPE
@@ -164,23 +162,15 @@ $/ else
     END LOOP;
 $/ endif
     INSERT INTO $attribute.qualifier$$attribute.name$ (
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.entityReferenceName$,
-$/ if attribute.isHistorized
-        $attribute.changingColumnName$,
-$/ endif
+        $attribute.changingColumnName$,   $/ when attribute.isHistorized
         $attribute.valueColumnName$
     )
     VALUES (
-$/ if schema.METADATA
-        p_metadata,
-$/ endif
+        p_metadata,   $/ when schema.METADATA
         p_owner,
-$/ if attribute.isHistorized
-        p_changing,
-$/ endif
+        p_changing,   $/ when attribute.isHistorized
         p_value
     );
 END ip_$attribute.name$;

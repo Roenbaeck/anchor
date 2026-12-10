@@ -9,43 +9,29 @@
 -- BigQuery has no unique constraints: a tie without identifiers is one to one because the load keeps it so.
 --
 $/ foreach tie in schema.ties
-$/ if tie.isHistorized and tie.isKnotted
--- Knotted historized tie table ---------------------------------------------------------------------------------------
-$/ endif
-$/ if tie.isHistorized and not tie.isKnotted
--- Historized tie table -----------------------------------------------------------------------------------------------
-$/ endif
-$/ if not tie.isHistorized and tie.isKnotted
--- Knotted static tie table -------------------------------------------------------------------------------------------
-$/ endif
-$/ if not tie.isHistorized and not tie.isKnotted
--- Static tie table ---------------------------------------------------------------------------------------------------
-$/ endif
+-- Knotted historized tie table ---------------------------------------------------------------------------------------   $/ when tie.isHistorized and tie.isKnotted
+-- Historized tie table -----------------------------------------------------------------------------------------------   $/ when tie.isHistorized and not tie.isKnotted
+-- Knotted static tie table -------------------------------------------------------------------------------------------   $/ when not tie.isHistorized and tie.isKnotted
+-- Static tie table ---------------------------------------------------------------------------------------------------   $/ when not tie.isHistorized and not tie.isKnotted
 -- $tie.name$ table (having $tie.roleCount$ roles)
 -----------------------------------------------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS $tie.capsule$.`$tie.name$` (
 $/ foreach role in tie.roles
     `$role.columnName$` $/ if role.entity $role.entity.identity$ not null, $/ else $role.knot.identity$ not null,$/ endif
 $/ endfor
-$/ if tie.isHistorized
-    `$tie.changingColumnName$` $tie.timeRange$ not null,
-$/ endif
-$/ if schema.METADATA
-    `$tie.metadataColumnName$` $schema.metadata.metadataType$ not null,
-$/ endif
+    `$tie.changingColumnName$` $tie.timeRange$ not null,   $/ when tie.isHistorized
+    `$tie.metadataColumnName$` $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     PRIMARY KEY (
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-        `$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+        `$role.columnName$`${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-        `$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+        `$role.columnName$`${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-        `$tie.changingColumnName$`
-$/ endif
+        `$tie.changingColumnName$`   $/ when tie.isHistorized
     ) NOT ENFORCED
 $/ foreach role in tie.roles
     ,CONSTRAINT `$tie.name$_fk$role.name$` FOREIGN KEY (`$role.columnName$`) REFERENCES
@@ -58,9 +44,7 @@ $/ endfor
 )
 CLUSTER BY
 $/ foreach role in tie.roles where role.entity
-$/ if role.first()
-    `$role.columnName$`
-$/ endif
+    `$role.columnName$`   $/ when role.first()
 $/ endfor
 ;
 $/ endfor

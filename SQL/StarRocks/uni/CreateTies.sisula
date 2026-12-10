@@ -14,18 +14,10 @@
 -- ic_<tie> finds what breaks them.
 --
 $/ foreach tie in schema.ties
-$/ if tie.isHistorized and tie.isKnotted
--- Knotted historized tie table ---------------------------------------------------------------------------------------
-$/ endif
-$/ if tie.isHistorized and not tie.isKnotted
--- Historized tie table -----------------------------------------------------------------------------------------------
-$/ endif
-$/ if not tie.isHistorized and tie.isKnotted
--- Knotted static tie table -------------------------------------------------------------------------------------------
-$/ endif
-$/ if not tie.isHistorized and not tie.isKnotted
--- Static tie table ---------------------------------------------------------------------------------------------------
-$/ endif
+-- Knotted historized tie table ---------------------------------------------------------------------------------------   $/ when tie.isHistorized and tie.isKnotted
+-- Historized tie table -----------------------------------------------------------------------------------------------   $/ when tie.isHistorized and not tie.isKnotted
+-- Knotted static tie table -------------------------------------------------------------------------------------------   $/ when not tie.isHistorized and tie.isKnotted
+-- Static tie table ---------------------------------------------------------------------------------------------------   $/ when not tie.isHistorized and not tie.isKnotted
 -- $tie.name$ table (having $tie.roleCount$ roles)
 -----------------------------------------------------------------------------------------------------------------------
 $/ foreach note in tie.keyNotes
@@ -35,59 +27,49 @@ CREATE TABLE IF NOT EXISTS `$tie.capsule$`.`$tie.name$` (
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
 $/ if role.hasComment
-    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'$/ if not role.last() or tie.isHistorized or tie.values or schema.METADATA ,$/ endif
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'${not role.last() or tie.isHistorized or tie.values or schema.METADATA ? ","}$
 $/ else
-    `$role.columnName$` $role.columnType$ NOT NULL$/ if not role.last() or tie.isHistorized or tie.values or schema.METADATA ,$/ endif
+    `$role.columnName$` $role.columnType$ NOT NULL${not role.last() or tie.isHistorized or tie.values or schema.METADATA ? ","}$
 $/ endif
 $/ endfor
-$/ if tie.isHistorized
-    `$tie.changingColumnName$` $tie.timeRange$ NOT NULL$/ if tie.values or schema.METADATA ,$/ endif
-$/ endif
+    `$tie.changingColumnName$` $tie.timeRange$ NOT NULL${tie.values or schema.METADATA ? ","}$$/ when tie.isHistorized
 $/ foreach role in tie.values
 $/ if role.hasComment
-    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'$/ if not role.last() or schema.METADATA ,$/ endif
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'${not role.last() or schema.METADATA ? ","}$
 $/ else
-    `$role.columnName$` $role.columnType$ NOT NULL$/ if not role.last() or schema.METADATA ,$/ endif
+    `$role.columnName$` $role.columnType$ NOT NULL${not role.last() or schema.METADATA ? ","}$
 $/ endif
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
 $/ if role.hasComment
-    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'$/ if not role.last() or tie.isHistorized or schema.METADATA ,$/ endif
+    `$role.columnName$` $role.columnType$ NOT NULL COMMENT '$role.comment$'${not role.last() or tie.isHistorized or schema.METADATA ? ","}$
 $/ else
-    `$role.columnName$` $role.columnType$ NOT NULL$/ if not role.last() or tie.isHistorized or schema.METADATA ,$/ endif
+    `$role.columnName$` $role.columnType$ NOT NULL${not role.last() or tie.isHistorized or schema.METADATA ? ","}$
 $/ endif
 $/ endfor
-$/ if tie.isHistorized
-    `$tie.changingColumnName$` $tie.timeRange$ NOT NULL$/ if schema.METADATA ,$/ endif
+    `$tie.changingColumnName$` $tie.timeRange$ NOT NULL${schema.METADATA ? ","}$$/ when tie.isHistorized
 $/ endif
-$/ endif
-$/ if schema.METADATA
-    `$tie.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL
-$/ endif
+    `$tie.metadataColumnName$` $schema.metadata.metadataType$ NOT NULL   $/ when schema.METADATA
 )
 PRIMARY KEY (
 $/ if tie.identifiers
 $/ foreach role in tie.identifiers
-    `$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+    `$role.columnName$`${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ else
 $/ foreach role in tie.roles
-    `$role.columnName$`$/ if not role.last() or tie.isHistorized ,$/ endif
+    `$role.columnName$`${not role.last() or tie.isHistorized ? ","}$
 $/ endfor
 $/ endif
-$/ if tie.isHistorized
-    `$tie.changingColumnName$`
-$/ endif
+    `$tie.changingColumnName$`   $/ when tie.isHistorized
 )
-$/ if tie.hasComment
-COMMENT '$tie.comment$'
-$/ endif
-DISTRIBUTED BY HASH(`$tie.distributionColumnName$`) BUCKETS $schema.buckets$$/ if not tie.properties ;$/ endif
+COMMENT '$tie.comment$'   $/ when tie.hasComment
+DISTRIBUTED BY HASH(`$tie.distributionColumnName$`) BUCKETS $schema.buckets$${not tie.properties ? ";"}$
 $/ if tie.properties
 PROPERTIES (
 $/ foreach property in tie.properties
-    "$property.name$" = "$property.value$"$/ if not property.last() ,$/ endif
+    "$property.name$" = "$property.value$"${not property.last() ? ","}$
 $/ endfor
 );
 $/ endif

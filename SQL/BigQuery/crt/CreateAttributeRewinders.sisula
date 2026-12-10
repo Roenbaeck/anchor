@@ -11,6 +11,22 @@
 -- @changingTimepoint the point in changing time to rewind to (defaults to End of Time, no rewind)
 -- @positingTimepoint the point in positing time to rewind to (defaults to End of Time, no rewind)
 --
+$/ define selectedColumns
+    a.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
+    p.`$attribute.identityColumnName$`,
+    a.`$attribute.positingColumnName$`,
+    a.`$attribute.positorColumnName$`,
+    a.`$attribute.reliabilityColumnName$`,
+    CASE
+        WHEN a.`$attribute.reliabilityColumnName$` > $schema.metadata.deleteReliability$ THEN '+'
+        WHEN a.`$attribute.reliabilityColumnName$` = $schema.metadata.deleteReliability$ THEN '?'
+        ELSE '-'
+    END AS `$attribute.assertionColumnName$`,
+    p.`$attribute.entityReferenceName$`,
+    p.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum
+    p.`$attribute.valueColumnName$`,
+    p.`$attribute.changingColumnName$`
+$/ enddefine
 $/ foreach attribute in schema.attributes
 $/ if attribute.isHistorized
 -- Attribute posit rewinder -------------------------------------------------------------------------------------------
@@ -22,9 +38,7 @@ AS (
 SELECT
     `$attribute.identityColumnName$`,
     `$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum
-    `$attribute.checksumColumnName$`,
-$/ endif
+    `$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum
     `$attribute.valueColumnName$`,
     `$attribute.changingColumnName$`
 FROM
@@ -42,9 +56,7 @@ AS (
 SELECT
     `$attribute.identityColumnName$`,
     `$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum
-    `$attribute.checksumColumnName$`,
-$/ endif
+    `$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum
     `$attribute.valueColumnName$`,
     `$attribute.changingColumnName$`
 FROM
@@ -61,9 +73,7 @@ CREATE OR REPLACE TABLE FUNCTION $attribute.capsule$.`r$attribute.annexName$` (
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    `$attribute.metadataColumnName$`,
-$/ endif
+    `$attribute.metadataColumnName$`,   $/ when schema.METADATA
     `$attribute.identityColumnName$`,
     `$attribute.positingColumnName$`,
     `$attribute.positorColumnName$`,
@@ -89,24 +99,7 @@ CREATE OR REPLACE TABLE FUNCTION $attribute.capsule$.`r$attribute.name$` (
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    a.`$attribute.metadataColumnName$`,
-$/ endif
-    p.`$attribute.identityColumnName$`,
-    a.`$attribute.positingColumnName$`,
-    a.`$attribute.positorColumnName$`,
-    a.`$attribute.reliabilityColumnName$`,
-    CASE
-        WHEN a.`$attribute.reliabilityColumnName$` > $schema.metadata.deleteReliability$ THEN '+'
-        WHEN a.`$attribute.reliabilityColumnName$` = $schema.metadata.deleteReliability$ THEN '?'
-        ELSE '-'
-    END AS `$attribute.assertionColumnName$`,
-    p.`$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum
-    p.`$attribute.checksumColumnName$`,
-$/ endif
-    p.`$attribute.valueColumnName$`,
-    p.`$attribute.changingColumnName$`
+$/ use selectedColumns
 FROM
     $attribute.capsule$.`r$attribute.positName$`(changingTimepoint) p
 JOIN
@@ -133,24 +126,7 @@ CREATE OR REPLACE TABLE FUNCTION $attribute.capsule$.`f$attribute.name$` (
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    a.`$attribute.metadataColumnName$`,
-$/ endif
-    p.`$attribute.identityColumnName$`,
-    a.`$attribute.positingColumnName$`,
-    a.`$attribute.positorColumnName$`,
-    a.`$attribute.reliabilityColumnName$`,
-    CASE
-        WHEN a.`$attribute.reliabilityColumnName$` > $schema.metadata.deleteReliability$ THEN '+'
-        WHEN a.`$attribute.reliabilityColumnName$` = $schema.metadata.deleteReliability$ THEN '?'
-        ELSE '-'
-    END AS `$attribute.assertionColumnName$`,
-    p.`$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum
-    p.`$attribute.checksumColumnName$`,
-$/ endif
-    p.`$attribute.valueColumnName$`,
-    p.`$attribute.changingColumnName$`
+$/ use selectedColumns
 FROM
     $attribute.capsule$.`f$attribute.positName$`(changingTimepoint) p
 JOIN
@@ -229,9 +205,7 @@ CREATE OR REPLACE TABLE FUNCTION $attribute.capsule$.`r$attribute.name$` (
 )
 AS (
 SELECT
-$/ if schema.METADATA
-    a.`$attribute.metadataColumnName$`,
-$/ endif
+    a.`$attribute.metadataColumnName$`,   $/ when schema.METADATA
     p.`$attribute.identityColumnName$`,
     a.`$attribute.positingColumnName$`,
     a.`$attribute.positorColumnName$`,
@@ -242,9 +216,7 @@ $/ endif
         ELSE '-'
     END AS `$attribute.assertionColumnName$`,
     p.`$attribute.entityReferenceName$`,
-$/ if attribute.hasChecksum
-    p.`$attribute.checksumColumnName$`,
-$/ endif
+    p.`$attribute.checksumColumnName$`,   $/ when attribute.hasChecksum
     p.`$attribute.valueColumnName$`
 FROM
     $attribute.capsule$.`$attribute.positName$` p

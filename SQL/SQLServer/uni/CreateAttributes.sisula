@@ -12,24 +12,16 @@ $/ if attribute.isHistorized and not attribute.isKnotted
 IF Object_ID('$attribute.capsule$.$attribute.name$', 'U') IS NULL
 CREATE TABLE [$attribute.capsule$].[$attribute.name$] (
     $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
-$/ if attribute.isEquivalent
-    $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,
-$/ endif
+    $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,   $/ when attribute.isEquivalent
     $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    $attribute.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($attribute.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,
-$/ endif
+    $attribute.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($attribute.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,   $/ when attribute.hasChecksum
     $attribute.changingColumnName$ $attribute.timeRange$ not null,
-$/ if schema.METADATA
-    $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+    $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint fk$attribute.name$ foreign key (
         $attribute.entityReferenceName$
     ) references [$attribute.parent.capsule$].[$attribute.parent.name$]($attribute.parent.identityColumnName$),
     constraint pk$attribute.name$ primary key (
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$ asc,
-$/ endif
+        $attribute.equivalentColumnName$ asc,   $/ when attribute.isEquivalent
         $attribute.entityReferenceName$ asc,
         $attribute.changingColumnName$ desc
     )
@@ -53,19 +45,13 @@ CREATE TABLE [$attribute.capsule$].[$attribute.name$] (
     $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
     $attribute.knotReferenceName$ $attribute.knot.identity$ not null,
     $attribute.changingColumnName$ $attribute.timeRange$ not null,
-$/ if schema.METADATA
-    $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+    $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint fk_A_$attribute.name$ foreign key (
         $attribute.entityReferenceName$
     ) references [$attribute.parent.capsule$].[$attribute.parent.name$]($attribute.parent.identityColumnName$),
     constraint fk_K_$attribute.name$ foreign key (
         $attribute.knotReferenceName$
-$/ if attribute.knot.isEquivalent
-    ) references [$attribute.knot.capsule$].[$attribute.knot.identityName$]($attribute.knot.identityColumnName$),
-$/ else
-    ) references [$attribute.knot.capsule$].[$attribute.knot.name$]($attribute.knot.identityColumnName$),
-$/ endif
+    ) references [$attribute.knot.capsule$].[${attribute.knot.isEquivalent ? attribute.knot.identityName : attribute.knot.name}$]($attribute.knot.identityColumnName$),
     constraint pk$attribute.name$ primary key (
         $attribute.entityReferenceName$ asc,
         $attribute.changingColumnName$ desc
@@ -81,19 +67,13 @@ IF Object_ID('$attribute.capsule$.$attribute.name$', 'U') IS NULL
 CREATE TABLE [$attribute.capsule$].[$attribute.name$] (
     $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
     $attribute.knotReferenceName$ $attribute.knot.identity$ not null,
-$/ if schema.METADATA
-    $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+    $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint fk_A_$attribute.name$ foreign key (
         $attribute.entityReferenceName$
     ) references [$attribute.parent.capsule$].[$attribute.parent.name$]($attribute.parent.identityColumnName$),
     constraint fk_K_$attribute.name$ foreign key (
         $attribute.knotReferenceName$
-$/ if attribute.knot.isEquivalent
-    ) references [$attribute.knot.capsule$].[$attribute.knot.identityName$]($attribute.knot.identityColumnName$),
-$/ else
-    ) references [$attribute.knot.capsule$].[$attribute.knot.name$]($attribute.knot.identityColumnName$),
-$/ endif
+    ) references [$attribute.knot.capsule$].[${attribute.knot.isEquivalent ? attribute.knot.identityName : attribute.knot.name}$]($attribute.knot.identityColumnName$),
     constraint pk$attribute.name$ primary key (
         $attribute.entityReferenceName$ asc
     )
@@ -107,23 +87,15 @@ $/ if not attribute.isHistorized and not attribute.isKnotted
 IF Object_ID('$attribute.capsule$.$attribute.name$', 'U') IS NULL
 CREATE TABLE [$attribute.capsule$].[$attribute.name$] (
     $attribute.entityReferenceName$ $attribute.parent.identity$ not null,
-$/ if attribute.isEquivalent
-    $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,
-$/ endif
+    $attribute.equivalentColumnName$ $schema.metadata.equivalentRange$ not null,   $/ when attribute.isEquivalent
     $attribute.valueColumnName$ $attribute.dataRange$ not null,
-$/ if attribute.hasChecksum
-    $attribute.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($attribute.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,
-$/ endif
-$/ if schema.METADATA
-    $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,
-$/ endif
+    $attribute.checksumColumnName$ as cast($schema.metadata.encapsulation$.MD5(cast($attribute.valueColumnName$ as varbinary(max))) as varbinary(16)) persisted,   $/ when attribute.hasChecksum
+    $attribute.metadataColumnName$ $schema.metadata.metadataType$ not null,   $/ when schema.METADATA
     constraint fk$attribute.name$ foreign key (
         $attribute.entityReferenceName$
     ) references [$attribute.parent.capsule$].[$attribute.parent.name$]($attribute.parent.identityColumnName$),
     constraint pk$attribute.name$ primary key (
-$/ if attribute.isEquivalent
-        $attribute.equivalentColumnName$ asc,
-$/ endif
+        $attribute.equivalentColumnName$ asc,   $/ when attribute.isEquivalent
         $attribute.entityReferenceName$ asc
     )
 $/ if attribute.isEquivalent

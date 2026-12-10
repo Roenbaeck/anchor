@@ -26,9 +26,7 @@ BEGIN
     SELECT
         $attribute.identityColumnName$,
         $attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$,
-$/ endif
+        $attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         $attribute.valueColumnName$,
         $attribute.changingColumnName$
     FROM
@@ -51,9 +49,7 @@ BEGIN
     SELECT
         $attribute.identityColumnName$,
         $attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-        $attribute.checksumColumnName$,
-$/ endif
+        $attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         $attribute.valueColumnName$,
         $attribute.changingColumnName$
     FROM
@@ -74,9 +70,7 @@ BEGIN
     )
     RETURNS TABLE WITH SCHEMABINDING AS RETURN
     SELECT
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.identityColumnName$,
         $attribute.positingColumnName$,
         $attribute.positorColumnName$,
@@ -102,18 +96,14 @@ BEGIN
     )
     RETURNS TABLE WITH SCHEMABINDING AS RETURN
     SELECT
-$/ if schema.METADATA
-        a.$attribute.metadataColumnName$,
-$/ endif
+        a.$attribute.metadataColumnName$,   $/ when schema.METADATA
         p.$attribute.identityColumnName$,
         a.$attribute.positingColumnName$,
         a.$attribute.positorColumnName$,
         a.$attribute.reliabilityColumnName$,
         a.$attribute.assertionColumnName$,
         p.$attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-        p.$attribute.checksumColumnName$,
-$/ endif
+        p.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         p.$attribute.valueColumnName$,
         p.$attribute.changingColumnName$
     FROM
@@ -153,18 +143,14 @@ BEGIN
     )
     RETURNS TABLE WITH SCHEMABINDING AS RETURN
     SELECT
-$/ if schema.METADATA
-        a.$attribute.metadataColumnName$,
-$/ endif
+        a.$attribute.metadataColumnName$,   $/ when schema.METADATA
         p.$attribute.identityColumnName$,
         a.$attribute.positingColumnName$,
         a.$attribute.positorColumnName$,
         a.$attribute.reliabilityColumnName$,
         a.$attribute.assertionColumnName$,
         p.$attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-        p.$attribute.checksumColumnName$,
-$/ endif
+        p.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         p.$attribute.valueColumnName$,
         p.$attribute.changingColumnName$
     FROM
@@ -206,21 +192,15 @@ BEGIN
     )
 $/ if attribute.isKnotted
     RETURNS $attribute.knot.identity$
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
     RETURNS varbinary(16)
 $/ else
     RETURNS $attribute.dataRange$
 $/ endif
-$/ endif
     AS
     BEGIN RETURN (
         SELECT TOP 1
-$/ if attribute.hasChecksum
-            pre.$attribute.checksumColumnName$
-$/ else
-            pre.$attribute.valueColumnName$
-$/ endif
+            pre.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$
         FROM
             [$attribute.capsule$].[r$attribute.name$](
                 @positor,
@@ -256,21 +236,15 @@ BEGIN
     )
 $/ if attribute.isKnotted
     RETURNS $attribute.knot.identity$
-$/ else
-$/ if attribute.hasChecksum
+$/ elif attribute.hasChecksum
     RETURNS varbinary(16)
 $/ else
     RETURNS $attribute.dataRange$
 $/ endif
-$/ endif
     AS
     BEGIN RETURN (
         SELECT TOP 1
-$/ if attribute.hasChecksum
-            fol.$attribute.checksumColumnName$
-$/ else
-            fol.$attribute.valueColumnName$
-$/ endif
+            fol.${attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$
         FROM
             [$attribute.capsule$].[f$attribute.name$](
                 @positor,
@@ -303,9 +277,7 @@ BEGIN
     )
     RETURNS TABLE WITH SCHEMABINDING AS RETURN
     SELECT
-$/ if schema.METADATA
-        $attribute.metadataColumnName$,
-$/ endif
+        $attribute.metadataColumnName$,   $/ when schema.METADATA
         $attribute.identityColumnName$,
         $attribute.positingColumnName$,
         $attribute.positorColumnName$,
@@ -330,18 +302,14 @@ BEGIN
     )
     RETURNS TABLE WITH SCHEMABINDING AS RETURN
     SELECT
-$/ if schema.METADATA
-        a.$attribute.metadataColumnName$,
-$/ endif
+        a.$attribute.metadataColumnName$,   $/ when schema.METADATA
         p.$attribute.identityColumnName$,
         a.$attribute.positingColumnName$,
         a.$attribute.positorColumnName$,
         a.$attribute.reliabilityColumnName$,
         a.$attribute.assertionColumnName$,
         p.$attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-        p.$attribute.checksumColumnName$,
-$/ endif
+        p.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
         p.$attribute.valueColumnName$
     FROM
         [$attribute.capsule$].[$attribute.positName$] p

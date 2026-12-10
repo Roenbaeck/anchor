@@ -6,16 +6,12 @@
 $/ foreach tie in schema.ties
 CREATE OR REPLACE VIEW $tie.capsule$."$tie.name$" AS
 SELECT
-$/ if schema.METADATA
-    a."$tie.metadataColumnName$",
-$/ endif
+    a."$tie.metadataColumnName$",   $/ when schema.METADATA
     p."$tie.identityColumnName$",
 $/ foreach role in tie.roles
     p."$role.columnName$",
 $/ endfor
-$/ if tie.timeRange
-    p."$tie.changingColumnName$",
-$/ endif
+    p."$tie.changingColumnName$",   $/ when tie.timeRange
     a."$tie.positingColumnName$",
     a."$tie.positorColumnName$",
     a."$tie.reliabilityColumnName$",

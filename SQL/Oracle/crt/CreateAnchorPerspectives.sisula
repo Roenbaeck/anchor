@@ -16,6 +16,22 @@
 --
 -- A table alias is written inside double quotes: a mnemonic can be a word that Oracle reserves.
 --
+$/ define selectedColumns
+                            an.$attribute.metadataColumnName$,   $/ when schema.METADATA
+                            po.$attribute.identityColumnName$,
+                            an.$attribute.positingColumnName$,
+                            an.$attribute.positorColumnName$,
+                            an.$attribute.reliabilityColumnName$,
+                            an.$attribute.assertionColumnName$,
+                            po.$attribute.entityReferenceName$,
+                            po.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
+                            po.$attribute.valueColumnName$,
+                            po.$attribute.changingColumnName$,   $/ when attribute.isHistorized
+                            ROW_NUMBER() OVER (
+                                PARTITION BY po.$attribute.identityColumnName$, an.$attribute.positorColumnName$
+                                ORDER BY an.$attribute.positingColumnName$ DESC
+                            ) AS rewindRank
+$/ enddefine
 $/ foreach anchor in schema.anchors
 $/ if anchor.attributes
 -- Time traveling perspective -----------------------------------------------------------------------------------------
@@ -34,37 +50,23 @@ BEGIN
     RETURN q'[
         SELECT
             "$anchor.mnemonic$".$anchor.identityColumnName$,
-$/ if schema.METADATA
-            "$anchor.mnemonic$".$anchor.metadataColumnName$,
-$/ endif
+            "$anchor.mnemonic$".$anchor.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-            "$attribute.mnemonic$".$attribute.entityReferenceName$,
-$/ endif
-$/ if schema.METADATA
-            "$attribute.mnemonic$".$attribute.metadataColumnName$,
-$/ endif
+            "$attribute.mnemonic$".$attribute.entityReferenceName$,   $/ when schema.IMPROVED
+            "$attribute.mnemonic$".$attribute.metadataColumnName$,   $/ when schema.METADATA
             "$attribute.mnemonic$".$attribute.identityColumnName$,
-$/ if attribute.timeRange
-            "$attribute.mnemonic$".$attribute.changingColumnName$,
-$/ endif
+            "$attribute.mnemonic$".$attribute.changingColumnName$,   $/ when attribute.timeRange
             "$attribute.mnemonic$".$attribute.positingColumnName$,
             "$attribute.mnemonic$".$attribute.positorColumnName$,
             "$attribute.mnemonic$".$attribute.reliabilityColumnName$,
             "$attribute.mnemonic$".$attribute.assertionColumnName$,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-            "$attribute.mnemonic$".$attribute.knotChecksumColumnName$,
-$/ endif
+            "$attribute.mnemonic$".$attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
             "$attribute.mnemonic$".$attribute.knotValueColumnName$,
-$/ if schema.METADATA
-            "$attribute.mnemonic$".$attribute.knotMetadataColumnName$,
+            "$attribute.mnemonic$".$attribute.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-            "$attribute.mnemonic$".$attribute.checksumColumnName$,
-$/ endif
-            "$attribute.mnemonic$".$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+            "$attribute.mnemonic$".$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
+            "$attribute.mnemonic$".$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endfor
         FROM
             $anchor.qualifier$$anchor.name$ "$anchor.mnemonic$"
@@ -73,14 +75,10 @@ $/ endfor
 $/ foreach attribute in anchor.attributes
         LEFT JOIN (
             SELECT
-                y.*$/ if attribute.isKnotted ,$/ endif
+                y.*${attribute.isKnotted ? ","}$
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-                k.$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
-$/ endif
-$/ if schema.METADATA
-                k.$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
-$/ endif
+                k.$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
+                k.$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
                 k.$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$
 $/ endif
             FROM (
@@ -89,15 +87,13 @@ $/ endif
                     ROW_NUMBER() OVER (
                         PARTITION BY x.$attribute.positorColumnName$, x.$attribute.entityReferenceName$
                         ORDER BY
-$/ if attribute.isHistorized
-                            x.$attribute.changingColumnName$ DESC,
-$/ endif
+                            x.$attribute.changingColumnName$ DESC,   $/ when attribute.isHistorized
                             x.$attribute.positingColumnName$ DESC,
                             x.$attribute.reliabilityColumnName$ DESC
                     ) AS pickRank
                 FROM (
                     SELECT
-                        r.*$/ if attribute.isHistorized ,$/ endif
+                        r.*${attribute.isHistorized ? ","}$
 $/ if attribute.isHistorized
                         MAX(CASE WHEN r.$attribute.assertionColumnName$ <> '?' THEN r.$attribute.changingColumnName$ END) OVER (
                             PARTITION BY r.$attribute.positorColumnName$, r.$attribute.entityReferenceName$
@@ -105,26 +101,7 @@ $/ if attribute.isHistorized
 $/ endif
                     FROM (
                         SELECT
-$/ if schema.METADATA
-                            an.$attribute.metadataColumnName$,
-$/ endif
-                            po.$attribute.identityColumnName$,
-                            an.$attribute.positingColumnName$,
-                            an.$attribute.positorColumnName$,
-                            an.$attribute.reliabilityColumnName$,
-                            an.$attribute.assertionColumnName$,
-                            po.$attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-                            po.$attribute.checksumColumnName$,
-$/ endif
-                            po.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-                            po.$attribute.changingColumnName$,
-$/ endif
-                            ROW_NUMBER() OVER (
-                                PARTITION BY po.$attribute.identityColumnName$, an.$attribute.positorColumnName$
-                                ORDER BY an.$attribute.positingColumnName$ DESC
-                            ) AS rewindRank
+$/ use selectedColumns
                         FROM
                             $attribute.qualifier$$attribute.positName$ po
                         JOIN
@@ -185,37 +162,23 @@ BEGIN
             positorTable.$schema.metadata.positorSuffix$,
             CAST(NULL AS $schema.metadata.reliabilityRange$) AS $schema.metadata.reliabilitySuffix$,
             "$anchor.mnemonic$".$anchor.identityColumnName$,
-$/ if schema.METADATA
-            "$anchor.mnemonic$".$anchor.metadataColumnName$,
-$/ endif
+            "$anchor.mnemonic$".$anchor.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-            "$attribute.mnemonic$".$attribute.entityReferenceName$,
-$/ endif
-$/ if schema.METADATA
-            "$attribute.mnemonic$".$attribute.metadataColumnName$,
-$/ endif
+            "$attribute.mnemonic$".$attribute.entityReferenceName$,   $/ when schema.IMPROVED
+            "$attribute.mnemonic$".$attribute.metadataColumnName$,   $/ when schema.METADATA
             "$attribute.mnemonic$".$attribute.identityColumnName$,
-$/ if attribute.timeRange
-            "$attribute.mnemonic$".$attribute.changingColumnName$,
-$/ endif
+            "$attribute.mnemonic$".$attribute.changingColumnName$,   $/ when attribute.timeRange
             "$attribute.mnemonic$".$attribute.positingColumnName$,
             "$attribute.mnemonic$".$attribute.positorColumnName$,
             "$attribute.mnemonic$".$attribute.reliabilityColumnName$,
             "$attribute.mnemonic$".$attribute.assertionColumnName$,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-            "$attribute.mnemonic$".$attribute.knotChecksumColumnName$,
-$/ endif
+            "$attribute.mnemonic$".$attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
             "$attribute.mnemonic$".$attribute.knotValueColumnName$,
-$/ if schema.METADATA
-            "$attribute.mnemonic$".$attribute.knotMetadataColumnName$,
+            "$attribute.mnemonic$".$attribute.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-            "$attribute.mnemonic$".$attribute.checksumColumnName$,
-$/ endif
-            "$attribute.mnemonic$".$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+            "$attribute.mnemonic$".$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
+            "$attribute.mnemonic$".$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endfor
         FROM
             $anchor.qualifier$$anchor.name$ "$anchor.mnemonic$"
@@ -224,14 +187,10 @@ $/ endfor
 $/ foreach attribute in anchor.attributes
         LEFT JOIN (
             SELECT
-                y.*$/ if attribute.isKnotted ,$/ endif
+                y.*${attribute.isKnotted ? ","}$
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-                k.$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
-$/ endif
-$/ if schema.METADATA
-                k.$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
-$/ endif
+                k.$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
+                k.$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
                 k.$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$
 $/ endif
             FROM (
@@ -240,15 +199,13 @@ $/ endif
                     ROW_NUMBER() OVER (
                         PARTITION BY x.$attribute.positorColumnName$, x.$attribute.entityReferenceName$
                         ORDER BY
-$/ if attribute.isHistorized
-                            x.$attribute.changingColumnName$ DESC,
-$/ endif
+                            x.$attribute.changingColumnName$ DESC,   $/ when attribute.isHistorized
                             x.$attribute.positingColumnName$ DESC,
                             x.$attribute.reliabilityColumnName$ DESC
                     ) AS pickRank
                 FROM (
                     SELECT
-                        r.*$/ if attribute.isHistorized ,$/ endif
+                        r.*${attribute.isHistorized ? ","}$
 $/ if attribute.isHistorized
                         MAX(CASE WHEN r.$attribute.assertionColumnName$ <> '?' THEN r.$attribute.changingColumnName$ END) OVER (
                             PARTITION BY r.$attribute.positorColumnName$, r.$attribute.entityReferenceName$
@@ -256,26 +213,7 @@ $/ if attribute.isHistorized
 $/ endif
                     FROM (
                         SELECT
-$/ if schema.METADATA
-                            an.$attribute.metadataColumnName$,
-$/ endif
-                            po.$attribute.identityColumnName$,
-                            an.$attribute.positingColumnName$,
-                            an.$attribute.positorColumnName$,
-                            an.$attribute.reliabilityColumnName$,
-                            an.$attribute.assertionColumnName$,
-                            po.$attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-                            po.$attribute.checksumColumnName$,
-$/ endif
-                            po.$attribute.valueColumnName$,
-$/ if attribute.isHistorized
-                            po.$attribute.changingColumnName$,
-$/ endif
-                            ROW_NUMBER() OVER (
-                                PARTITION BY po.$attribute.identityColumnName$, an.$attribute.positorColumnName$
-                                ORDER BY an.$attribute.positingColumnName$ DESC
-                            ) AS rewindRank
+$/ use selectedColumns
                         FROM
                             $attribute.qualifier$$attribute.positName$ po
                         JOIN
@@ -356,37 +294,23 @@ BEGIN
             positorTable.$schema.metadata.positorSuffix$,
             timepoints.inspectedTimepoint,
             "$anchor.mnemonic$".$anchor.identityColumnName$,
-$/ if schema.METADATA
-            "$anchor.mnemonic$".$anchor.metadataColumnName$,
-$/ endif
+            "$anchor.mnemonic$".$anchor.metadataColumnName$,   $/ when schema.METADATA
 $/ foreach attribute in anchor.attributes
-$/ if schema.IMPROVED
-            "$attribute.mnemonic$".$attribute.entityReferenceName$,
-$/ endif
-$/ if schema.METADATA
-            "$attribute.mnemonic$".$attribute.metadataColumnName$,
-$/ endif
+            "$attribute.mnemonic$".$attribute.entityReferenceName$,   $/ when schema.IMPROVED
+            "$attribute.mnemonic$".$attribute.metadataColumnName$,   $/ when schema.METADATA
             "$attribute.mnemonic$".$attribute.identityColumnName$,
-$/ if attribute.timeRange
-            "$attribute.mnemonic$".$attribute.changingColumnName$,
-$/ endif
+            "$attribute.mnemonic$".$attribute.changingColumnName$,   $/ when attribute.timeRange
             "$attribute.mnemonic$".$attribute.positingColumnName$,
             "$attribute.mnemonic$".$attribute.positorColumnName$,
             "$attribute.mnemonic$".$attribute.reliabilityColumnName$,
             "$attribute.mnemonic$".$attribute.assertionColumnName$,
 $/ if attribute.isKnotted
-$/ if attribute.knot.hasChecksum
-            "k$attribute.mnemonic$".$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,
-$/ endif
+            "k$attribute.mnemonic$".$attribute.knot.checksumColumnName$ AS $attribute.knotChecksumColumnName$,   $/ when attribute.knot.hasChecksum
             "k$attribute.mnemonic$".$attribute.knot.valueColumnName$ AS $attribute.knotValueColumnName$,
-$/ if schema.METADATA
-            "k$attribute.mnemonic$".$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,
+            "k$attribute.mnemonic$".$attribute.knot.metadataColumnName$ AS $attribute.knotMetadataColumnName$,   $/ when schema.METADATA
 $/ endif
-$/ endif
-$/ if attribute.hasChecksum
-            "$attribute.mnemonic$".$attribute.checksumColumnName$,
-$/ endif
-            "$attribute.mnemonic$".$attribute.valueColumnName$$/ if not attribute.last() ,$/ endif
+            "$attribute.mnemonic$".$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
+            "$attribute.mnemonic$".$attribute.valueColumnName$${not attribute.last() ? ","}$
 $/ endfor
         FROM
             $schema.metadata.qualifier$$schema.metadata.positorTableName$ positorTable
@@ -403,9 +327,7 @@ $/ foreach historized in anchor.historizedAttributes
                 (selection IS NULL OR selection LIKE '%$historized.mnemonic$%')
             AND
                 h.$historized.changingColumnName$ BETWEEN intervalStart AND intervalEnd
-$/ if not historized.last()
-            UNION
-$/ endif
+            UNION   $/ when not historized.last()
 $/ endfor
         ) timepoints
         ON
@@ -438,18 +360,14 @@ $/ if attribute.isHistorized
                         ) AS pickRank
                     FROM (
                         SELECT
-$/ if schema.METADATA
-                            an.$attribute.metadataColumnName$,
-$/ endif
+                            an.$attribute.metadataColumnName$,   $/ when schema.METADATA
                             po.$attribute.identityColumnName$,
                             an.$attribute.positingColumnName$,
                             an.$attribute.positorColumnName$,
                             an.$attribute.reliabilityColumnName$,
                             an.$attribute.assertionColumnName$,
                             po.$attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-                            po.$attribute.checksumColumnName$,
-$/ endif
+                            po.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
                             po.$attribute.valueColumnName$,
                             po.$attribute.changingColumnName$,
                             ROW_NUMBER() OVER (
@@ -485,18 +403,14 @@ $/ else
                     ) AS pickRank
                 FROM (
                     SELECT
-$/ if schema.METADATA
-                        an.$attribute.metadataColumnName$,
-$/ endif
+                        an.$attribute.metadataColumnName$,   $/ when schema.METADATA
                         po.$attribute.identityColumnName$,
                         an.$attribute.positingColumnName$,
                         an.$attribute.positorColumnName$,
                         an.$attribute.reliabilityColumnName$,
                         an.$attribute.assertionColumnName$,
                         po.$attribute.entityReferenceName$,
-$/ if attribute.hasChecksum
-                        po.$attribute.checksumColumnName$,
-$/ endif
+                        po.$attribute.checksumColumnName$,   $/ when attribute.hasChecksum
                         po.$attribute.valueColumnName$,
                         ROW_NUMBER() OVER (
                             PARTITION BY po.$attribute.identityColumnName$, an.$attribute.positorColumnName$
