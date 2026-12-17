@@ -44,13 +44,13 @@ CREATE OR REPLACE VIEW `$knot.capsule$`.`ic_$knot.name$` AS
 SELECT
     '$knot.name$' AS `Construct`,
     'duplicate unique key' AS `Violation`,
-    CAST(json_object('$knot.uniqueColumnName$', CAST(d.`$knot.uniqueColumnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    CAST(json_object('${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$', CAST(d.`${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
     d.`occurrences` AS `Occurrences`
 FROM (
     SELECT
-        `$knot.uniqueColumnName$`,
-        COUNT(*) OVER (PARTITION BY `$knot.uniqueColumnName$`) AS `occurrences`,
-        row_number() OVER (PARTITION BY `$knot.uniqueColumnName$` ORDER BY `$knot.identityColumnName$`) AS `occurrence`
+        `${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$`,
+        COUNT(*) OVER (PARTITION BY `${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$`) AS `occurrences`,
+        row_number() OVER (PARTITION BY `${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$` ORDER BY `$knot.identityColumnName$`) AS `occurrence`
     FROM
         `$knot.capsule$`.`$knot.name$`
 ) d
@@ -120,7 +120,7 @@ SELECT
     CAST(json_object(
         '$attribute.entityReferenceName$', CAST(`$attribute.entityReferenceName$` AS VARCHAR),
         '$attribute.changingColumnName$', CAST(`$attribute.changingColumnName$` AS VARCHAR),   $/ when attribute.isHistorized
-        '$attribute.comparedColumnName$', CAST(`$attribute.comparedColumnName$` AS VARCHAR)
+        '${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$', CAST(`${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$` AS VARCHAR)
     ) AS VARCHAR),
     COUNT(*)
 FROM
@@ -128,7 +128,7 @@ FROM
 GROUP BY
     `$attribute.entityReferenceName$`,
     `$attribute.changingColumnName$`,   $/ when attribute.isHistorized
-    `$attribute.comparedColumnName$`
+    `${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$`
 HAVING
     COUNT(*) > 1
 $/ endif
@@ -276,8 +276,8 @@ FROM (
     SELECT
         e.`$attribute.entityReferenceName$`,
         e.`$attribute.changingColumnName$`,
-        e.`$attribute.comparedColumnName$` AS `compared`,
-        LAG(e.`$attribute.comparedColumnName$`) OVER (
+        e.`${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$` AS `compared`,
+        LAG(e.`${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$`) OVER (
             PARTITION BY e.`$attribute.entityReferenceName$`
             ORDER BY e.`$attribute.changingColumnName$`, e.`$attribute.identityColumnName$`
         ) AS `previous`,
@@ -290,7 +290,7 @@ FROM (
             l.`$attribute.identityColumnName$`,
             l.`$attribute.entityReferenceName$`,
             l.`$attribute.changingColumnName$`,
-            l.`$attribute.comparedColumnName$`,
+            l.`${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$`,
             l.`$attribute.reliabilityColumnName$`,
             row_number() OVER (
                 PARTITION BY l.`$attribute.identityColumnName$`

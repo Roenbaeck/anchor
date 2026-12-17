@@ -69,13 +69,13 @@ UNION ALL
 SELECT
     '$knot.equivalentName$',
     'duplicate unique key',
-    OBJECT_CONSTRUCT('$knot.equivalentColumnName$', "$knot.equivalentColumnName$", '$knot.uniqueColumnName$', "$knot.uniqueColumnName$"),
+    OBJECT_CONSTRUCT('$knot.equivalentColumnName$', "$knot.equivalentColumnName$", '${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$', "${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$"),
     COUNT(*)
 FROM
     $knot.capsule$."$knot.equivalentName$"
 GROUP BY
     "$knot.equivalentColumnName$",
-    "$knot.uniqueColumnName$"
+    "${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$"
 HAVING
     COUNT(*) > 1
 UNION ALL
@@ -119,12 +119,12 @@ UNION ALL
 SELECT
     '$knot.name$',
     'duplicate unique key',
-    OBJECT_CONSTRUCT('$knot.uniqueColumnName$', "$knot.uniqueColumnName$"),
+    OBJECT_CONSTRUCT('${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$', "${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$"),
     COUNT(*)
 FROM
     $knot.capsule$."$knot.name$"
 GROUP BY
-    "$knot.uniqueColumnName$"
+    "${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$"
 HAVING
     COUNT(*) > 1;
 $/ endif
@@ -283,8 +283,8 @@ FROM (
         "$attribute.entityReferenceName$",
         "$attribute.equivalentColumnName$",   $/ when attribute.isEquivalent
         "$attribute.changingColumnName$",
-        "$attribute.comparedColumnName$" AS compared,
-        LAG("$attribute.comparedColumnName$") OVER (
+        "${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$" AS compared,
+        LAG("${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$") OVER (
             PARTITION BY
                 "$attribute.entityReferenceName$"${attribute.isEquivalent ? ","}$
                 "$attribute.equivalentColumnName$"   $/ when attribute.isEquivalent

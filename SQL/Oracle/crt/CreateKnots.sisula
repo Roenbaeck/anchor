@@ -32,7 +32,7 @@ BEGIN
                 $knot.identityColumnName$
             ),
             constraint uq$knot.name$ unique (
-                $knot.uniqueColumnName$
+                ${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$
             )
         )
     ]';
