@@ -313,7 +313,10 @@ and the slot (each a statement, with what the check of this proposal and the che
 | Late history that ends before the other starts: room 9 from January until April, room 10 from May | let in | let in |
 | Jo in room 11 from March; then room 12's history: Kim from January, Jo from February | refused | let in |
 
-What each check should say is worked out by hand; none of it has run on a server yet.
+These cases ran on Snowflake on 2026-12-17, as one query that rebuilds the table after each statement and runs three
+tests: the one of this proposal with the end of each row from `LEAD`, the same test written as the trigger above writes it
+(with `NOT EXISTS`), and the one of the article. All three said what the table says. The SQL Server trigger itself has not
+run on a server.
 
 ## Open questions
 
