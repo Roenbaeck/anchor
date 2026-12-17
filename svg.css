@@ -20,6 +20,12 @@
     text-anchor:        middle;
     dominant-baseline:  central;
 }
+/* The caption of an exported picture (Actions.captionFor): never on the screen, only measured there */
+#graph .caption {
+    font-size:          10px;
+    font-family:        var(--font-ui);
+    fill:               var(--text-muted);
+}
 #graph .edge { pointer-events:none; }
 
 #graph .anchor,

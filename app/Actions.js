@@ -1,5 +1,5 @@
 // Actions: what the menus do: files, layout, generation, sharing, theme.
-import { DEBUG, NAVLayer, SVG, SVGLayer, SVGNS, THEME, XLINKNS, setAskBeforeUnload } from './config.js';
+import { DEBUG, NAVLayer, SVG, SVGLayer, SVGNS, THEME, VERSION, XLINKNS, setAskBeforeUnload } from './config.js';
 import { Component } from './Component.js';
 import { Model } from './Model.js';
 import { DrawingEngine } from './DrawingEngine.js';
@@ -195,8 +195,9 @@ export var Actions = {
     // The whole model as one SVG document (a string) with its colours (the theme's) and a background of the colour of the canvas, so
     // that it looks as it does on the screen wherever it is opened, with room around the model. The size of the picture is the size
     // of the model times the scale (1 if none is given; never more than 8000 pixels wide or high): { source, width, height } in pixels.
-    // Both the SVG file and the PNG are made of it.
-    modelSVG: function(scale) {
+    // With a caption, the picture says in its lower right corner when it was made and by which version of the modeler (a picture
+    // that is too narrow for it is made wider). Both the SVG file and the PNG are made of it.
+    modelSVG: function(scale, caption) {
         var box = null;
         [SVGLayer.edges, SVGLayer.nodes, SVGLayer.names].forEach(function(layer) {
             var b = layer.getBBox();
@@ -206,6 +207,11 @@ export var Actions = {
         });
         if(!box) throw new Error('there is nothing in the model to draw');
         var pad = 60, x = box.x0 - pad, y = box.y0 - pad, width = box.x1 - box.x0 + 2 * pad, height = box.y1 - box.y0 + 2 * pad;
+        var label = caption ? Actions.captionFor(new Date()) : null, margin = 20;
+        if(label && width < label.length + 2 * margin) {
+            x -= (label.length + 2 * margin - width) / 2;
+            width = label.length + 2 * margin;
+        }
         var doc = new DOMParser().parseFromString(Actions.toSVGString(SVG), 'image/svg+xml'), root = doc.documentElement;
         root.setAttribute('viewBox', [x, y, width, height].join(' '));
         scale = Math.min(scale || 1, 8000 / width, 8000 / height);
@@ -218,14 +224,40 @@ export var Actions = {
         background.setAttribute('fill', getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#ffffff');
         var defs = root.getElementsByTagName('defs')[0];
         root.insertBefore(background, defs ? defs.nextSibling : root.firstChild);
+        if(label) {
+            // in the room below the model, which the padding leaves free
+            var text = doc.createElementNS(SVGNS, 'text');
+            text.setAttribute('x', x + width - margin);
+            text.setAttribute('y', y + height - margin);
+            text.setAttribute('text-anchor', 'end');
+            text.setAttribute('style', label.style);
+            text.textContent = label.text;
+            root.appendChild(text);
+        }
         return { source: new XMLSerializer().serializeToString(root), width: Math.round(width * scale), height: Math.round(height * scale) };
+    },
+    // The caption of an exported picture, made on the given date: its text, its style (the font of the names, smaller, in the muted
+    // colour of the theme) and its length in the units of the drawing, measured on the drawing itself.
+    captionFor: function(date) {
+        var text = 'Made with the Anchor Modeler ' + VERSION + ' on ' + date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+        var probe = document.createElementNS(SVGNS, 'text');
+        probe.setAttribute('class', 'caption');
+        probe.textContent = text;
+        SVG.appendChild(probe);
+        try {
+            var cs = window.getComputedStyle(probe);
+            var style = ['font-family:' + cs.getPropertyValue('font-family'), 'font-size:' + cs.getPropertyValue('font-size'), 'fill:' + cs.getPropertyValue('fill')].join(';');
+            return { text: text, style: style, length: probe.getComputedTextLength() };
+        } finally {
+            SVG.removeChild(probe);
+        }
     },
     // The whole model as a PNG picture (a Promise of a Blob), drawn on a canvas at the given scale (never more than 8000 pixels
     // wide or high). The SVG has no references to anything outside it, so the canvas is not tainted.
     pngBlob: function(scale) {
         return new Promise(function(resolve, reject) {
             var drawing;
-            try { drawing = Actions.modelSVG(scale || 2); } catch(e) { reject(e); return; }
+            try { drawing = Actions.modelSVG(scale || 2, true); } catch(e) { reject(e); return; }
             var width = drawing.width, height = drawing.height, source = drawing.source;
             var img = new Image();
             img.onload = function() {
@@ -657,7 +689,7 @@ export var Actions = {
         Actions.saveToDisk(new XMLSerializer().serializeToString(Model.toXML(false)), 'xml');
     },
     saveSVGToDisk: function() {
-        try { Actions.saveToDisk(Actions.modelSVG().source, 'svg'); }
+        try { Actions.saveToDisk(Actions.modelSVG(1, true).source, 'svg'); }
         catch(e) { Actions.notify('The picture could not be made: ' + (e && e.message || e)); }
     },
     mailModel: function() {
