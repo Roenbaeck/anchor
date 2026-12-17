@@ -38,7 +38,7 @@ $/ foreach attribute in nexus.attributes
 $/ if attribute.isKnotted
         $attribute.knotValueColumnName$ $attribute.knot.dataRange$ null,
         $attribute.knotChecksumColumnName$ varbinary(16) null,   $/ when attribute.knot.hasChecksum
-        $attribute.equivalentKnotColumnName$ $schema.metadata.equivalentRange$ null,   $/ when attribute.knot.isEquivalent
+        ${schema.IMPROVED ? attribute.knotEquivalentColumnName : attribute.knot.equivalentColumnName}$ $schema.metadata.equivalentRange$ null,   $/ when attribute.knot.isEquivalent
         $attribute.knotMetadataColumnName$ $schema.metadata.metadataType$ null,   $/ when schema.METADATA
         $attribute.valueColumnName$ $attribute.knot.identity$ null${not attribute.last() ? ","}$
 $/ elif attribute.encryptionGroup
@@ -76,7 +76,7 @@ $/ foreach attribute in nexus.attributes
 $/ if attribute.isKnotted
         i.$attribute.knotValueColumnName$,
         ISNULL(i.$attribute.knotChecksumColumnName$, $schema.metadata.encapsulation$.MD5(cast(i.$attribute.knotValueColumnName$ as varbinary(max)))),   $/ when attribute.knot.hasChecksum
-        ISNULL(i.$attribute.equivalentKnotColumnName$, 0),   $/ when attribute.knot.isEquivalent
+        ISNULL(i.${schema.IMPROVED ? attribute.knotEquivalentColumnName : attribute.knot.equivalentColumnName}$, 0),   $/ when attribute.knot.isEquivalent
         ISNULL(i.$attribute.knotMetadataColumnName$, i.$nexus.metadataColumnName$),   $/ when schema.METADATA
 $/ endif
         i.$attribute.valueColumnName$${not attribute.last() ? ","}$
@@ -96,7 +96,7 @@ $/ foreach attribute in nexus.attributes
 $/ if attribute.isKnotted
         i.$attribute.knotValueColumnName$,
         ISNULL(i.$attribute.knotChecksumColumnName$, $schema.metadata.encapsulation$.MD5(cast(i.$attribute.knotValueColumnName$ as varbinary(max)))),   $/ when attribute.knot.hasChecksum
-        ISNULL(i.$attribute.equivalentKnotColumnName$, 0),   $/ when attribute.knot.isEquivalent
+        ISNULL(i.${schema.IMPROVED ? attribute.knotEquivalentColumnName : attribute.knot.equivalentColumnName}$, 0),   $/ when attribute.knot.isEquivalent
         ISNULL(i.$attribute.knotMetadataColumnName$, i.$nexus.metadataColumnName$),   $/ when schema.METADATA
 $/ endif
         i.$attribute.valueColumnName$${not attribute.last() ? ","}$
@@ -130,7 +130,7 @@ $/ if attribute.isKnotted
         $/ if attribute.knot.hasChecksum [k$attribute.knot.mnemonic$].$attribute.knot.checksumColumnName$ = i.$attribute.knotChecksumColumnName$ $/ else [k$attribute.knot.mnemonic$].$attribute.knot.valueColumnName$ = i.$attribute.knotValueColumnName$$/ endif
 $/ if attribute.knot.isEquivalent
     AND
-        [k$attribute.knot.mnemonic$].$attribute.knot.equivalentColumnName$ = i.$attribute.equivalentKnotColumnName$
+        [k$attribute.knot.mnemonic$].$attribute.knot.equivalentColumnName$ = i.${schema.IMPROVED ? attribute.knotEquivalentColumnName : attribute.knot.equivalentColumnName}$
 $/ endif
     WHERE
         ISNULL(i.$attribute.valueColumnName$, [k$attribute.knot.mnemonic$].$attribute.knot.identityColumnName$) is not null;
@@ -205,7 +205,7 @@ $/ endif
             $/ if attribute.knot.hasChecksum [k$attribute.knot.mnemonic$].$attribute.knot.checksumColumnName$ = $schema.metadata.encapsulation$.MD5(cast(i.$attribute.knotValueColumnName$ as varbinary(max))) $/ else [k$attribute.knot.mnemonic$].$attribute.knot.valueColumnName$ = i.$attribute.knotValueColumnName$$/ endif
 $/ if attribute.knot.isEquivalent
         AND
-            [k$attribute.knot.mnemonic$].$attribute.knot.equivalentColumnName$ = i.$attribute.equivalentKnotColumnName$
+            [k$attribute.knot.mnemonic$].$attribute.knot.equivalentColumnName$ = i.${schema.IMPROVED ? attribute.knotEquivalentColumnName : attribute.knot.equivalentColumnName}$
 $/ endif
         LEFT JOIN
             deleted d

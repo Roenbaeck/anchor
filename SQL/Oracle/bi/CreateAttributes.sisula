@@ -49,7 +49,7 @@ $/ if attribute.isComparable
             constraint uq$attribute.positName$ unique (
                 $attribute.entityReferenceName$,
                 $attribute.changingColumnName$,   $/ when attribute.isHistorized
-                $attribute.comparedColumnName$
+                ${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$
             )
 $/ else
             constraint pk$attribute.positName$ primary key (

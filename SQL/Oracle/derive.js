@@ -9,9 +9,6 @@
 //   attributeCount  the number of attributes of an anchor or nexus
 //   roleCount       the number of roles of a nexus or tie
 //   historizedAttributeCount   the number of historized attributes of an anchor or nexus (a template cannot filter and count)
-//   uniqueColumnName       the column that a knot is unique on: its checksum if it has one, else its value
-//   comparedColumnName     the column that tells whether an attribute has changed: its checksum if it has one,
-//                          else its value (a knotted attribute's value column is the reference to the knot)
 //   isComparable           whether two values of the attribute can be compared with =: a LOB (clob, nclob, blob, bfile), a long,
 //                          xmltype or json cannot, unless there is a checksum to compare
 //   isLob                  the value is a clob, nclob or blob, which DBMS_LOB.COMPARE compares
@@ -72,7 +69,6 @@ var knot;
 while (knot = schema.nextKnot()) {
     deriveComment(knot);
     knot.qualifier = qualify(knot.capsule);
-    knot.uniqueColumnName = knot.hasChecksum() ? knot.checksumColumnName : knot.valueColumnName;
 }
 
 var anchor;
@@ -95,7 +91,6 @@ while (attribute = schema.nextAttribute()) {
         attribute.hasChecksum = function() { return false; };
     }
     var checksummed = !attribute.isKnotted() && attribute.hasChecksum();
-    attribute.comparedColumnName = checksummed ? attribute.checksumColumnName : attribute.valueColumnName;
     attribute.isLob = !attribute.isKnotted() && /^\s*(clob|nclob|blob)\b/i.test(dataType);
     attribute.isXml = !attribute.isKnotted() && /^\s*xmltype\b/i.test(dataType);
     attribute.isComparable = checksummed || attribute.isKnotted() || !/^\s*(clob|nclob|blob|bfile|long|xmltype|json)\b/i.test(dataType);

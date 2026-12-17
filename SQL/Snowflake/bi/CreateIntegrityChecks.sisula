@@ -57,12 +57,12 @@ UNION ALL
 SELECT
     '$knot.name$',
     'duplicate unique key',
-    OBJECT_CONSTRUCT('$knot.uniqueColumnName$', "$knot.uniqueColumnName$"),
+    OBJECT_CONSTRUCT('${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$', "${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$"),
     COUNT(*)
 FROM
     $knot.capsule$."$knot.name$"
 GROUP BY
-    "$knot.uniqueColumnName$"
+    "${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$"
 HAVING
     COUNT(*) > 1;
 $/ endfor
@@ -165,7 +165,7 @@ SELECT
     OBJECT_CONSTRUCT(
         '$attribute.entityReferenceName$', "$attribute.entityReferenceName$",
         '$attribute.changingColumnName$', "$attribute.changingColumnName$",   $/ when attribute.isHistorized
-        '$attribute.comparedColumnName$', "$attribute.comparedColumnName$"
+        '${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$', "${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$"
     ),
     COUNT(*)
 FROM
@@ -173,7 +173,7 @@ FROM
 GROUP BY
     "$attribute.entityReferenceName$",
     "$attribute.changingColumnName$",   $/ when attribute.isHistorized
-    "$attribute.comparedColumnName$"
+    "${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$"
 HAVING
     COUNT(*) > 1
 UNION ALL
@@ -349,8 +349,8 @@ FROM (
     SELECT
         "$attribute.entityReferenceName$",
         "$attribute.changingColumnName$",
-        "$attribute.comparedColumnName$" AS compared,
-        LAG("$attribute.comparedColumnName$") OVER (
+        "${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$" AS compared,
+        LAG("${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$") OVER (
             PARTITION BY "$attribute.entityReferenceName$"
             ORDER BY "$attribute.changingColumnName$", "$attribute.identityColumnName$"
         ) AS previous,
@@ -363,7 +363,7 @@ FROM (
             "$attribute.identityColumnName$",
             "$attribute.entityReferenceName$",
             "$attribute.changingColumnName$",
-            "$attribute.comparedColumnName$",
+            "${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$",
             "$attribute.reliabilityColumnName$"
         FROM
             $attribute.capsule$."$attribute.name$"

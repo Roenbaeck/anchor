@@ -34,13 +34,13 @@ CREATE OR REPLACE VIEW `$knot.capsule$`.`ic_$knot.name$` AS
 SELECT
     '$knot.name$' AS `Construct`,
     'duplicate unique key' AS `Violation`,
-    CAST(json_object('$knot.uniqueColumnName$', CAST(d.`$knot.uniqueColumnName$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
+    CAST(json_object('${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$', CAST(d.`${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$` AS VARCHAR)) AS VARCHAR) AS `ViolationKey`,
     d.`occurrences` AS `Occurrences`
 FROM (
     SELECT
-        `$knot.uniqueColumnName$`,
-        COUNT(*) OVER (PARTITION BY `$knot.uniqueColumnName$`) AS `occurrences`,
-        row_number() OVER (PARTITION BY `$knot.uniqueColumnName$` ORDER BY `$knot.identityColumnName$`) AS `occurrence`
+        `${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$`,
+        COUNT(*) OVER (PARTITION BY `${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$`) AS `occurrences`,
+        row_number() OVER (PARTITION BY `${knot.hasChecksum ? knot.checksumColumnName : knot.valueColumnName}$` ORDER BY `$knot.identityColumnName$`) AS `occurrence`
     FROM
         `$knot.capsule$`.`$knot.name$`
 ) d
@@ -132,8 +132,8 @@ FROM (
     SELECT
         `$attribute.entityReferenceName$`,
         `$attribute.changingColumnName$`,
-        `$attribute.comparedColumnName$` AS `compared`,
-        LAG(`$attribute.comparedColumnName$`) OVER (
+        `${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$` AS `compared`,
+        LAG(`${not attribute.isKnotted and attribute.hasChecksum ? attribute.checksumColumnName : attribute.valueColumnName}$`) OVER (
             PARTITION BY
                 `$attribute.entityReferenceName$`
             ORDER BY
