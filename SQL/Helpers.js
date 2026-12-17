@@ -330,8 +330,8 @@ while (nexus = schema.nextNexus()) {
         if(!role) continue;
         // predicate helpers (mirroring tie roles)
         role.isIdentifier = function() { return this.identifier == 'true'; };
-        role.isKnotRole = function() { return schema.knot[this.type] != null; };
-        role.isAnchorRole = function() { return schema.anchor[this.type] != null; };
+        role.isKnotRole = function() { return schema.knot && schema.knot[this.type] != null; };
+        role.isAnchorRole = function() { return schema.anchor && schema.anchor[this.type] != null; };
         role.isNexusRole = function() { return schema.nexus && schema.nexus[this.type] != null; };
         role.isEntityRole = function() { return this.isAnchorRole() || this.isNexusRole(); };
         if(role.isKnotRole()) {
@@ -610,9 +610,9 @@ while (tie = schema.nextTie()) {
             return this.identifier == 'true';
         };
         role.isKnotRole = function() {
-            return schema.knot[this.type] != null;
+            return schema.knot && schema.knot[this.type] != null;
         };
-        role.isAnchorRole = function() { return schema.anchor[this.type] != null; };
+        role.isAnchorRole = function() { return schema.anchor && schema.anchor[this.type] != null; };
         role.isNexusRole = function() { return schema.nexus && schema.nexus[this.type] != null; };
         role.isEntityRole = function() { return this.isAnchorRole() || this.isNexusRole(); };
         if(role.isKnotRole()) {
