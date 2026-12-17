@@ -126,7 +126,8 @@ information will not be checked" after deletes, and this proposal does the same 
 A historized key also gets an index on its roles and the changing time, which the check looks rows up by (SQL Server,
 PostgreSQL, Oracle). The row before or after, by identifiers, is found by the primary key.
 
-For the timetable, the SQL Server trigger would be this (written by hand, not yet run on a server):
+For the timetable, the SQL Server trigger would be this (written by hand, and tested on SQL Server 2014; see the end of
+"What it costs, and in what order"):
 
 ```sql
 CREATE TRIGGER [dbo].[kt_LE_teaches_RO_in_TS_at] ON [dbo].[LE_teaches_RO_in_TS_at]
@@ -135,8 +136,16 @@ AS
 BEGIN
     SET NOCOUNT ON;
     DECLARE @message varchar(max);
+    DECLARE @locked int;
     -- loads of the tie wait for each other from here to the end of the transaction (see "Loads at the same time")
-    EXEC sp_getapplock @Resource = 'kt_LE_teaches_RO_in_TS_at', @LockMode = 'Exclusive', @LockOwner = 'Transaction';
+    EXEC @locked = sp_getapplock @Resource = 'kt_LE_teaches_RO_in_TS_at', @LockMode = 'Exclusive', @LockOwner = 'Transaction';
+    IF @locked < 0
+    BEGIN
+        -- a lock that times out (SET LOCK_TIMEOUT) would otherwise leave the key unchecked
+        RAISERROR('Key 1 of LE_teaches_RO_in_TS_at could not be checked, since the tie could not be locked', 16, 1);
+        ROLLBACK;
+        RETURN;
+    END
     -- key 1: LE_ID_teaches, TS_ID_at
     SET @message = (
         SELECT TOP 1
@@ -315,8 +324,14 @@ and the slot (each a statement, with what the check of this proposal and the che
 
 These cases ran on Snowflake on 2026-12-17, as one query that rebuilds the table after each statement and runs three
 tests: the one of this proposal with the end of each row from `LEAD`, the same test written as the trigger above writes it
-(with `NOT EXISTS`), and the one of the article. All three said what the table says. The SQL Server trigger itself has not
-run on a server.
+(with `NOT EXISTS`), and the one of the article. All three said what the table says.
+
+They also ran on SQL Server 2014 (12.0.6433) the same day, in a database made for it and dropped afterwards: the SQL that
+the generators write today for the timetable, plus the trigger above. Every case did what the table says, both with the
+rows put straight into the tie table and through the latest view, and a refused statement left no rows. Then two loads at
+the same time, with `READ_COMMITTED_SNAPSHOT` on, the first inserting Ann in room 1 and not committing yet, the second Ann
+in room 2 in the same slot: without the lock the second did not wait and got in, so both rows were stored; with the lock
+it waited until the first committed and was refused.
 
 ## Open questions
 
