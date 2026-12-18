@@ -76,6 +76,13 @@ export var Operations = {
         ['makeFirstRole',
             'Make <u>f</u>irst role',
             'Make the selected role(s) the first role in the primary key and tie name.'],
+        ['makeTieKey',
+            'Make <u>u</u>nique key of selected',
+            'Makes the selected roles of a tie a key besides its identifiers: no two rows that hold at the same time ' +
+            'have the same values in them. It is written as a constraint of the tie, which the number on the tie counts.',
+            function(allComponents) {
+                return Operations.tieKeyOf(allComponents) !== null;
+            }],
         ['connect',
             '<u>C</u>onnect',
             'Connect the selected node(s).',
@@ -101,6 +108,24 @@ export var Operations = {
             'E<u>x</u>plode/Implode',
             'Change the level of detail for the selected item(s) in the model.']
     ],
+    // the tie and its roles, if the components are roles of one tie that can be made a new key of it, and null otherwise
+    tieKeyOf: function(components) {
+        if(!components.length || components.some(function(c) { return !c.tie || !c.tie(); }))
+            return null;
+        var tie = components[0].tie();
+        if(components.some(function(c) { return c.tie() !== tie; }) || tie.keyRefusal(components))
+            return null;
+        return { tie: tie, roles: components.slice(0) };
+    },
+    // whether the operation can be done on the components: they all support it, and its rule (if it has one) allows it
+    allows: function(operation, components) {
+        if(!Operations.isSupported(operation, components))
+            return false;
+        for(var i = 0; i < Operations.list.length; i++)
+            if(Operations.list[i][0] === operation)
+                return !Operations.list[i][3] || !!Operations.list[i][3](components);
+        return false;
+    },
     isSupported: function(operation, components) {
         for(var i = 0; i < components.length; i++)
             if(components[i].operations.indexOf(operation) < 0)

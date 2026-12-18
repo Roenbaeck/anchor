@@ -20,3 +20,4 @@ SQL/Vertica/uni/CreateAnchorPerspectives.sisula
 SQL/Vertica/uni/CreateNexusPerspectives.sisula
 SQL/Vertica/uni/CreateTiePerspectives.sisula
 SQL/Vertica/AddDescriptions.sisula
+SQL/Constraints.sisula

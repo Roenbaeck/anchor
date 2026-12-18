@@ -14,6 +14,7 @@ import { Outline } from './Outline.js';
 import { XmlView } from './XmlView.js';
 import { XmlText } from './XmlText.js';
 import { Problems } from './Problems.js';
+import { TieConstraints } from './TieConstraints.js';
 import { AgentHandoff } from './AgentHandoff.js';
 import { Placement } from './Placement.js';
 import { ModelStore } from './ModelStore.js';
@@ -80,7 +81,7 @@ Model.surroundings = {
 
 var exposed = { Model: Model, DrawingEngine: DrawingEngine, Editables: Editables, EventHandler: EventHandler, Operations: Operations,
     Actions: Actions, Features: Features, Settings: Settings, ControlButtons: ControlButtons,
-    Wiring: Wiring, Menus: Menus, Outline: Outline, XmlView: XmlView, XmlText: XmlText, Problems: Problems, AgentHandoff: AgentHandoff, Placement: Placement, ModelStore: ModelStore, Documentation: Documentation, CodeView: CodeView, PageView: PageView, Gestures: Gestures, save: save, VERSION: VERSION, Component: Component };
+    Wiring: Wiring, Menus: Menus, Outline: Outline, XmlView: XmlView, XmlText: XmlText, Problems: Problems, TieConstraints: TieConstraints, AgentHandoff: AgentHandoff, Placement: Placement, ModelStore: ModelStore, Documentation: Documentation, CodeView: CodeView, PageView: PageView, Gestures: Gestures, save: save, VERSION: VERSION, Component: Component };
 Object.keys(exposed).forEach(function(name) { window[name] = exposed[name]; });
 // these are set when the page has loaded, so they are read when they are asked for
 Object.defineProperty(window, 'SVG', { configurable: true, get: function() { return SVG; } });

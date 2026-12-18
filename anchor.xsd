@@ -7,7 +7,11 @@
     The assertions require an XML Schema 1.1 processor. A 1.0 processor can validate the structure
     if the xs:assert elements are removed.
 
-    RECENT UPDATES (2026-09-25)
+    RECENT UPDATES (2026-12-18)
+    - Added the constraint element on ties (docs/CONSTRAINTS.md), with its rule in the constraint notation, as written.
+      The notation is read and checked by ModelCheck, not by this schema.
+
+    UPDATES (2026-09-25)
     - Removed the target namespace, to match the XML the modeler reads and writes.
     - Added the chronicle attribute on attributes, marking those that place a nexus in time.
     - Added the optional identity attribute on attributes, ties and identifiers (posit identities in crt and bi).
@@ -131,10 +135,19 @@
     <!-- The nexus identity identifies it, so its roles are never identifiers -->
     <xs:assert test="every $r in role satisfies not($r/@identifier = 'true')"/>
 </xs:complexType>
+<!-- A constraint on a tie besides its identifiers (docs/CONSTRAINTS.md), such as {({teaches, at}, 1, *), (in, 1, 1)} -->
+<xs:complexType name="constraint">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="metadata" maxOccurs="1"/>
+        <xs:element name="description" maxOccurs="1"/>
+    </xs:choice>
+    <xs:attribute name="rule" type="xs:string" use="required"/>
+</xs:complexType>
 <xs:complexType name="tie">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
         <xs:group ref="construct"/>
         <xs:element name="role" type="role" minOccurs="2" maxOccurs="unbounded"/>
+        <xs:element name="constraint" type="constraint" minOccurs="0" maxOccurs="unbounded"/>
     </xs:choice>
     <xs:attribute name="timeRange" type="timeType" use="optional"/>
     <!-- posit identity, only in concurrent-reliance-temporal (crt) and bitemporal (bi) models -->

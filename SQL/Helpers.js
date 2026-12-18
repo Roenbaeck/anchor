@@ -561,6 +561,14 @@ while(tie = schema.nextTie()) {
     };
     if(tie.isHistorized())
         schema.historizedTies.push(tie.id);
+    // the constraints of the tie (docs/CONSTRAINTS.md), with their rules on one line, for the comment that lists those that the
+    // code does not check (SQL/Constraints.sisula); a tie without constraints gets nothing
+    if(tie.constraints) {
+        for(var c = 0; c < tie.constraints.length; c++) {
+            var constraint = tie.constraint[tie.constraints[c]];
+            constraint.text = String(constraint.rule || '').replace(/\s+/g, ' ').trim();
+        }
+    }
 }
 
 schema.nextHistorizedTie = function() {

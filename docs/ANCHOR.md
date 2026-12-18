@@ -216,6 +216,34 @@ partnerships: the end of a partnership is recorded as a new row saying it is no 
 Ties support `restatable`, `idempotent`, `assertive` and `deletable` in their metadata, with the
 same meaning as for attributes.
 
+### Constraints
+
+The identifiers are one key of a tie. Anything more that the tie should keep is written as a
+`<constraint>` after its roles, with a rule in the constraint notation of
+[CONSTRAINTS.md](CONSTRAINTS.md). In a timetable, a room in a time slot has one lecturer, so the
+room and the slot are the identifiers; and a lecturer is in one room in a time slot, which is a
+second key:
+
+```xml
+<tie timeRange="date">
+    <role role="teaches" type="LE" identifier="false"/>
+    <role role="in" type="RO" identifier="true"/>
+    <role role="at" type="TS" identifier="true"/>
+    <constraint rule="{({teaches, at}, 1, *), (in, 1, 1)}"/>
+</tie>
+```
+
+The rule is a set of terms, each its roles, a least and a most: each combination of the other
+roles of the constraint occurs with between least and most combinations of the term's roles,
+among the rows of the tie (at any time, for a historized tie). This one says: at any time, each
+combination of a lecturer and a slot occurs with exactly one room.
+
+The modeler shows the number of a tie's constraints in a small circle on the tie, what they say
+when it is pointed at, and a field for each in the tie's form; `u` on roles of one tie writes the
+constraint that makes them a key. The generated code does not check constraints yet: it lists
+them in a comment at its end, and what each database will do is in CONSTRAINTS.md and
+[TIE-KEYS.md](TIE-KEYS.md).
+
 ## Nexus
 
 A nexus is an event-like entity: something that happens at a point in time, involves one or more

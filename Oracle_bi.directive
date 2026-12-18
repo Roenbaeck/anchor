@@ -26,3 +26,4 @@ SQL/Oracle/bi/CreateNexusTriggers.sisula
 SQL/Oracle/bi/CreateTieTriggers.sisula
 SQL/Oracle/uni/CreateKeys.sisula
 SQL/Oracle/AddDescriptions.sisula
+SQL/Constraints.sisula

@@ -19,6 +19,8 @@ export function Tie(x, y, historized) {
     this.editables.push(Editables.assertivenessEdit);
     this.editables.push(Editables.deletabilityEdit);
     this.editables.push(Editables.idempotencyEdit);
+    this.editables.push(Editables.tieConstraintsEdit);
+    this.constraints = [];
     this.positIdentity = Defaults.positIdentity;
     this.positGenerator = Defaults.positGenerator === 'true';
     this.operations.push('toggleHistorized','addKnot','addAnchor');
@@ -40,6 +42,7 @@ Tie.prototype = {
     positIdentity: '',
     positGenerator: true,
     encapsulation: Defaults.encapsulation,
+    constraints: null,
     isInteractive: function() {
         return true;
     },
@@ -144,6 +147,82 @@ Tie.prototype = {
     },
     getKnotted: function() {
         return this.knotted;
+    },
+    // CONSTRAINTS on the tie besides its identifiers (docs/CONSTRAINTS.md): each { rule, description, metadata }, the rule kept
+    // as it is written, so that a rule with a mistake, or of a form of a later version, is kept too
+    roles: function() {
+        return this.node.edges.map(function(edge) { return Model.nodeToComponent(edge); }).filter(Boolean);
+    },
+    // what is at the other end of a role, and the role, as a reader says it: "LE teaches"
+    roleLabel: function(role) {
+        var end = role.component === this ? role.otherComponent : role.component;
+        return (end && end.mnemonic ? end.mnemonic + ' ' : '') + role.role;
+    },
+    // the roles as ModelCheck reads them
+    constraintRoles: function() {
+        var self = this;
+        return this.roles().map(function(role) {
+            var end = role.component === self ? role.otherComponent : role.component;
+            return { type: (end && end.mnemonic) || '', name: role.role, identifier: !!role.identifier,
+                entity: !!end && end.node.type !== NodeType.KNOT };
+        });
+    },
+    // what each constraint says, and its problems and hints (ModelCheck.constraints.of), or those of other rules in their place
+    readConstraints: function(rules) {
+        if(typeof ModelCheck === 'undefined') return [];
+        return ModelCheck.constraints.of(this.constraintRoles(),
+            rules || this.constraints.map(function(said) { return said.rule; }), this.historized);
+    },
+    setConstraints: function(constraints) {
+        this.constraints = constraints;
+        if(this.view && this.view.setBadge) this.view.setBadge(constraints.length);
+    },
+    addConstraint: function(rule) {
+        this.setConstraints(this.constraints.concat([{ rule: rule, description: '', metadata: null }]));
+    },
+    // how a rule names a role: by its name, or by its type and its name when another role of the tie has the name too
+    ruleName: function(role) {
+        var named = this.roles().filter(function(other) { return other.role === role.role; });
+        return named.length > 1 ? this.roleLabel(role) : role.role;
+    },
+    // the rule that makes roles of the tie a key: {({teaches, at}, 1, *), (in, 1, 1)}, the roles in the order of the tie
+    keyRule: function(roles) {
+        var self = this, own = this.roles();
+        var term = function(list, least, most) {
+            var names = list.map(function(role) { return self.ruleName(role); });
+            return '(' + (names.length > 1 ? '{' + names.join(', ') + '}' : names[0]) + ', ' + least + ', ' + most + ')';
+        };
+        return '{' + term(own.filter(function(role) { return roles.indexOf(role) >= 0; }), 1, '*') + ', ' +
+            term(own.filter(function(role) { return roles.indexOf(role) < 0; }), 1, 1) + '}';
+    },
+    // why roles cannot be made a key of the tie, or null if they can: they are some of its roles, and the key says something
+    // that the identifiers and the other constraints do not
+    keyRefusal: function(roles) {
+        var own = this.roles();
+        if(!roles.length || roles.some(function(role) { return own.indexOf(role) < 0; }))
+            return 'the roles are not all of this tie';
+        if(roles.length >= own.length)
+            return 'all the roles of a tie are a key already';
+        var read = this.readConstraints(this.constraints.map(function(said) { return said.rule; }).concat([this.keyRule(roles)]));
+        var key = read[read.length - 1];
+        if(!key) return null;
+        var refusal = key.problems[0] || key.hints.filter(function(hint) { return /^says nothing more/.test(hint); })[0];
+        return refusal ? 'the key ' + refusal : null;
+    },
+    // a role that is renamed is renamed in the rules, where a word after a symbol or a space is a name (the first word of a
+    // rule is the kind of a form of a later version, never a role); when another role of the tie has the name too, only where
+    // the rule says the type before it
+    renameRole: function(role, to) {
+        var from = role.role;
+        if(!from || !to || from === to || !this.constraints.length) return;
+        var quote = function(text) { return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+        var end = role.component === this ? role.otherComponent : role.component;
+        var shared = this.roles().some(function(other) { return other !== role && other.role === from; });
+        var before = shared ? '([\\s{}(),]' + quote((end && end.mnemonic) || '') + '\\s+)' : '([\\s{}(),])';
+        var name = new RegExp(before + quote(from) + '(?=$|[\\s{}(),])', 'g');
+        this.constraints.forEach(function(said) {
+            said.rule = said.rule.replace(name, function(all, start) { return start + to; });
+        });
     },
     fromXML: function(element) {
         var x, y, fixed, i, layout;
@@ -251,6 +330,23 @@ Tie.prototype = {
                         grandparent.getElementsByTagName("knot")
                 );
         }
+        // the constraints (docs/CONSTRAINTS.md), with their descriptions and metadata, as they are written
+        var constraints = [];
+        for(i = 0; i < element.childNodes.length; i++) {
+            var child = element.childNodes.item(i);
+            if(child.nodeName !== 'constraint') continue;
+            var said = { rule: child.getAttribute('rule') || '', description: '', metadata: null };
+            for(var cp = 0; cp < child.childNodes.length; cp++) {
+                var part = child.childNodes.item(cp);
+                if(part.nodeName === 'description' && part.firstChild) said.description = part.firstChild.nodeValue;
+                if(part.nodeName === 'metadata') {
+                    said.metadata = {};
+                    for(var ca = 0; ca < part.attributes.length; ca++) said.metadata[part.attributes[ca].name] = part.attributes[ca].value;
+                }
+            }
+            constraints.push(said);
+        }
+        tie.setConstraints(constraints);
         tie.updateName();
         return tie;
     },
@@ -344,7 +440,18 @@ Tie.prototype = {
             Role.writeBend(edges[i], roleElement, schema);
             tie.appendChild(roleElement);
         }
-
+        var self = this;
+        this.constraints.forEach(function(said) {
+            var constraint = schema.createElement("constraint");
+            constraint.setAttribute("rule", said.rule);
+            if(said.metadata) {
+                var metadataElement = schema.createElement("metadata");
+                Object.keys(said.metadata).forEach(function(name) { metadataElement.setAttribute(name, said.metadata[name]); });
+                constraint.appendChild(metadataElement);
+            }
+            self.addDescriptionXML(constraint, schema, said.description);
+            tie.appendChild(constraint);
+        });
         var metadata = schema.createElement("metadata");
         metadata.setAttribute("capsule", this.encapsulation);
         if(Defaults.temporalization === 'crt' || Defaults.temporalization === 'bi') {

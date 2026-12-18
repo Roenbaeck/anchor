@@ -123,6 +123,22 @@ g#fixation circle                                            { fill: var(--g-ink
 g#bubble circle                                              { fill: var(--g-bubble); stroke: none; }
 g#bubbleOutline circle                                       { fill: var(--g-bubble); stroke: var(--g-ink); stroke-width: 1px; }
 g#one line, g#many line                                      { stroke: var(--g-ink); stroke-width: 1px; }
+/* The constraints of a tie (TieConstraints): their number on the tie, what they say when it is pointed at, and the lines of the
+   roles of the one that is pointed at in the form */
+#graph g.badge                                               { cursor: pointer; }
+#graph path.edge.constraintLit                               { stroke: var(--accent) !important; stroke-width: 3px !important; }
+#graph text.constraintLabel {
+    font-size:          8pt;
+    font-family:        var(--font-ui);
+    fill:               var(--g-ink);
+    paint-order:        stroke;
+    stroke:             var(--g-halo);
+    stroke-width:       3px;
+    stroke-linejoin:    round;
+    pointer-events:     none;
+}
+#graph text.constraintLabel tspan.note                       { fill: var(--text-muted); font-style: italic; }
+#graph text.constraintLabel tspan.bad                        { fill: var(--g-bad); }
 
 /* Debug mode: the partitions of the layout and the forces on the nodes */
 #debugPartitions rect                                        { fill: var(--g-debug-fill); stroke: var(--g-debug-line); stroke-width: 30px; }

@@ -51,7 +51,7 @@ export function Role(component, otherComponent, identifier, element) {
         var mfrIdx = this.operations.indexOf('makeFirstRole');
         if(mfrIdx >= 0) this.operations.splice(mfrIdx, 1);
     } else {
-        this.operations.push('makeFirstRole');
+        this.operations.push('makeFirstRole', 'makeTieKey');
     }
     // Enforce identifier=false for direct Nexus-Anchor and Nexus-Knot roles (both directions)
     var directNexus = (node.type === NodeType.NEXUS && (otherNode.type === NodeType.ANCHOR || otherNode.type === NodeType.KNOT)) ||
@@ -92,6 +92,12 @@ Role.prototype = {
     coloring: '#000000',
     tied: false,
     keys: null,
+    // the tie that the role is of, or null for a role of a nexus, an attribute or an identifier
+    tie: function() {
+        if(this.node.node.type === NodeType.TIE) return this.component;
+        if(this.node.otherNode.type === NodeType.TIE) return this.otherComponent;
+        return null;
+    },
     setIdentifier: function(identifier) {
         this.identifier = identifier;
         if(this.view)

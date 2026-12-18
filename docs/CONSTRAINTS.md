@@ -1,6 +1,9 @@
 # Constraints on ties: a proposal (issue #1)
 
-Status: proposed on 2026-12-18, nothing implemented. It replaces how [TIE-KEYS.md](TIE-KEYS.md) writes keys in the model
+Status: proposed on 2026-12-18. Step 1 of "What it costs" (the notation and the modeler) is implemented (2026-12-18): the
+reader and its problems and hints in ModelCheck, `<constraint>` in the model and in `anchor.xsd`, the number on the tie,
+the label, the form, `u`, the documentation, and the comment in the generated code (`SQL/Constraints.sisula`). Nothing is
+checked by the generated code yet. It replaces how [TIE-KEYS.md](TIE-KEYS.md) writes keys in the model
 (the `unique` attribute) and how the modeler shows them. What a key means, and how each database keeps it, stay as
 TIE-KEYS.md says. This is for whoever decides on it and whoever builds it.
 

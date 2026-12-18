@@ -27,3 +27,4 @@ SQL/PostgreSQL/crt/CreateNexusTriggers.sisula
 SQL/PostgreSQL/crt/CreateTieTriggers.sisula
 SQL/PostgreSQL/uni/CreateKeys.sisula
 SQL/PostgreSQL/AddDescriptions.sisula
+SQL/Constraints.sisula

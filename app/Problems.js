@@ -2,7 +2,8 @@
 //   Problems  are what ModelCheck finds (the rules a generator depends on: a setting missing, two anchors with one mnemonic, a tie
 //             with fewer than two anchors, a knot that is not there ...). The number is on the tab and on the button of the panel.
 //   Hints     are what the generators do not mind, but a reader would: something still has its placeholder name, has no
-//             description, or an anchor has no attributes.
+//             description, or an anchor has no attributes; and, from ModelCheck, a constraint of a tie that says nothing more
+//             than the tie does already, or that is of a form this version does not know.
 // Each line selects what it is about in the graph and in the outline, and the view moves there.
 import { Model } from './Model.js';
 import { EventHandler } from './EventHandler.js';
@@ -58,16 +59,19 @@ export var Problems = {
     find: function() {
         var problems = [], hints = [];
         if(typeof ModelCheck !== 'undefined') {
-            ModelCheck.problems(Model.toXML(false).documentElement).forEach(function(message) {
+            var root = Model.toXML(false).documentElement;
+            var item = function(message) {
                 var colon = message.indexOf(': '), where = colon >= 0 ? message.slice(0, colon) : '';
-                var component = Problems.locate(where);
-                problems.push({
+                return {
                     where: where,
                     text: colon >= 0 ? message.slice(colon + 2) : message,
-                    component: component,
+                    component: Problems.locate(where),
                     settings: /^the metadata/.test(where)
-                });
-            });
+                };
+            };
+            ModelCheck.problems(root).forEach(function(message) { problems.push(item(message)); });
+            // what ModelCheck says could be simpler, or is not checked (the constraints of ties)
+            if(ModelCheck.hints) ModelCheck.hints(root).forEach(function(message) { hints.push(item(message)); });
         }
         Model.components.forEach(function(c) {
             var type = c.node.type;

@@ -29,3 +29,4 @@ SQL/StarRocks/crt/CreateNexusPerspectives.sisula
 SQL/StarRocks/crt/CreateTiePerspectives.sisula
 SQL/StarRocks/uni/CreateKeys.sisula
 SQL/StarRocks/crt/CreateIntegrityChecks.sisula
+SQL/Constraints.sisula

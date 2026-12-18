@@ -6,6 +6,7 @@ import { NAVLayer, SVGLayer, SVGNS, XLINKNS } from '../config.js';
 import { EventHandler } from '../EventHandler.js';
 import { DrawingEngine } from '../DrawingEngine.js';
 import { ComponentView } from './ComponentView.js';
+import { TieConstraints } from '../TieConstraints.js';
 
 export function NodeView(component) {
     ComponentView.call(this, component);
@@ -66,6 +67,37 @@ Object.assign(NodeView.prototype, {
         this.svg.useElement.setAttributeNS(XLINKNS, 'xlink:href', ref);
         this.nav.useElement.setAttributeNS(XLINKNS, 'xlink:href', ref.replace(/#/,'#nav_'));
         DrawingEngine.invalidateMiniature();
+    },
+    // the number of the constraints of a tie, in a circle on the upper right of it, drawn as the number of a chronicle is; pointing
+    // at it shows what they say, and clicking it selects the tie (TieConstraints)
+    setBadge: function(count) {
+        var svg = this.svg, component = this.component;
+        if(!count) {
+            if(svg.badgeElement && svg.badgeElement.parentNode) svg.badgeElement.parentNode.removeChild(svg.badgeElement);
+            svg.badgeElement = null;
+            return;
+        }
+        if(!svg.badgeElement) {
+            var badge = document.createElementNS(SVGNS, 'g');
+            badge.setAttribute('class', 'badge');
+            badge.setAttribute('transform', 'translate(12,-12)');
+            var circle = document.createElementNS(SVGNS, 'use');
+            circle.setAttributeNS(XLINKNS, 'xlink:href', '#bubbleOutline');
+            badge.appendChild(circle);
+            var text = document.createElementNS(SVGNS, 'text');
+            text.setAttribute('class', 'chronicleLabel');
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('dominant-baseline', 'central');
+            badge.appendChild(text);
+            badge.addEventListener('mouseover', function() { TieConstraints.point(component); }, false);
+            badge.addEventListener('mouseout', function(event) {
+                if(!badge.contains(event.relatedTarget)) TieConstraints.leave();
+            }, false);
+            badge.addEventListener('click', function() { TieConstraints.select(component); }, false);
+            svg.graphicsElement.appendChild(badge);
+            svg.badgeElement = badge;
+        }
+        svg.badgeElement.lastChild.textContent = String(count);
     }
 });
 Object.setPrototypeOf(NodeView.prototype, ComponentView.prototype);

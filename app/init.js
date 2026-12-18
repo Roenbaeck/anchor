@@ -12,6 +12,7 @@ import { Wiring } from './Wiring.js';
 import { Menus } from './Menus.js';
 import { Outline } from './Outline.js';
 import { Problems } from './Problems.js';
+import { TieConstraints } from './TieConstraints.js';
 import { AgentHandoff } from './AgentHandoff.js';
 import { ModelStore } from './ModelStore.js';
 import { CodeView } from './CodeView.js';
@@ -60,6 +61,7 @@ export function init(window) {
     Menus.init();
     Outline.init();
     Problems.init();
+    TieConstraints.init();
     AgentHandoff.init();
     ModelStore.init();
     CodeView.init();
