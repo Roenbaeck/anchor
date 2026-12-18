@@ -183,13 +183,47 @@ So that the notation does not change when more is built:
 5. **A role is named as the drawing names it.** Constraints that span ties will need to name roles of other ties; they
    belong in `<schema>`, not in a tie, and the way they name a role is designed with them.
 
-What could come later, each with its own keyword, and none designed here:
+### Sketches of later forms
 
-- that every instance of an anchor takes part in a tie (every lecturer is in the timetable), which a least does not say;
-- ring constraints between two roles of one anchor, such as parent and child in the example model: no one is their own parent,
-  no one is their own ancestor;
-- constraints across ties, in `<schema>`: a subset (whoever teaches is employed), an exclusion, an equality;
-- constraints on nexuses.
+None of these is designed: the syntax only shows where each would fit. They are not cardinalities, since they say
+something about values, or about other ties, and not how many.
+
+- **Roles that must differ.** In the marriage tie, the husband, the wife and the minister are all persons, and no one is
+  two of them in one marriage. No count says that:
+
+  ```
+  distinct (husband, wife, minister)
+  ```
+
+- **Ring constraints**, between two roles of one anchor, such as parent and child in the example model:
+
+  ```
+  irreflexive (parent, child)       no one is their own parent
+  acyclic (parent, child)           no one is their own ancestor
+  ```
+
+- **Every instance takes part**, which a least does not say (see "Decided"). It can only be checked after a load, since
+  an anchor is loaded before its ties:
+
+  ```
+  mandatory (teaches)               every lecturer is in the timetable
+  ```
+
+- **Across ties**, in `<schema>`: a subset (whoever teaches is employed), an exclusion, an equality. Their syntax waits
+  for a way to name the roles of other ties (rule 5).
+- **A qualifier after a cardinality** (rule 2), such as one that makes it hold over the whole history of the tie instead
+  of at each time. Here a lecturer and a slot are only ever in one room, however the timetable changes:
+
+  ```
+  {({teaches, at}, 1, *), (in, 1, 1)} ever
+  ```
+
+- **Constraints on nexuses.**
+
+Had a later form begun in another way, as `(parent, child) irreflexive` would, a version before it would start to read it
+as a cardinality and call it a mistake, and a generator could refuse a model over a constraint that is right. A keyword
+first is what lets that version say "a form I do not know" instead. Since a keyword only ever comes first, and a role
+name only inside a term, a role may be called `distinct` without a clash.
 
 ## In the modeler
 
