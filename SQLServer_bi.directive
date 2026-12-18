@@ -36,3 +36,4 @@ SQL/SQLServer/uni/CreateKeys.sisula
 SQL/SQLServer/bi/CreateTieTriggers.sisula
 SQL/SQLServer/CreateSchemaTracking.sisula
 SQL/SQLServer/bi/AddDescriptions.sisula
+SQL/Constraints.sisula

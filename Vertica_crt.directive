@@ -25,3 +25,4 @@ SQL/Vertica/crt/CreateTieAssembledViews.sisula
 SQL/Vertica/crt/CreateTieRewinders.sisula
 SQL/Vertica/crt/CreateTiePerspectives.sisula
 SQL/Vertica/AddDescriptions.sisula
+SQL/Constraints.sisula

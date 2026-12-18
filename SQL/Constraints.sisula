@@ -1,0 +1,15 @@
+$- The constraints of ties (docs/CONSTRAINTS.md) that this code does not check, which for now is all of them, in a comment, so
+$- that none is left out without a word. A model without constraints gets nothing here, not even an empty line.
+$/ foreach tie in schema.ties where tie.constraints
+$/ if tie.first()
+-- CONSTRAINTS THAT ARE NOT CHECKED -----------------------------------------------------------------------------------
+--
+-- These constraints of ties (docs/CONSTRAINTS.md) are not checked by this code.
+--
+$/ endif
+-- $tie.name$
+$/ foreach constraint in tie.constraints
+--     $constraint.text$
+$/ endfor
+--
+$/ endfor

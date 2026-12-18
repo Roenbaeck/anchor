@@ -44,6 +44,15 @@ var MAP = {
             // Uses same composite key logic (type + role name)
             return fragment.getAttribute('type') + '_' + fragment.getAttribute('role');
         },
+        // the constraints of a tie (docs/CONSTRAINTS.md), by their place among them: 1, 2, ...
+        constraint: function(xml, fragment) {
+            var siblings = fragment.parentNode.childNodes, place = 0;
+            for(var i = 0; i < siblings.length; i++) {
+                if(siblings[i].nodeType === 1 && siblings[i].nodeName === 'constraint') place++;
+                if(siblings[i] === fragment) return String(place);
+            }
+            return String(place + 1);
+        },
         // WIP: keys sisula
         key: function(xml, fragment) {
             return fragment.getAttribute('of') + 

@@ -45,6 +45,15 @@ export var EditForm = {
             tr.appendChild(label);
             var field = document.createElement('td');
             field.appendChild(element);
+            // a wide field (the constraints of a tie) is on a row of its own under its name, the width of the form
+            if(editable.wide) {
+                label.setAttribute('colspan', '2');
+                table.appendChild(tr);
+                tr = document.createElement('tr');
+                tr.setAttribute('title', editable.description);
+                field.setAttribute('colspan', '2');
+                field.className = 'wide';
+            }
             tr.appendChild(field);
             table.appendChild(tr);
         }

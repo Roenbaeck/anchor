@@ -966,6 +966,13 @@ body.panel-open #model { right: calc(var(--panel-width) + 16px); }
 #panel .properties table.items td { padding: 2px 6px 4px 0; vertical-align: middle; }
 #panel .properties table.items td:first-child { width: 36%; color: var(--text-muted); white-space: nowrap; }
 #panel .properties table.items input:not([type=checkbox]), #panel .properties table.items select { width: 100%; height: 26px; }
+/* The constraints of a tie (Editables.tieConstraintsEdit): a field for each rule, the width of the form, with what it says under it */
+#panel .properties table.items td.wide, #contextMenu .items td.wide { width: auto; white-space: normal; color: inherit; padding-bottom: 8px; }
+.constraintList { display: flex; flex-direction: column; gap: 6px; min-width: 18em; }
+.constraintList input.rule { width: 100%; height: 26px; font: 12px var(--font-mono); }
+.constraintList .said { font-size: var(--text-s); line-height: 1.4; color: var(--text-muted); margin-top: 2px; }
+.constraintList .said:empty { display: none; }
+.constraintList .said.bad { color: var(--text); background: var(--invalid); padding: 2px 4px; border-radius: var(--radius-s); }
 #panel .properties .operations { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-3); }
 #panel .properties .operations button {
     font:               inherit;

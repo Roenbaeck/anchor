@@ -893,6 +893,17 @@ export var Model = {
         Model.surroundings.layout(false);
         return false; // do not close menu
     },
+    // roles of one tie become a key of it: the constraint that says so is added to the tie (docs/CONSTRAINTS.md)
+    makeTieKey: function(components) {
+        var tie = components.length && components[0].tie ? components[0].tie() : null;
+        if(!tie || tie.keyRefusal(components))
+            return false;
+        tie.addConstraint(tie.keyRule(components));
+        this.recordState();
+        Model.surroundings.clearSelection();
+        Model.surroundings.layout(false);
+        return true; // close menu
+    },
     lastAngle: 0,
     addAttribute: function(components) {
         var dx, dy, node, component;

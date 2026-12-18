@@ -1,5 +1,6 @@
 // Editables: the fields that a construct can be edited with.
 import { LOWER, UPPER } from './config.js';
+import { TieConstraints } from './TieConstraints.js';
 export function createOption(value, text) {
     var o = document.createElement('option');
     o.value = value;
@@ -263,7 +264,12 @@ export var Editables = {
                'The role of the connected entity in the relationship. The same entity may, for example ' +
                'participate more than once in the same relationship and must therefore be distinguished ' +
                'through which role it plays. Because of this, roles must be unique within a tie.',
-        setMember: function (element, component) { component.role = element.value; },
+        setMember: function (element, component) {
+            // the constraints of the tie name the role, so they follow it
+            var tie = component.tie && component.tie();
+            if(tie) tie.renameRole(component, element.value);
+            component.role = element.value;
+        },
         getMember: function (component) { return component.role; },
         setElement: function (element, component) { element.value = component.role; },
         getElement: function (element) { return element.value; },
@@ -356,6 +362,94 @@ export var Editables = {
         attributes: [],
         prepare: function(component) { component.prepareEditing(this) },
         elements: [] // needs to be set by the creating component in prepareEditing()
+    },
+    // the constraints of a tie (docs/CONSTRAINTS.md): a field for each rule, and an empty one to start a new one, with what each
+    // says under it; emptying a field removes its constraint, and pointing at one lights the lines of its roles
+    tieConstraintsEdit: {
+        name: 'Constraints',
+        description:
+                'Constraints on the tie besides its identifiers, each written as a set of terms (roles, least, most): ' +
+                'for each combination of the other roles of the constraint, how many combinations of the roles of the term ' +
+                'it occurs with. {({teaches, at}, 1, *), (in, 1, 1)} makes teaches and at a key. See docs/CONSTRAINTS.md.',
+        setMember: function (element, component) {
+            var rows = element.querySelectorAll('.constraintRow'), constraints = [];
+            for(var i = 0; i < rows.length; i++) {
+                var rule = rows[i].input.value.trim();
+                if(!rule) continue;
+                var said = rows[i].said || { rule: rule, description: '', metadata: null };
+                said.rule = rule;
+                rows[i].said = said;
+                constraints.push(said);
+            }
+            component.setConstraints(constraints);
+            Editables.tieConstraintsEdit.show(element, component);
+        },
+        getMember: function (component) {
+            return component.constraints.map(function(said) { return said.rule; }).join('\n');
+        },
+        setElement: function (element, component) {
+            element.classList.add('constraintList');
+            // the fields are checked when they are read, by ModelCheck: anything may be written
+            element.checkValidity = function() { return true; };
+            element.addEventListener('mouseleave', function() { TieConstraints.light(component, []); }, false);
+            Editables.tieConstraintsEdit.show(element, component);
+        },
+        getElement: function (element) {
+            return Array.prototype.map.call(element.querySelectorAll('input.rule'), function(input) { return input.value; }).join('\n');
+        },
+        editable: true,
+        wide: true,
+        type: 'div',
+        pattern: null, // ModelCheck reads the rules
+        event: 'change',
+        attributes: [],
+        // the rows follow the constraints where they are: a row whose field was emptied goes, and there is always one empty row
+        // last, so that a field that has the focus keeps it
+        show: function (element, component) {
+            var rows = Array.prototype.slice.call(element.querySelectorAll('.constraintRow'));
+            rows.forEach(function(row, i) {
+                if(!row.input.value.trim() && i < rows.length - 1) element.removeChild(row);
+            });
+            rows = Array.prototype.slice.call(element.querySelectorAll('.constraintRow'));
+            if(!rows.length) {
+                component.constraints.forEach(function(said) { element.appendChild(Editables.tieConstraintsEdit.row(component, said)); });
+                element.appendChild(Editables.tieConstraintsEdit.row(component, null));
+            }
+            else if(rows[rows.length - 1].input.value.trim())
+                element.appendChild(Editables.tieConstraintsEdit.row(component, null));
+            var read = component.readConstraints();
+            rows = element.querySelectorAll('.constraintRow');
+            for(var i = 0; i < rows.length; i++) {
+                var row = rows[i], result = row.said ? read[component.constraints.indexOf(row.said)] : null;
+                row.result = result || null;
+                row.note.textContent = '';
+                row.note.classList.remove('bad');
+                if(!result) continue;
+                var lines = result.problems.length ? result.problems : result.words.concat(result.hints);
+                if(result.problems.length) row.note.classList.add('bad');
+                row.note.textContent = lines.map(function(line, j) {
+                    return result.problems.length || j >= result.words.length ? 'It ' + line + '.' : line;
+                }).join(' ');
+            }
+        },
+        row: function (component, said) {
+            var row = document.createElement('div');
+            row.className = 'constraintRow';
+            row.said = said;
+            row.input = document.createElement('input');
+            row.input.className = 'rule';
+            row.input.type = 'text';
+            row.input.spellcheck = false;
+            row.input.value = said ? said.rule : '';
+            row.input.placeholder = said ? '' : 'New constraint, as {(roles, least, most), (roles, least, most)}';
+            row.input.setAttribute('aria-label', said ? 'Constraint' : 'New constraint');
+            row.note = document.createElement('div');
+            row.note.className = 'said';
+            row.appendChild(row.input);
+            row.appendChild(row.note);
+            row.addEventListener('mouseenter', function() { TieConstraints.light(component, row.result ? row.result.roles : []); }, false);
+            return row;
+        }
     },
     chronicleEdit: {
         name: 'Chronicle ordinal',

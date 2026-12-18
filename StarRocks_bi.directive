@@ -27,3 +27,4 @@ SQL/StarRocks/bi/CreateTieRewinders.sisula
 SQL/StarRocks/bi/CreateTiePerspectives.sisula
 SQL/StarRocks/uni/CreateKeys.sisula
 SQL/StarRocks/bi/CreateIntegrityChecks.sisula
+SQL/Constraints.sisula

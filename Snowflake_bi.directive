@@ -22,3 +22,4 @@ SQL/Snowflake/bi/CreateTiePerspectives.sisula
 SQL/Snowflake/uni/CreateKeys.sisula
 SQL/Snowflake/bi/CreateIntegrityChecks.sisula
 SQL/Snowflake/uni/AddDescriptions.sisula
+SQL/Constraints.sisula

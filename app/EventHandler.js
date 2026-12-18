@@ -484,6 +484,10 @@ export var EventHandler = {
                 if(Operations.isSupported("makeFirstRole", allComponents))
                     Model.makeFirstRole(allComponents);
                 break;
+            case "u":
+                if(Operations.allows("makeTieKey", allComponents))
+                    Model.makeTieKey(allComponents);
+                break;
             case "x":
                 if(Operations.isSupported("explode", allComponents))
                     Model.explode(allComponents);

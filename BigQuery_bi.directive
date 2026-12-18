@@ -26,3 +26,4 @@ SQL/BigQuery/bi/CreateTiePerspectives.sisula
 SQL/BigQuery/uni/CreateKeys.sisula
 SQL/BigQuery/bi/CreateIntegrityChecks.sisula
 SQL/BigQuery/AddDescriptions.sisula
+SQL/Constraints.sisula

@@ -124,6 +124,23 @@ export var Documentation = {
                 return '<tr><td><strong>' + esc(r.getAttribute('role')) + '</strong></td><td>' + link(r.getAttribute('type')) + '</td><td>' + (many ? 'many' : 'one') + '</td><td>' + D.prose(D.descriptionOf(r)) + '</td></tr>';
             }).join('') + '</tbody></table>';
         };
+        // the constraints of a tie (docs/CONSTRAINTS.md): what each says in words, its rule, and its description
+        var constraintsList = function(tie) {
+            var constraints = D.children(tie, 'constraint');
+            if(!constraints.length || typeof ModelCheck === 'undefined') return '';
+            var roles = D.children(tie, 'role').map(function(r) {
+                return { type: r.getAttribute('type') || '', name: r.getAttribute('role') || '', identifier: r.getAttribute('identifier') === 'true',
+                    entity: kindOf[r.getAttribute('type')] !== 'knot' };
+            });
+            var read = ModelCheck.constraints.of(roles, constraints.map(function(c) { return c.getAttribute('rule'); }), !!tie.getAttribute('timeRange'));
+            return '<h4>Constraints</h4><ul class="plain constraints">' + constraints.map(function(c, i) {
+                var result = read[i], notes = result.problems.length ? result.problems : result.hints;
+                return '<li>' + result.words.map(function(w) { return '<p>' + esc(w) + '</p>'; }).join('') +
+                    '<p><code>' + esc(c.getAttribute('rule')) + '</code></p>' +
+                    notes.map(function(n) { return '<p class="none">It ' + esc(n) + '.</p>'; }).join('') +
+                    D.prose(D.descriptionOf(c)) + '</li>';
+            }).join('') + '</ul>';
+        };
         var badges = function(element, extra) {
             var metadata = D.children(element, 'metadata')[0], bits = (extra || []).slice();
             if(metadata && metadata.getAttribute('capsule')) bits.push('capsule ' + metadata.getAttribute('capsule'));
@@ -182,7 +199,7 @@ export var Documentation = {
             (anchors.length ? '<h2 id="anchors">Anchors</h2><p class="lead">The things that the model is about. Each is told by what it has.</p>' + anchors.sort(byName).map(function(a) { return entity(a, 'anchor'); }).join('') : '') +
             (nexuses.length ? '<h2 id="nexuses">Nexuses</h2><p class="lead">Things that are events or happenings: they have attributes of their own, and are tied to anchors through roles.</p>' + nexuses.sort(byName).map(function(n) { return entity(n, 'nexus'); }).join('') : '') +
             (ties.length ? '<h2 id="ties">Ties</h2><p class="lead">How the things are related to each other. <em>One</em> and <em>many</em> tell how many of that role can be there for each combination of the others.</p>' + ties.map(function(t, i) {
-                return '<section class="entity tie" id="' + tieId(i) + '"><h3>' + tieTitle(t, true) + '</h3>' + badges(t, [historyCell(t).replace(/<[^>]+>/g, '')]) + D.prose(D.descriptionOf(t)) + rolesTable(t) + '</section>';
+                return '<section class="entity tie" id="' + tieId(i) + '"><h3>' + tieTitle(t, true) + '</h3>' + badges(t, [historyCell(t).replace(/<[^>]+>/g, '')]) + D.prose(D.descriptionOf(t)) + rolesTable(t) + constraintsList(t) + '</section>';
             }).join('') : '') +
             (knots.length ? '<h2 id="knots">Knots</h2><p class="lead">Fixed sets of values that attributes and ties refer to, such as a list of genders.</p>' + knots.sort(byName).map(function(k) {
                 return '<section class="entity knot" id="knot-' + esc(k.getAttribute('mnemonic')) + '"><h3>' + esc(k.getAttribute('descriptor')) + ' <small>' + esc(k.getAttribute('mnemonic')) + '</small></h3>' +
@@ -200,7 +217,7 @@ export var Documentation = {
             'section.tie{border-left-color:#a8a8a8}section.knot{border-left-color:#ff8888}.meta{margin:0 0 .5em;color:#62626c;font-size:.85em}.meta span+span:before{content:"\\00b7";margin:0 .5em}' +
             'table{width:100%;border-collapse:collapse;margin:.6em 0;font-size:.92em}th{text-align:left;font-size:.78em;text-transform:uppercase;letter-spacing:.04em;color:#62626c;border-bottom:2px solid #d6d6dc;padding:4px 8px}' +
             'td{vertical-align:top;border-bottom:1px solid #e6e6ea;padding:6px 8px}td p{margin:0 0 .3em}code{font:.92em ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace}.knotted{white-space:nowrap}' +
-            '.tag{display:inline-block;margin:0 4px 2px 0;padding:0 6px;border:1px solid #d6d6dc;border-radius:10px;font-size:.78em;color:#62626c}.route{margin:.2em 0}.none{color:#62626c}ul.plain{margin:.2em 0;padding-left:1.2em}' +
+            '.tag{display:inline-block;margin:0 4px 2px 0;padding:0 6px;border:1px solid #d6d6dc;border-radius:10px;font-size:.78em;color:#62626c}.route{margin:.2em 0}ul.constraints li{margin:0 0 .6em}.none{color:#62626c}ul.plain{margin:.2em 0;padding-left:1.2em}' +
             'footer{margin-top:3em;padding-top:1em;border-top:1px solid #d6d6dc;color:#62626c;font-size:.85em}@media print{main{padding:0}nav{display:none}a{color:inherit}h2{break-after:avoid}}';
         return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(name) + ' – documentation</title><style>' + style + '</style></head><body><main>' + body + '</main></body></html>';
     },
