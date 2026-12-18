@@ -3,6 +3,12 @@
 Status: proposed on 2026-12-17, nothing implemented. This is for whoever decides on it and whoever builds it. It assumes
 [ANCHOR.md](ANCHOR.md) (ties, roles and cardinality) and [GENERATORS.md](GENERATORS.md) (how the SQL is generated).
 
+**Superseded in part (2026-12-18)** by [CONSTRAINTS.md](CONSTRAINTS.md): a key is written as a `<constraint>` of the tie, in the
+notation of the owner's comment on issue #1, instead of the `unique` attribute, and the modeler shows a tie's constraints as
+a number on the tie instead of marks on the lines of its roles. So "Keys in the model" and "In the modeler" below are
+replaced by it, and so is the open question on cardinalities between some of the roles. What a key means, how each
+database keeps it, and the cases of the tests stand.
+
 ## What is asked for
 
 Issue #1, "The n-way tie problem" (2014): some ties with more than two roles need cardinalities that the modeler cannot
