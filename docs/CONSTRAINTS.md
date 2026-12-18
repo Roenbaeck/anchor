@@ -57,8 +57,8 @@ the rows that hold at a time, and the constraint holds at every time: the point-
 satisfies it.
 
 A combination that is in the tie occurs at least once, so a least of 0 and a least of 1 say the same. A least of 2 or
-more says something; see "What it costs" for when it can be checked. Whether a least of 1 should instead say that every
-instance of an anchor takes part is the first open question.
+more says something; see "What it costs" for when it can be checked. That every instance of an anchor takes part (every
+lecturer is in the timetable) is not something a least says; it would be a form of its own ("Forward compatibility").
 
 ### Keys are constraints
 
@@ -185,8 +185,7 @@ So that the notation does not change when more is built:
 
 What could come later, each with its own keyword, and none designed here:
 
-- that every instance of an anchor takes part in a tie (every lecturer is in the timetable), if the least of a term is
-  not made to say it (the first open question);
+- that every instance of an anchor takes part in a tie (every lecturer is in the timetable), which a least does not say;
 - ring constraints between two roles of one anchor, such as parent and child in the example model: no one is their own parent,
   no one is their own ancestor;
 - constraints across ties, in `<schema>`: a subset (whoever teaches is employed), an exclusion, an equality;
@@ -224,13 +223,14 @@ What could come later, each with its own keyword, and none designed here:
 What is generated is one check for each tie that has constraints, and its error says which rule was broken. So no
 generated name depends on the number or the order of the constraints.
 
+## Decided
+
+- **A least is counted among the combinations in the tie** (2026-12-18), as the issue's comment meant it: 0 and 1 say the
+  same, and `(husband, 1, *)` says that a minister marries any number of husbands. Counting every instance of an anchor
+  instead would only be clear for a term whose other side is one anchor role, and could not be checked while loading.
+
 ## Open questions
 
-- **What a least of 1 means.** Here it is counted among the combinations in the tie, so 0 and 1 say the same, which fits
-  the issue's `(husband, 1, *)`: a minister marries any number of husbands. The other reading counts every instance of
-  the anchor, so that 1 says that every minister marries someone. That reading is only clear for a term whose other side
-  is one anchor role, and it cannot be checked while loading, since an anchor is loaded before its ties. The proposal is
-  the first reading, with "every instance takes part" as a form of its own later.
 - **The names** `constraint` and `rule`.
 - **A dependency within a tie** that is not a key: a hint that the tie could be split (proposed), or a problem?
 - **A constraint that the generated SQL does not check yet**: listed in a comment and hinted at (proposed), or should the
